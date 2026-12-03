@@ -8,6 +8,7 @@ import {BiomeIcon, Button, ItemIcon, PokemonArtwork, StatusMessage, TypeIcon, ty
 import {EV_SHORTCUTS} from './ev-shortcuts';
 import {EventBadge} from './EventBadge';
 import {growthMoveChanges, memberPins, placePins, recommendedStats, selectedStat, trailScale} from './growth-model';
+import {MovePinIcon} from './MovePinIcon';
 import {MoveTag} from './MoveTip';
 import {nextBadge} from './outlook-model';
 import styles from './GrowthView.module.css';
@@ -214,10 +215,12 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                       <span
                         key={pin.id}
                         className={styles.pin}
-                        style={{left: `${pin.x}%`, top: `${pin.row === 0 ? 50 : pin.row === -1 ? -22 : 122}%`}}
+                        style={{left: `${pin.x}%`, top: '50%'}}
                         data-overlap="ok"
+                        data-pin="true"
+                        data-compact={pin.compact ? 'true' : undefined}
                       >
-                        <MoveTag moveId={pin.ideal.moveId} />
+                        {pin.compact ? <MovePinIcon moveId={pin.ideal.moveId} /> : <MoveTag moveId={pin.ideal.moveId} />}
                       </span>
                     ))}
                   </span>
@@ -360,7 +363,7 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                   </ul>
                 </>
               )}
-              {stat !== null && (
+              {stat !== null && !trainingDone && (
                 <>
                   <p className={styles.shortcutTitle}>Para ir mais rápido:</p>
                   <ul className={styles.shortcuts}>

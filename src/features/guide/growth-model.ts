@@ -1,15 +1,7 @@
-import type {
-  EvolutionPlanMemberResult,
-  OutlookIdealMove,
-  OutlookMember,
-  OutlookResult,
-  TrainingEvPlan,
-  TrainingStatKey,
-} from '../../platform/api';
+import type {EvolutionPlanMemberResult, OutlookIdealMove, OutlookMember, TrainingEvPlan, TrainingStatKey} from '../../platform/api';
 
 const TICK_STEP = 5;
 const MAX_TICKS = 8;
-const PIN_GAP = 6;
 
 export type TrailScale = {
   min: number;
@@ -37,25 +29,68 @@ export function trailScale(levels: readonly number[], horizon: number): TrailSca
   };
 }
 
-export type PinPlacement = {id: string; x: number; row: -1 | 0 | 1};
 export type PinObstacle = {x: number; halfWidth: number};
 
+const TAG_HALF = 5.5;
+const ICON_HALF = 1.1;
+const PIN_PAD = 1.2;
+const MAX_SLOTS = 3;
+
 /**
- * Distribui os pinos em até três alturas: dois pinos a menos de 6% um do outro nunca ficam na mesma linha.
- * Pino cuja coluna cruza a caixa de uma arte (por exemplo o anel do membro atual ou da evolução) sobe ou desce.
+ * Pinos sempre na linha do dono. O pino nasce no nível do golpe; se a coluna cruzar a caixa de uma arte,
+ * vai para a direita da última arte, depois para o meio das duas e, sem espaço, vira só o ícone do tipo.
+ * Dois pinos nunca ficam a menos de `PIN_PAD` um do outro.
  */
 export function placePins<T extends {id: string; x: number}>(
   pins: readonly T[],
   obstacles: readonly PinObstacle[] = [],
-): Array<T & {row: -1 | 0 | 1}> {
-  const placed: Array<T & {row: -1 | 0 | 1}> = [];
-  const coversArt = (x: number) => obstacles.some((obstacle) => Math.abs(obstacle.x - x) < obstacle.halfWidth);
+): Array<T & {compact: boolean}> {
+  const placed: Array<{x: number; half: number}> = [];
+  const sortedObstacles = [...obstacles].sort((left, right) => left.x - right.x);
+  const lastArt = sortedObstacles.at(-1);
+  const firstArt = sortedObstacles[0];
+  const fits = (x: number, half: number) =>
+    x - half >= 0 &&
+    x + half <= 100 &&
+    sortedObstacles.every((obstacle) => Math.abs(obstacle.x - x) >= obstacle.halfWidth + half + PIN_PAD) &&
+    placed.every((other) => Math.abs(other.x - x) >= other.half + half + PIN_PAD);
+  const between = (half: number) => {
+    if (firstArt === undefined || lastArt === undefined || firstArt === lastArt) return null;
+    const gap = lastArt.x - firstArt.x;
+    if (gap < 2 * (half + PIN_PAD)) return null;
+    const x = (firstArt.x + lastArt.x) / 2;
+    return fits(x, half) ? x : null;
+  };
+  const rightSlots = (half: number) => {
+    if (lastArt === undefined) return [];
+    const start = lastArt.x + lastArt.halfWidth + half + PIN_PAD;
+    const step = 2 * half + PIN_PAD;
+    return Array.from({length: MAX_SLOTS}, (_, index) => start + index * step).filter((x) => x + half <= 100 && fits(x, half));
+  };
+  const output: Array<T & {compact: boolean}> = [];
   for (const pin of [...pins].sort((left, right) => left.x - right.x)) {
-    const rows = coversArt(pin.x) ? ([-1, 1] as const) : ([0, -1, 1] as const);
-    const free = rows.find((row) => placed.every((other) => other.row !== row || Math.abs(other.x - pin.x) >= PIN_GAP));
-    placed.push({...pin, row: free ?? rows[0] ?? 0});
+    let x = pin.x;
+    let half = TAG_HALF;
+    let compact = false;
+    let chosen = fits(x, half) ? x : null;
+    if (chosen === null) chosen = rightSlots(half)[0] ?? null;
+    if (chosen === null) chosen = between(half);
+    if (chosen === null) {
+      compact = true;
+      half = ICON_HALF;
+      const spots = Array.from({length: 99}, (_, index) => index + 1).filter((x) => fits(x, half));
+      chosen = fits(pin.x, half)
+        ? pin.x
+        : (rightSlots(half)[0] ??
+          between(half) ??
+          spots.sort((left, right) => Math.abs(left - pin.x) - Math.abs(right - pin.x))[0] ??
+          Math.min(100 - half, Math.max(half, pin.x)));
+    }
+    x = chosen;
+    placed.push({x, half});
+    output.push({...pin, x, compact});
   }
-  return placed;
+  return output;
 }
 
 /** Até três pinos de golpe por membro: nível (no nível em que aprende) e evolução (ao lado da arte evoluída), os de maior média. */
@@ -120,13 +155,4 @@ export function selectedStat(evs: TrainingEvPlan | null, chosen: TrainingStatKey
   }
   const open = recommended.find((stat) => evs === null || evs.currentEvs[stat] !== 252);
   return open ?? chosen ?? recommended[0] ?? null;
-}
-
-/** Nome do horizonte de um membro, para "ao virar X" e o anel do próximo passo. */
-export function horizonOf(result: OutlookResult, member: OutlookMember): {speciesId: string; formId: string; level: number} {
-  return {
-    speciesId: member.next.speciesId,
-    formId: member.next.formId,
-    level: result.horizonLevel,
-  };
 }

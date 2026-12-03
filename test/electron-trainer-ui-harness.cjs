@@ -1141,6 +1141,34 @@ async function exerciseDemoSource(window) {
     check(!metrics.pageScroll, `Evoluir e treinar em ${layout.width}x${layout.height} gerou rolagem na página.`);
     check(metrics.rows === 6, `A trilha em ${layout.width}x${layout.height} mostrou ${metrics.rows} linhas.`);
     await assertScreenStructure(contents, 'growth', `${layout.width}x${layout.height}`);
+    const pinIssues = await evaluate(
+      contents,
+      `(() => {
+        const rows = [...document.querySelectorAll('[aria-label="Trilha de evolução e treino"] ol > li')];
+        const issues = [];
+        for (const row of rows) {
+          const bounds = row.getBoundingClientRect();
+          const arts = [...row.querySelectorAll('figure[data-artwork]')].map((art) => art.getBoundingClientRect());
+          for (const pin of row.querySelectorAll('[data-pin]')) {
+            const box = pin.getBoundingClientRect();
+            const name = pin.querySelector('[data-rich-tip-label]')?.getAttribute('data-rich-tip-label') ?? pin.innerText.trim();
+            if (box.left < bounds.left - 1 || box.right > bounds.right + 1 || box.top < bounds.top - 1 || box.bottom > bounds.bottom + 1) {
+              issues.push({kind: 'linha', pin: name});
+            }
+            for (const art of arts) {
+              const width = Math.min(box.right, art.right) - Math.max(box.left, art.left);
+              const height = Math.min(box.bottom, art.bottom) - Math.max(box.top, art.top);
+              if (width > 1 && height > 1) issues.push({kind: 'arte', pin: name});
+            }
+          }
+        }
+        return issues;
+      })()`,
+    );
+    check(
+      pinIssues.length === 0,
+      `Pino fora da linha do dono ou sobre a arte em ${layout.width}x${layout.height}: ${JSON.stringify(pinIssues)}`,
+    );
     await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Trilha de evolução e treino"]');
   }
   const pinTip = await evaluate(

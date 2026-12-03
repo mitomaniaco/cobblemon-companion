@@ -25,7 +25,7 @@ describe('trailScale', () => {
 });
 
 describe('placePins', () => {
-  it('separa pinos próximos em linhas diferentes e nunca sobrepõe', () => {
+  it('separa pinos próximos sem sobrepor: etiqueta inteira ou só o ícone', () => {
     const placed = placePins([
       {id: 'a', x: 10},
       {id: 'b', x: 12},
@@ -37,14 +37,15 @@ describe('placePins', () => {
       for (let right = left + 1; right < placed.length; right += 1) {
         const a = placed[left];
         const b = placed[right];
-        if (Math.abs(a.x - b.x) < 6) expect(a.row).not.toBe(b.row);
+        const gap = a.compact && b.compact ? 3.4 : a.compact || b.compact ? 7.8 : 12.2;
+        expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(gap - 0.1);
       }
     }
   });
 });
 
 describe('placePins com artes', () => {
-  it('pino na coluna de uma arte sobe ou desce e dois pinos não usam a mesma linha', () => {
+  it('pino na coluna de uma arte vai para a direita dela, ainda na mesma linha', () => {
     const placed = placePins(
       [
         {id: 'a', x: 48},
@@ -52,8 +53,14 @@ describe('placePins com artes', () => {
       ],
       [{x: 50, halfWidth: 5}],
     );
-    expect(placed.every((pin) => pin.row !== 0)).toBe(true);
-    expect(placed[0].row).not.toBe(placed[1].row);
+    expect(placed.every((pin) => !pin.compact)).toBe(true);
+    for (const pin of placed) expect(Math.abs(pin.x - 50)).toBeGreaterThanOrEqual(5 + 5.5 + 1.2 - 0.1);
+  });
+
+  it('sem espaço à direita nem entre as artes, sobra só o ícone do tipo', () => {
+    const [pin] = placePins([{id: 'a', x: 92}], [{x: 90, halfWidth: 6}]);
+    expect(pin.compact).toBe(true);
+    expect(Math.abs(pin.x - 90)).toBeGreaterThanOrEqual(6 + 1.1 + 1.2 - 0.1);
   });
 });
 
