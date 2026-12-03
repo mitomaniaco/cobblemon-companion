@@ -1,15 +1,16 @@
-// Gera data/spawns/{spawn-pools,biome-tags,capture-rules}.json a partir dos arquivos do jogo (somente leitura; nenhum save).
+// Gera {spawn-pools,biomes,capture-rules}.json de um perfil a partir dos arquivos do jogo (somente leitura; nenhum save).
 //
-//   node scripts/generate-spawn-data.mjs --instance <pasta com mods/> [--write]
+//   node scripts/generate-spawn-data.mjs --instance <pasta com mods/> [--pack <id>] [--write]
 //
-// Fontes (ordem de precedência crescente): JAR do Cobblemon, demais JARs em ordem alfabética, kubejs/data/, e por fim as
-// pools esvaziadas por kubejs/server_scripts/Tweaks/disable_mons.js. Sem --write, só confere os arquivos versionados.
+// Fontes (ordem de precedência crescente): JAR do Cobblemon, demais JARs em ordem alfabética, datapacks ZIP do OpenLoader,
+// kubejs/data/, e por fim scripts opcionais do modpack declarados em pack.json. Sem --write, só confere os arquivos versionados.
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {strFromU8} from 'fflate';
 import {loadMergedSpecies} from './lib/game-species.mjs';
 import {parseJsonBytes, sha256, unzipSelected} from './lib/jar.mjs';
+import {DEFAULT_PACK_ID, discoverOpenLoaderDataZips, findCobblemonJar, resolvePackPaths} from './lib/pack-sources.mjs';
 import {
   REGIONS,
   applyPresets,
@@ -25,19 +26,15 @@ import {
 } from './lib/spawn-data.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MANIFEST_PATH = path.join(ROOT, 'data/compat/manifest.json');
-const OUTPUT_DIRECTORY = path.join(ROOT, 'data/spawns');
-const DISABLE_MONS = 'kubejs/server_scripts/Tweaks/disable_mons.js';
-const CATCH_RESTRICTIONS = 'kubejs/startup_scripts/catch_restrictions.js';
 const KUBEJS_SOURCE = 'kubejs/data';
 
 const POOL_ENTRY = /^data\/([^/]+)\/(spawn_pool_world|spawn_detail_presets)\/(.+)\.json$/;
 const TAG_ENTRY = /^data\/([^/]+)\/tags\/worldgen\/biome\/(.+)\.json$/;
 const DEX_ENTRY = /^data\/cobblemon\/dexes\/([^/]+)\.json$/;
-const MODS_TOML = 'META-INF/neoforge.mods.toml';
+const MODS_TOML_FILES = new Set(['META-INF/neoforge.mods.toml', 'META-INF/mods.toml']);
 const LANG_ENTRY = /^assets\/([^/]+)\/lang\/en_us\.json$/;
 const RELEVANT = (name) =>
-  POOL_ENTRY.test(name) || TAG_ENTRY.test(name) || DEX_ENTRY.test(name) || name === MODS_TOML || LANG_ENTRY.test(name);
+  POOL_ENTRY.test(name) || TAG_ENTRY.test(name) || DEX_ENTRY.test(name) || MODS_TOML_FILES.has(name) || LANG_ENTRY.test(name);
 
 function fail(message) {
   console.error(`ERRO: ${message}`);
@@ -45,11 +42,12 @@ function fail(message) {
 }
 
 function parseArguments(argv) {
-  const options = {write: false, instance: null};
+  const options = {write: false, instance: null, pack: DEFAULT_PACK_ID};
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--write') options.write = true;
     else if (argument === '--instance') options.instance = argv[++index];
+    else if (argument === '--pack') options.pack = argv[++index];
     else fail(`argumento desconhecido: ${argument}`);
   }
   if (!options.instance) fail('informe --instance <pasta que contém mods/>');
@@ -67,24 +65,26 @@ const byKey = ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0);
 
 function main() {
   const options = parseArguments(process.argv.slice(2));
+  const pack = resolvePackPaths(ROOT, options.pack);
+  const manifestPath = path.join(pack.paths.compatDir, 'manifest.json');
+  const outputDirectory = pack.paths.spawnsDir;
+
   const instance = path.resolve(options.instance);
   const modsDirectory = path.join(instance, 'mods');
   if (!fs.existsSync(modsDirectory)) fail(`pasta mods/ não encontrada em ${instance}`);
-  const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const jars = fs.readdirSync(modsDirectory).filter((name) => name.endsWith('.jar'));
   const species = loadMergedSpecies({instance, modsDirectory, jars, pinnedCobblemonSha256: manifest.sources.cobblemonJar.sha256});
 
-  // Cobblemon primeiro, depois os outros JARs em ordem alfabética, depois o KubeJS.
-  const ordered = [
-    ...jars.filter((name) => /^Cobblemon-neoforge-/.test(name)),
-    ...jars.filter((name) => !/^Cobblemon-neoforge-/.test(name)).sort(),
-  ];
+  // Cobblemon primeiro, depois os outros JARs em ordem alfabética, datapacks ZIP do OpenLoader e por fim o KubeJS.
+  const cobblemonJar = findCobblemonJar(modsDirectory, jars);
+  const ordered = [cobblemonJar, ...jars.filter((name) => name !== cobblemonJar).sort()];
   const pools = new Map(); // `ns:spawn_pool_world/caminho` -> {json, source}
   const presets = new Map(); // nome -> {json, source}
   const tagFiles = [];
   const dexes = {};
   const lang = {};
-  const installedMods = new Set(['minecraft', 'neoforge']);
+  const installedMods = new Set(['minecraft', pack.descriptor.loader === 'forge' ? 'forge' : 'neoforge']);
   const sources = new Map();
   const touch = (source, hash) => sources.set(source, {id: source, sha256: hash});
 
@@ -111,8 +111,12 @@ function main() {
     }
     match = name.match(LANG_ENTRY);
     if (match) {
-      Object.assign(lang, parseJsonBytes(bytes, `${source}:${name}`));
-      touch(source, hash);
+      try {
+        Object.assign(lang, parseJsonBytes(bytes, `${source}:${name}`));
+        touch(source, hash);
+      } catch {
+        /* lang de mod terceiro (ex.: JSON com comentário/vírgula final) não impede nomes de bioma */
+      }
     }
   };
 
@@ -120,36 +124,56 @@ function main() {
     const file = path.join(modsDirectory, jar);
     const hash = sha256(fs.readFileSync(file));
     const entries = unzipSelected(file, RELEVANT);
-    if (entries[MODS_TOML]) for (const id of parseModIds(strFromU8(entries[MODS_TOML]))) installedMods.add(id);
-    for (const [name, bytes] of Object.entries(entries).sort(byKey)) if (name !== MODS_TOML) take(name, bytes, jar, hash);
+    for (const tomlPath of MODS_TOML_FILES) {
+      if (entries[tomlPath]) for (const id of parseModIds(strFromU8(entries[tomlPath]))) installedMods.add(id);
+    }
+    for (const [name, bytes] of Object.entries(entries).sort(byKey)) if (!MODS_TOML_FILES.has(name)) take(name, bytes, jar, hash);
+  }
+
+  for (const zip of discoverOpenLoaderDataZips(instance)) {
+    const entries = unzipSelected(zip.file, RELEVANT);
+    for (const [name, bytes] of Object.entries(entries).sort(byKey))
+      if (!MODS_TOML_FILES.has(name)) take(name, bytes, zip.label, zip.sha256);
   }
 
   const kubejsRoot = path.join(instance, 'kubejs/data');
   if (fs.existsSync(kubejsRoot)) {
     for (const file of walkFiles(kubejsRoot).sort()) {
       const name = `data/${path.relative(kubejsRoot, file).split(path.sep).join('/')}`;
-      if (!RELEVANT(name) || name === MODS_TOML) continue;
+      if (!RELEVANT(name) || MODS_TOML_FILES.has(name)) continue;
       const bytes = fs.readFileSync(file);
       take(name, bytes, KUBEJS_SOURCE, null);
     }
   }
 
-  // Remoções do modpack: pools substituídas por `spawns: []`.
-  const disablePath = path.join(instance, DISABLE_MONS);
-  const catchPath = path.join(instance, CATCH_RESTRICTIONS);
-  if (!fs.existsSync(disablePath)) fail(`${DISABLE_MONS} não encontrado`);
-  if (!fs.existsSync(catchPath)) fail(`${CATCH_RESTRICTIONS} não encontrado`);
-  const disableScript = fs.readFileSync(disablePath);
-  const catchScript = fs.readFileSync(catchPath);
-  const removalIds = parseSpawnRemovals(strFromU8(disableScript));
-  const removals = removalIds.map((id) => {
-    const key = id;
-    const existing = pools.get(key);
-    pools.set(key, {json: {enabled: true, neededInstalledMods: [], neededUninstalledMods: [], spawns: []}, source: DISABLE_MONS});
-    return {pool: key, existed: Boolean(existing), source: existing?.source ?? null};
-  });
-  const catchRules = parseCatchRules(strFromU8(catchScript));
-  const scriptHashes = {[DISABLE_MONS]: sha256(disableScript), [CATCH_RESTRICTIONS]: sha256(catchScript)};
+  // Scripts opcionais do modpack (declarados em pack.json).
+  const scriptHashes = {};
+  let removals = [];
+  if (pack.generator.disableMonsScript) {
+    const disablePath = path.join(instance, pack.generator.disableMonsScript);
+    if (!fs.existsSync(disablePath)) fail(`${pack.generator.disableMonsScript} não encontrado`);
+    const disableScript = fs.readFileSync(disablePath);
+    scriptHashes[pack.generator.disableMonsScript] = sha256(disableScript);
+    const removalIds = parseSpawnRemovals(strFromU8(disableScript));
+    removals = removalIds.map((id) => {
+      const key = id;
+      const existing = pools.get(key);
+      pools.set(key, {
+        json: {enabled: true, neededInstalledMods: [], neededUninstalledMods: [], spawns: []},
+        source: pack.generator.disableMonsScript,
+      });
+      return {pool: key, existed: Boolean(existing), source: existing?.source ?? null};
+    });
+  }
+
+  let catchRules = null;
+  if (pack.generator.catchRestrictionsScript) {
+    const catchPath = path.join(instance, pack.generator.catchRestrictionsScript);
+    if (!fs.existsSync(catchPath)) fail(`${pack.generator.catchRestrictionsScript} não encontrado`);
+    const catchScript = fs.readFileSync(catchPath);
+    scriptHashes[pack.generator.catchRestrictionsScript] = sha256(catchScript);
+    catchRules = parseCatchRules(strFromU8(catchScript));
+  }
 
   const presetJson = Object.fromEntries([...presets].sort(byKey).map(([name, value]) => [name, value.json]));
   const tags = mergeTagFiles(tagFiles);
@@ -236,7 +260,7 @@ function main() {
   for (const slug of Object.keys(manifest.species).sort()) {
     const json = species[slug];
     const labels = [...(json.labels ?? [])].sort();
-    const restricted = labels.some((label) => catchRules.pikaStarLabels.includes(label));
+    const restricted = catchRules !== null && labels.some((label) => catchRules.pikaStarLabels.includes(label));
     captureSpecies[slug] = {
       labels,
       catchRate: json.catchRate ?? null,
@@ -253,18 +277,24 @@ function main() {
   };
   const biomes = {tags: biomeTags, incompleteTags, names: biomeNames};
   const captureRulesJson = {
-    source: {file: CATCH_RESTRICTIONS, sha256: scriptHashes[CATCH_RESTRICTIONS]},
-    outOfBattle: {
-      comparesWith: 'primeiro Pokémon não desmaiado da party',
-      noLeaderMaxLevel: catchRules.noLeaderMaxLevel,
-      guaranteedBallIgnoresLevel: true,
-    },
-    pikaStar: {
-      labels: catchRules.pikaStarLabels,
-      advancement: 'allthemons:<região>_pika_star',
-      regions: REGIONS,
-      verified: false,
-    },
+    source: catchRules
+      ? {file: pack.generator.catchRestrictionsScript, sha256: scriptHashes[pack.generator.catchRestrictionsScript]}
+      : null,
+    outOfBattle: catchRules
+      ? {
+          comparesWith: 'primeiro Pokémon não desmaiado da party',
+          noLeaderMaxLevel: catchRules.noLeaderMaxLevel,
+          guaranteedBallIgnoresLevel: true,
+        }
+      : null,
+    pikaStar: catchRules
+      ? {
+          labels: catchRules.pikaStarLabels,
+          advancement: 'allthemons:<região>_pika_star',
+          regions: REGIONS,
+          verified: false,
+        }
+      : null,
     species: captureSpecies,
   };
 
@@ -272,13 +302,13 @@ function main() {
     ['spawn-pools.json', jsonText(spawnPools)],
     ['biomes.json', jsonText(biomes)],
     ['capture-rules.json', jsonText(captureRulesJson)],
-  ].map(([name, text]) => [path.join(OUTPUT_DIRECTORY, name), text]);
+  ].map(([name, text]) => [path.join(outputDirectory, name), text]);
 
   const summary = `${Object.keys(spawnsBySpecies).length} espécies com spawn, ${removals.length} remoções (${removals.filter((r) => r.existed).length} existiam), ${Object.keys(biomeTags).length} tags de bioma; ignorados: ${skipped.disabledPools} pools desativadas, ${skipped.missingMods} por mods, ${skipped.badLevel} sem nível, ${ignored.length} com preset inexistente, espécies fora do manifesto: ${[...skipped.unknownSpecies].sort().join(', ') || 'nenhuma'}.`;
   if (options.write) {
-    fs.mkdirSync(OUTPUT_DIRECTORY, {recursive: true});
+    fs.mkdirSync(outputDirectory, {recursive: true});
     for (const [file, text] of outputs) fs.writeFileSync(file, text);
-    console.log(`Arquivos gravados: ${summary}`);
+    console.log(`Arquivos gravados (${options.pack}): ${summary}`);
     return;
   }
   const stale = outputs

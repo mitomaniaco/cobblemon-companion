@@ -19,5 +19,11 @@
     "compatDir": "../../compat",
     "guideDir": "../../guide",
     "spawnsDir": "../../spawns"
+  },
+  "generator": {
+    "disableMonsScript": "kubejs/server_scripts/Tweaks/disable_mons.js",
+    "catchRestrictionsScript": "kubejs/startup_scripts/catch_restrictions.js",
+    "rctServerConfig": ["config/rctmod-server.toml"],
+    "requireLevelCapConfig": true
   }
 }

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "society-sunlit-cobblemon",
+  "name": "Society: Sunlit Cobblemon",
+  "minecraftVersion": "1.20.1",
+  "loader": "forge",
+  "cobblemonVersion": "1.5.2+1.20.1",
+  "showdownVersion": "13",
+  "rulesetId": "sunlit-cobblemon-1.5.2-showdown-13-smogon-calc-0.11.0-v1",
+  "primarySeries": null,
+  "capabilities": {
+    "campaign": false,
+    "levelCap": false,
+    "pikaStar": false,
+    "catchLevelRule": false
+  },
+  "paths": {
+    "catalog": "combat-compatibility.json",
+    "compatDir": "compat",
+    "guideDir": "guide",
+    "spawnsDir": "spawns"
+  },
+  "generator": {
+    "disableMonsScript": null,
+    "catchRestrictionsScript": null,
+    "rctServerConfig": ["config/rctmod-server.toml", "defaultconfigs/rctmod-server.toml"],
+    "requireLevelCapConfig": false,
+    "baseMoves": "../../compat/base-moves.json",
+    "abilityCatalog": "../../../electron/lib/combat-compatibility.json"
+  }
+}

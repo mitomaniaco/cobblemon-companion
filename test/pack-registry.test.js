@@ -176,7 +176,10 @@ describe('pack-registry e capabilities por modpack', () => {
     const pack = getPack('all-the-mons');
     expect(pack.meta.id).toBe('all-the-mons');
     expect(pack.meta.capabilities).toEqual({campaign: true, levelCap: true, pikaStar: true, catchLevelRule: true});
-    expect(listAvailablePacks()).toEqual([{id: 'all-the-mons', name: 'All the Mons'}]);
+    expect(listAvailablePacks()).toEqual([
+      {id: 'all-the-mons', name: 'All the Mons'},
+      {id: 'society-sunlit-cobblemon', name: 'Society: Sunlit Cobblemon'},
+    ]);
 
     const context = buildPackContext('all-the-mons');
     expect(context.pack.id).toBe('all-the-mons');
