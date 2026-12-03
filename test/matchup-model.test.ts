@@ -112,12 +112,13 @@ describe('textos', () => {
   });
 });
 
-
 describe('bestResponder', () => {
   const member = (uuid: string, outcome: 'vence' | 'perde', ourTurns: number, theirTurns: number) =>
     ({
       uuid,
-      matchups: [{opponentId: 'o#1', outcome, ourTurns, theirTurns, holds: false, faster: false, moveId: null, theirBest: null, damage: []}],
+      matchups: [
+        {opponentId: 'o#1', outcome, ourTurns, theirTurns, holds: false, faster: false, moveId: null, theirBest: null, damage: []},
+      ],
     }) as unknown as GuideTeamMember;
 
   it('prefere quem vence; sem vitória, devolve quem mais resiste', () => {
