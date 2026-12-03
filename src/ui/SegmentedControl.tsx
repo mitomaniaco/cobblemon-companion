@@ -4,7 +4,8 @@ import styles from './SegmentedControl.module.css';
 export interface SegmentedControlProps<Key extends string> {
   label: string;
   options: ReadonlyArray<{key: Key; label: string}>;
-  value: Key;
+  /** `null` deixa nenhum segmento marcado (por exemplo, campos ajustados à mão). */
+  value: Key | null;
   onChange(value: Key): void;
   isDisabled?: boolean;
   className?: string;

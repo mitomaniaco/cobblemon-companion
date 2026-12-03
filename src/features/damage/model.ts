@@ -1,5 +1,6 @@
 import {heldItemCatalogName} from '../../domain/catalog-labels';
 import {titleCaseId} from '../../domain/dex';
+import {typeEffectiveness} from '../../domain/type-chart';
 import type {
   PackCatalogSummary,
   PlayerIndividual,
@@ -8,7 +9,7 @@ import type {
   RealDamageRequest,
   RealDamageResult,
 } from '../../platform/api';
-import {getActivePackCatalog, getActivePackVersion} from '../../platform/pack-store';
+import {getActivePackCatalog, getActivePackTexts, getActivePackVersion} from '../../platform/pack-store';
 
 export type DamageTargetDraft = {
   speciesId: string;
@@ -43,6 +44,7 @@ export type DamagePlannerAction =
   | {type: 'identity-changed'; identity: DamageWorkspaceIdentity}
   | {type: 'candidate-selected'; identity: DamageWorkspaceIdentity; candidateMoveId: string}
   | {type: 'slot-selected'; identity: DamageWorkspaceIdentity; slotIndex: number}
+  | {type: 'training-applied'; identity: DamageWorkspaceIdentity; training: DamageTrainingOption}
   | {type: 'target-updated'; identity: DamageWorkspaceIdentity; patch: Partial<DamageTargetDraft>}
   | {type: 'stat-updated'; identity: DamageWorkspaceIdentity; group: 'ivs' | 'evs'; stat: PlayerStat; value: string}
   | {type: 'confirmation-updated'; identity: DamageWorkspaceIdentity; key: DamageConfirmationKey; checked: boolean}
@@ -62,6 +64,64 @@ export const DAMAGE_STAT_LABELS: Record<PlayerStat, string> = {
   spe: 'Velocidade',
 };
 
+export type DamageTrainingOption = 'fraco' | 'comum' | 'perfeito';
+
+export const DAMAGE_TRAINING_OPTIONS: ReadonlyArray<{key: DamageTrainingOption; label: string}> = [
+  {key: 'fraco', label: 'Fraco'},
+  {key: 'comum', label: 'Comum'},
+  {key: 'perfeito', label: 'Perfeito'},
+];
+
+const TRAINING_IV: Record<DamageTrainingOption, string> = {fraco: '0', comum: '15', perfeito: '31'};
+
+/** Preenche só IV e EV do alvo: Fraco 0/0, Comum 15/0, Perfeito 31/0, como no cartão de treino. */
+export function damageTrainingStats(option: DamageTrainingOption): Pick<DamageTargetDraft, 'ivs' | 'evs'> {
+  const iv = TRAINING_IV[option];
+  return {
+    ivs: Object.fromEntries(DAMAGE_STATS.map((stat) => [stat, iv])) as Record<PlayerStat, string>,
+    evs: Object.fromEntries(DAMAGE_STATS.map((stat) => [stat, '0'])) as Record<PlayerStat, string>,
+  };
+}
+
+/** Qual opção de treino bate exatamente com os IVs/EVs digitados; `null` quando o alvo foi ajustado à mão. */
+export function damageTrainingFrom(target: DamageTargetDraft): DamageTrainingOption | null {
+  return (
+    DAMAGE_TRAINING_OPTIONS.find(({key}) => {
+      const profile = damageTrainingStats(key);
+      return DAMAGE_STATS.every((stat) => target.ivs[stat] === profile.ivs[stat] && target.evs[stat] === profile.evs[stat]);
+    })?.key ?? null
+  );
+}
+
+export type DamageEfficacyTone = 'super' | 'resisted' | 'immune' | 'neutral' | 'status';
+
+/** Eficácia do golpe contra os tipos do alvo; golpe de status nunca entra na tabela de tipos. */
+export function damageEfficacy(
+  type: string | null,
+  category: string | null,
+  targetTypes: readonly string[],
+): {factor: number; label: string; tone: DamageEfficacyTone} {
+  if (type === null || category === 'Status') return {factor: 1, label: 'Golpe de status', tone: 'status'};
+  const factor = targetTypes.reduce((value, defend) => value * typeEffectiveness(type, defend), 1);
+  if (factor === 0) return {factor: 0, label: 'Sem efeito', tone: 'immune'};
+  if (factor > 1) return {factor, label: 'Super eficaz', tone: 'super'};
+  if (factor < 1) return {factor, label: 'Pouco eficaz', tone: 'resisted'};
+  return {factor: 1, label: 'Normal', tone: 'neutral'};
+}
+
+/** Faixa de dano em % do HP do alvo, arredondada e limitada a 100%. */
+export function damagePercentRange(min: number, max: number, targetHP: number): {minPercent: number; maxPercent: number; text: string} {
+  const percent = (value: number) => (targetHP > 0 ? Math.max(0, Math.min(100, Math.round((value / targetHP) * 100))) : 0);
+  const minPercent = percent(min);
+  const maxPercent = Math.max(minPercent, percent(max));
+  return {minPercent, maxPercent, text: `${minPercent}–${maxPercent}%`};
+}
+
+/** Precisão do golpe nos textos do modpack ativo; `null` = o golpe nunca erra ou o dado não veio. */
+export function damageMoveAccuracy(moveId: string): number | null {
+  return getActivePackTexts().moves[moveId]?.accuracy ?? null;
+}
+
 export const DAMAGE_CONFIRMATION_KEYS = [
   'rulesetMatchesActiveWorld',
   'actorBaselineConfirmed',
@@ -72,16 +132,14 @@ export const DAMAGE_CONFIRMATION_KEYS = [
 
 const STATIC_CONFIRMATION_COPY: Record<Exclude<DamageConfirmationKey, 'rulesetMatchesActiveWorld'>, {label: string; detail?: string}> = {
   actorBaselineConfirmed: {
-    label: 'Seu Pokémon sem status ou aspecto de batalha',
+    label: 'Meu Pokémon sem status',
   },
   actorFullHpConfirmed: {
-    label: 'Seu Pokémon com HP cheio',
-    detail: 'Necessário para habilidades e golpes que dependem do HP.',
+    label: 'Meu Pokémon com HP cheio',
   },
-  targetBaselineConfirmed: {label: 'Alvo na forma normal, sem aspectos, item ou status, com HP cheio'},
+  targetBaselineConfirmed: {label: 'Alvo normal, sem item nem status, com HP cheio'},
   fieldBaselineConfirmed: {
     label: 'Campo neutro',
-    detail: 'Sem clima, terreno, telas, salas, trocas de habilidade, boosts ou Terastal.',
   },
 };
 
@@ -91,17 +149,14 @@ const STATIC_CONFIRMATION_COPY: Record<Exclude<DamageConfirmationKey, 'rulesetMa
  */
 export function damageConfirmationCopy(key: DamageConfirmationKey, heldItem: string | null): {label: string; detail?: string} {
   if (key === 'rulesetMatchesActiveWorld') {
-    const {cobblemonVersion, showdownVersion} = getActivePackCatalog().ruleset;
-    return {
-      label: `Mundo com Cobblemon ${cobblemonVersion} e Showdown ${showdownVersion}`,
-      detail: 'O app não detecta a versão do servidor.',
-    };
+    const {cobblemonVersion} = getActivePackCatalog().ruleset;
+    return {label: `Meu mundo usa Cobblemon ${cobblemonVersion}`};
   }
   if (key !== 'actorBaselineConfirmed') return STATIC_CONFIRMATION_COPY[key];
   return heldItem === null
     ? {
-        label: 'Seu Pokémon sem status, aspecto de batalha nem item',
-        detail: 'O save não registra o item (heldItem ausente). Confirme que ele não segura nenhum item.',
+        label: 'Meu Pokémon sem status nem item',
+        detail: 'O save não registra o item. Confirme que ele não segura nenhum item.',
       }
     : {label: STATIC_CONFIRMATION_COPY[key].label, detail: 'O item registrado no save entra no cálculo.'};
 }
@@ -213,6 +268,11 @@ export function damagePlannerReducer(state: DamagePlannerState, action: DamagePl
       return {...clearCalculation(state), candidateMoveId: action.candidateMoveId};
     case 'slot-selected':
       return {...clearCalculation(state), currentSlotIndex: action.slotIndex};
+    case 'training-applied':
+      return {
+        ...clearCalculation(state),
+        target: {...state.target, ...damageTrainingStats(action.training)},
+      };
     case 'target-updated':
       return {
         ...clearCalculation(state),
@@ -319,6 +379,7 @@ export type DamagePlannerView = {
   confirmationBlocker: boolean;
   selectedSpecies: PackCatalogSummary['species'][string] | undefined;
   abilities: Array<{id: string; name: string}>;
+  training: DamageTrainingOption | null;
   ready: boolean;
 };
 
@@ -354,7 +415,16 @@ export function getDamagePlannerView(individual: PlayerIndividual | null, state:
 
   const confirmationBlocker = DAMAGE_CONFIRMATION_KEYS.some((key) => !state.confirmations[key]);
   const ready = !blocker && !profileBlocker && !confirmationBlocker && state.phase !== 'calculating';
-  return {blocker, candidateMoves, profileBlocker, confirmationBlocker, selectedSpecies, abilities, ready};
+  return {
+    blocker,
+    candidateMoves,
+    profileBlocker,
+    confirmationBlocker,
+    selectedSpecies,
+    abilities,
+    training: damageTrainingFrom(state.target),
+    ready,
+  };
 }
 
 export function buildRealDamageRequest(

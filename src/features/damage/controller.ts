@@ -9,6 +9,7 @@ import {
   type DamageConfirmationKey,
   type DamagePlannerState,
   type DamageTargetDraft,
+  type DamageTrainingOption,
   type DamageWorkspaceIdentity,
 } from './model';
 
@@ -16,6 +17,7 @@ export type DamagePlannerController = {
   state: DamagePlannerState;
   selectSlot(slotIndex: number): void;
   selectCandidate(moveId: string): void;
+  applyTraining(training: DamageTrainingOption): void;
   updateTarget(patch: Partial<DamageTargetDraft>): void;
   updateStat(group: 'ivs' | 'evs', stat: PlayerStat, value: string): void;
   updateConfirmation(key: DamageConfirmationKey, checked: boolean): void;
@@ -50,6 +52,10 @@ export function useDamagePlanner(
 
   const selectCandidate = useCallback((moveId: string) => {
     dispatch({type: 'candidate-selected', identity: latestIdentityRef.current, candidateMoveId: moveId});
+  }, []);
+
+  const applyTraining = useCallback((training: DamageTrainingOption) => {
+    dispatch({type: 'training-applied', identity: latestIdentityRef.current, training});
   }, []);
 
   const updateTarget = useCallback((patch: Partial<DamageTargetDraft>) => {
@@ -95,6 +101,7 @@ export function useDamagePlanner(
     state,
     selectSlot,
     selectCandidate,
+    applyTraining,
     updateTarget,
     updateStat,
     updateConfirmation,

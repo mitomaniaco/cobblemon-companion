@@ -949,6 +949,7 @@ export function TrainerApp() {
                   }
                   onBack={returnFromDamage}
                   onRefresh={() => void refreshSnapshot()}
+                  onSelectIndividual={session.selectIndividual}
                 />
               </Suspense>
             ) : workspace === 'guide' ? (

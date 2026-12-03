@@ -123,6 +123,8 @@ const screenshotPaths = Object.freeze({
   captures800: path.join(runDirectory, 'captures-800.png'),
   damageCompact: path.join(runDirectory, 'damage-800.png'),
   damageDefaultViewport: path.join(runDirectory, 'damage-default-viewport.png'),
+  damage1280: path.join(runDirectory, 'damage-1280.png'),
+  damage1568: path.join(runDirectory, 'damage-1568.png'),
   layout1440: path.join(runDirectory, 'layout-1440.png'),
   layout1440Result: path.join(runDirectory, 'layout-1440-result.png'),
   layout1200: path.join(runDirectory, 'layout-1200.png'),
@@ -190,6 +192,18 @@ async function clickButton(contents, label) {
     button.click();
   })()`,
   );
+}
+
+/** Abre "Ajustar à mão" no Dano uma única vez; os campos de IV/EV/habilidade só existem com o painel aberto. */
+async function openDamageManual(contents) {
+  const expanded = await evaluate(
+    contents,
+    `Boolean([...document.querySelectorAll('.real-damage-planner button')]
+      .find(button => button.textContent.trim() === 'Ajustar à mão' && button.getAttribute('aria-expanded') === 'true'))`,
+  );
+  if (expanded) return;
+  await clickButton(contents, 'Ajustar à mão');
+  await waitFor(contents, `document.querySelector('.real-damage-planner')?.innerText.includes('IVs · 0–31')`, 'ajustes manuais do alvo');
 }
 
 /** Em janela larga a página do Guia é só o Trainer Card: nada de rolagem vertical. */
@@ -1168,23 +1182,26 @@ async function exerciseDemoSource(window) {
   }))()`,
   );
   check(gate.checks === 5, 'O Dano da demonstração não apresentou as cinco confirmações.');
-  await chooseComboBox(contents, 'Espécie', 'Abra');
+  await chooseComboBox(contents, 'Pokémon', 'Abra');
   await setLabeledInput(contents, 'Nível', '50');
   await chooseSelect(contents, 'Natureza', 'Modest');
+  await openDamageManual(contents);
   await chooseSelect(contents, 'Habilidade', 'Synchronize');
   for (const label of ['HP', 'Ataque', 'Defesa', 'Ataque especial', 'Defesa especial', 'Velocidade']) {
     await setLabeledInput(contents, label, '31', 'IVs · 0–31');
     await setLabeledInput(contents, label, '0', 'EVs · 0–252, soma até 510');
   }
+  await clickButton(contents, 'Ajustar à mão');
+  await delay(80);
   for (let index = 0; index < 5; index += 1) {
     await evaluate(contents, `document.querySelectorAll('.real-confirmations input[type="checkbox"]')[${index}].click()`);
   }
   await waitFor(
     contents,
-    `([...document.querySelectorAll('.real-damage-planner button')].find(button => button.textContent.trim() === 'Calcular rolls de dano'))?.disabled === false`,
+    `([...document.querySelectorAll('.real-damage-planner button')].find(button => button.textContent.trim() === 'Calcular o dano'))?.disabled === false`,
     'cinco confirmações da demonstração',
   );
-  await clickButton(contents, 'Calcular rolls de dano');
+  await clickButton(contents, 'Calcular o dano');
   await waitFor(
     contents,
     "Boolean(document.querySelector('.real-damage-result') || document.querySelector('.real-damage-error'))",
@@ -1287,7 +1304,7 @@ async function exerciseRealDamage(contents) {
     contents,
     `(() => {
     const submit = [...document.querySelectorAll('.real-damage-planner button')]
-      .find(button => button.textContent.trim() === 'Calcular rolls de dano');
+      .find(button => button.textContent.trim() === 'Calcular o dano');
     const checks = [...document.querySelectorAll('.real-confirmations input[type="checkbox"]')];
     return Boolean(submit?.disabled && checks.length === 5 && checks.every(check => !check.checked));
   })()`,
@@ -1309,7 +1326,7 @@ async function exerciseRealDamage(contents) {
     'O checklist não exige confirmar a ausência de item quando heldItem é null.',
   );
 
-  await chooseComboBox(contents, 'Espécie', 'Abra');
+  await chooseComboBox(contents, 'Pokémon', 'Abra');
   const abraArtwork = await evaluate(
     contents,
     `(() => {
@@ -1327,16 +1344,48 @@ async function exerciseRealDamage(contents) {
   );
   await setLabeledInput(contents, 'Nível', '50');
   await chooseSelect(contents, 'Natureza', 'Modest');
+  await openDamageManual(contents);
+  const trainingClicked = await evaluate(
+    contents,
+    `(() => {
+    const option = [...document.querySelectorAll('.real-damage-planner label')]
+      .find(node => node.textContent.trim() === 'Perfeito');
+    if (!option) return false;
+    option.click();
+    return true;
+  })()`,
+  );
+  check(trainingClicked, 'A opção Perfeito do treino do alvo não foi encontrada.');
+  await delay(120);
+  const trained = await evaluate(
+    contents,
+    `(() => {
+    const fieldsets = [...document.querySelectorAll('.real-damage-planner fieldset')];
+    const group = (prefix) => fieldsets.find(node => (node.querySelector('legend')?.textContent || '').trim().startsWith(prefix));
+    const ivGroup = group('IVs');
+    const evGroup = group('EVs');
+    return {
+      ivs: ivGroup ? [...ivGroup.querySelectorAll('input')].map(input => input.value) : [],
+      evs: evGroup ? [...evGroup.querySelectorAll('input')].map(input => input.value) : [],
+    };
+  })()`,
+  );
+  check(
+    trained.ivs.length === 6 && trained.ivs.every((value) => value === '31') && trained.evs.every((value) => value === '0'),
+    'Treino dele "Perfeito" não preencheu 31 de IV e 0 de EV.',
+  );
   await chooseSelect(contents, 'Habilidade', 'Synchronize');
   const stats = ['HP', 'Ataque', 'Defesa', 'Ataque especial', 'Defesa especial', 'Velocidade'];
   for (const label of stats) {
     await setLabeledInput(contents, label, '31', 'IVs · 0–31');
     await setLabeledInput(contents, label, '0', 'EVs · 0–252, soma até 510');
   }
+  await clickButton(contents, 'Ajustar à mão');
+  await delay(80);
   const stillBlocked = await evaluate(
     contents,
     `([...document.querySelectorAll('.real-damage-planner button')]
-    .find(button => button.textContent.trim() === 'Calcular rolls de dano'))?.disabled === true`,
+    .find(button => button.textContent.trim() === 'Calcular o dano'))?.disabled === true`,
   );
   check(stillBlocked, 'A confirmação incompleta habilitou o cálculo real.');
   const confirmationChecks = await evaluate(
@@ -1370,34 +1419,80 @@ async function exerciseRealDamage(contents) {
   await waitFor(
     contents,
     `([...document.querySelectorAll('.real-damage-planner button')]
-    .find(button => button.textContent.trim() === 'Calcular rolls de dano'))?.disabled === false`,
+    .find(button => button.textContent.trim() === 'Calcular o dano'))?.disabled === false`,
     'confirmações completas',
   );
-  await clickButton(contents, 'Calcular rolls de dano');
+  await clickButton(contents, 'Calcular o dano');
   await waitFor(
     contents,
     "Boolean(document.querySelector('.real-damage-result') || document.querySelector('.real-damage-error'))",
     'resposta do cálculo com snapshot sintético',
   );
-  await evaluate(contents, "document.querySelector('.real-damage-trace').open = true");
+  await clickButton(contents, 'Como calculamos');
+  await waitFor(
+    contents,
+    `document.querySelector('.real-damage-limits')?.innerText.includes('estimativa de 1 contra 1')`,
+    'limites do cálculo no Dano',
+  );
   const calculation = await evaluate(
     contents,
     `(() => ({
     ranges: [...document.querySelectorAll('.real-damage-ranges strong')].map(node => node.textContent.trim()),
-    ruleset: document.querySelector('.real-damage-trace')?.innerText || '',
+    limits: document.querySelector('.real-damage-limits')?.innerText || '',
+    text: document.querySelector('.real-damage-planner')?.innerText || '',
     error: document.querySelector('.real-damage-error')?.textContent.trim() || null,
   }))()`,
   );
   check(
     !calculation.error &&
       calculation.ranges.length === 2 &&
-      calculation.ranges.every((value) => /\d+–\d+\s*HP/.test(value)) &&
-      /cobblemon-1\.7\.3/.test(calculation.ruleset) &&
-      /[a-f0-9]{64}/.test(calculation.ruleset),
-    'O cálculo real sintético não apresentou os dois ranges, catálogo e digest.',
+      calculation.ranges.every((value) => /\d+–\d+%\s*do HP/.test(value)) &&
+      /estimativa de 1 contra 1/.test(calculation.limits) &&
+      !/[a-f0-9]{64}/.test(calculation.text) &&
+      !/SHA-256|Digest|Rastreabilidade/i.test(calculation.text),
+    'O cálculo real sintético não apresentou os dois danos em % nem os limites sem hash.',
   );
   await capture(BrowserWindow.getAllWindows()[0], screenshotPaths.gardevoirDamage, '.real-damage-result');
   console.log('PASS cálculo real Gardevoir via snapshot sintético e screenshot em diagnostics');
+
+  for (const [width, height, shot] of [
+    [1280, 680, screenshotPaths.damage1280],
+    [1568, 742, screenshotPaths.damage1568],
+  ]) {
+    window.setContentSize(width, height);
+    await waitFor(contents, `window.innerWidth === ${width}`, `viewport ${width}px na rota Dano`);
+    await delay(120);
+    const fit = await evaluate(
+      contents,
+      `(() => {
+      const root = document.documentElement;
+      const planner = document.querySelector('.real-damage-planner');
+      const form = document.querySelector('.real-damage-form');
+      const panels = [...(form?.children ?? [])].map((node) => ({
+        scrollHeight: node.scrollHeight,
+        clientHeight: node.clientHeight,
+      }));
+      return {
+        rootOverflow: root.scrollWidth > root.clientWidth || root.scrollHeight > root.clientHeight + 1,
+        plannerOverflow: !planner || planner.scrollHeight > planner.clientHeight + 1,
+        formOverflow: !form || form.scrollHeight > form.clientHeight + 1,
+        panels,
+      };
+    })()`,
+    );
+    check(!fit.rootOverflow, `A rota Dano gerou rolagem na página em ${width}×${height}.`);
+    check(!fit.plannerOverflow, `A tela de Dano transbordou em ${width}×${height}.`);
+    check(!fit.formOverflow, `O formulário de Dano transbordou em ${width}×${height}.`);
+    for (const panel of fit.panels) {
+      check(
+        panel.scrollHeight <= panel.clientHeight + 1,
+        `Uma coluna do Dano transbordou em ${width}×${height} (${panel.scrollHeight} > ${panel.clientHeight}).`,
+      );
+    }
+    await capture(window, shot, '.real-damage-planner');
+  }
+  console.log('PASS Dano sem rolagem em 1280×680 e 1568×742');
+
   window.setContentSize(800, 1000);
   await waitFor(contents, 'window.innerWidth === 800', 'viewport compacto de 800px na rota Dano');
   const compact = await evaluate(
@@ -3177,15 +3272,14 @@ async function exerciseGuideWorkspace(window) {
     await evaluate(
       contents,
       `(() => {
-      const listbox = [...document.querySelectorAll('.real-damage-planner [role="listbox"]')]
-        .find(item => item.getAttribute('aria-label') === '2. Golpe aprendido para comparar');
-      return listbox?.querySelector('[role="option"][aria-selected="true"]')?.getAttribute('aria-label') === 'Confusion';
+      const row = document.querySelector('.real-damage-planner [data-role="candidate"]');
+      return (row?.getAttribute('data-move-id') || '').endsWith('confusion');
     })()`,
     ),
     'Ver cálculo não pré-selecionou o golpe aprendido do guia no Dano.',
   );
   // Confusion está fora do subconjunto compatível do Dano; devolve um candidato calculável para os fluxos seguintes.
-  await pickOption(contents, '2. Golpe aprendido para comparar', 'Seed Bomb');
+  await chooseSelect(contents, 'Comparar com', 'Seed Bomb');
   await clickButton(contents, 'Voltar ao guia');
   await waitFor(
     contents,
@@ -3522,7 +3616,7 @@ async function exerciseMultiModpackSwitch(window) {
     contents,
     `(() => {
       const text = document.body.textContent ?? '';
-      return text.includes('Cobblemon 1.5.2+1.20.1') && text.includes('Showdown 13');
+      return text.includes('Cobblemon 1.5.2+1.20.1');
     })()`,
     'confirmação #1 do Dano adaptada ao catálogo do Sunlit',
   );

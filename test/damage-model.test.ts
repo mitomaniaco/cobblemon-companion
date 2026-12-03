@@ -12,6 +12,11 @@ import {
   damageActorBlocker,
   damageSwapBlocker,
   damagePlannerReducer,
+  damageEfficacy,
+  damagePercentRange,
+  damageTrainingFrom,
+  damageTrainingStats,
+  DAMAGE_TRAINING_OPTIONS,
   getDamagePlannerView,
   parseDamageInteger,
   type DamagePlannerState,
@@ -997,6 +1002,58 @@ describe('modelo do planejador de dano real', () => {
     });
   });
 
+  describe('treino do alvo, eficácia e dano em porcentagem', () => {
+    it('preenche os seis IVs e zera os EVs nas três opções', () => {
+      expect(DAMAGE_TRAINING_OPTIONS.map((option) => option.label)).toEqual(['Fraco', 'Comum', 'Perfeito']);
+      for (const [option, iv] of [
+        ['fraco', '0'],
+        ['comum', '15'],
+        ['perfeito', '31'],
+      ] as const) {
+        const profile = damageTrainingStats(option);
+        expect(Object.values(profile.ivs)).toEqual(Array(6).fill(iv));
+        expect(Object.values(profile.evs)).toEqual(Array(6).fill('0'));
+      }
+    });
+
+    it('reconhece a opção digitada e devolve null quando o alvo foi ajustado à mão', () => {
+      const identity = {individualUuid: 'individual-one', revision: 1};
+      let state = createDamagePlannerState(identity);
+      expect(damageTrainingFrom(state.target)).toBeNull();
+      state = damagePlannerReducer(state, {type: 'training-applied', identity, training: 'comum'});
+      expect(state.target.ivs).toEqual(damageTrainingStats('comum').ivs);
+      expect(state.target.evs).toEqual(damageTrainingStats('comum').evs);
+      expect(damageTrainingFrom(state.target)).toBe('comum');
+      state = damagePlannerReducer(state, {type: 'stat-updated', identity, group: 'ivs', stat: 'hp', value: '20'});
+      expect(damageTrainingFrom(state.target)).toBeNull();
+    });
+
+    it('aplica o treino descartando um resultado já calculado', () => {
+      const identity = {individualUuid: 'individual-one', revision: 1};
+      let state = damagePlannerReducer(readyState(identity), {type: 'calculation-started', identity, requestId: 7});
+      state = damagePlannerReducer(state, {type: 'training-applied', identity, training: 'perfeito'});
+      expect(state.phase).toBe('idle');
+      expect(state.result).toBeNull();
+      expect(state.target.ivs.hp).toBe('31');
+    });
+
+    it('calcula eficácia contra um ou dois tipos, incluindo imunidade e status', () => {
+      expect(damageEfficacy('Fire', 'Special', ['Grass', 'Poison'])).toMatchObject({factor: 2, label: 'Super eficaz'});
+      expect(damageEfficacy('Water', 'Special', ['Grass', 'Poison'])).toMatchObject({factor: 0.5, label: 'Pouco eficaz'});
+      expect(damageEfficacy('Electric', 'Special', ['Flying', 'Ground'])).toMatchObject({factor: 0, label: 'Sem efeito'});
+      expect(damageEfficacy('Normal', 'Physical', ['Ghost'])).toMatchObject({factor: 0, label: 'Sem efeito'});
+      expect(damageEfficacy('Normal', 'Physical', ['Water'])).toMatchObject({factor: 1, label: 'Normal'});
+      expect(damageEfficacy('Water', 'Status', ['Fire'])).toMatchObject({factor: 1, label: 'Golpe de status'});
+    });
+
+    it('converte o dano em % do HP, arredondando e nunca passando de 100%', () => {
+      expect(damagePercentRange(30, 45, 100)).toEqual({minPercent: 30, maxPercent: 45, text: '30–45%'});
+      expect(damagePercentRange(1, 2, 3).text).toBe('33–67%');
+      expect(damagePercentRange(90, 120, 100)).toEqual({minPercent: 90, maxPercent: 100, text: '90–100%'});
+      expect(damagePercentRange(10, 20, 0)).toEqual({minPercent: 0, maxPercent: 0, text: '0–0%'});
+    });
+  });
+
   describe('opções de espécie e natureza', () => {
     it('lista Gardevoir normal pelo nome e mantém as espécies ordenadas por nome', () => {
       const speciesOptions = damageSpeciesOptions();
@@ -1020,7 +1077,7 @@ describe('modelo do planejador de dano real', () => {
         setActivePackContext(buildPackContext('society-sunlit-cobblemon'));
         const sunlitCopy = damageConfirmationCopy('rulesetMatchesActiveWorld', null);
         expect(sunlitCopy.label).toContain('Cobblemon 1.5.2+1.20.1');
-        expect(sunlitCopy.label).toContain('Showdown 13');
+        expect(sunlitCopy.label).not.toContain('Showdown');
       } finally {
         setActivePackContext(previous);
       }
