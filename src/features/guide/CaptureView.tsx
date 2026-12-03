@@ -154,8 +154,12 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
   const replaced = selected.replaces;
   const replacedName = speciesDisplay(replaced.speciesId, 'normal').name;
   const chartY = (wins: number) => 94 - (wins / Math.max(1, selected.total)) * 88;
-  // Com valores quase iguais as pontas se encostam: separa os números e as artes sem mudar a altura de cada linha.
-  const closeToday = Math.abs(chartY(replaced.winsToday) - chartY(selected.winsToday)) < 10;
+  // Com valores quase iguais os números se encostam: separa na vertical, mantendo os dois no eixo do início.
+  const outTodayY = chartY(replaced.winsToday);
+  const inTodayY = chartY(selected.winsToday);
+  const closeToday = Math.abs(outTodayY - inTodayY) < 18;
+  const outTodayTop = Math.max(4, Math.min(96, outTodayY + (closeToday ? (outTodayY <= inTodayY ? -9.5 : 9.5) : 0)));
+  const inTodayTop = Math.max(4, Math.min(96, inTodayY + (closeToday ? (outTodayY <= inTodayY ? 9.5 : -9.5) : 0)));
   const closeHorizon = Math.abs(chartY(replaced.winsHorizon) - chartY(selected.winsHorizon)) < 12;
   const outArtX = closeHorizon ? 87 : 92;
   const inArtX = closeHorizon ? 96 : 92;
@@ -229,18 +233,10 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
               <line x1="8" y1={chartY(replaced.winsToday)} x2={outArtX} y2={chartY(replaced.winsHorizon)} className={styles.chartOutLine} />
               <line x1="8" y1={chartY(selected.winsToday)} x2={inArtX} y2={chartY(selected.winsHorizon)} className={styles.chartInLine} />
             </svg>
-            <span
-              className={styles.chartNumber}
-              data-tone="out"
-              style={{left: closeToday ? '3%' : '8%', top: `${chartY(replaced.winsToday)}%`}}
-            >
+            <span className={styles.chartNumber} data-tone="out" style={{left: '8%', top: `${outTodayTop}%`}}>
               {replaced.winsToday}
             </span>
-            <span
-              className={styles.chartNumber}
-              data-tone="in"
-              style={{left: closeToday ? '13%' : '8%', top: `${chartY(selected.winsToday)}%`}}
-            >
+            <span className={styles.chartNumber} data-tone="in" style={{left: '8%', top: `${inTodayTop}%`}}>
               {selected.winsToday}
             </span>
             <span
