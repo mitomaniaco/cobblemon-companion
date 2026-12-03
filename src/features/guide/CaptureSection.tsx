@@ -141,7 +141,17 @@ function OpponentSelector({gaps, selected, onSelect}: {gaps: CaptureGap[]; selec
   );
 }
 
-function GapDetail({gap, firstPartyLevel, selector}: {gap: CaptureGap; firstPartyLevel: number | null; selector: ReactNode}) {
+function GapDetail({
+  gap,
+  firstPartyLevel,
+  hasCatchLevelRule,
+  selector,
+}: {
+  gap: CaptureGap;
+  firstPartyLevel: number | null;
+  hasCatchLevelRule: boolean;
+  selector: ReactNode;
+}) {
   const opponent = speciesDisplay(gap.speciesId, 'normal');
   const candidates = orderCaptureCandidates(gap.candidates);
   return (
@@ -186,13 +196,15 @@ function GapDetail({gap, firstPartyLevel, selector}: {gap: CaptureGap; firstPart
           <p className={styles.note}>{gap.note ?? 'Nenhum candidato com spawn natural conhecido para esta lacuna.'}</p>
         )}
         {candidates.length > 0 && gap.note !== null && <p className={styles.note}>{gap.note}</p>}
-        <p className={styles.muted}>{captureFirstPartyLevelLabel(firstPartyLevel)}</p>
+        <p className={styles.muted}>
+          {hasCatchLevelRule ? captureFirstPartyLevelLabel(firstPartyLevel) : 'Sem restrição de nível para captura neste modpack.'}
+        </p>
       </section>
     </li>
   );
 }
 
-function Body({result}: {result: CapturePlanResult}) {
+function Body({result, hasCatchLevelRule}: {result: CapturePlanResult; hasCatchLevelRule: boolean}) {
   const [selected, setSelected] = useState(0);
   const gap = result.gaps[Math.min(selected, result.gaps.length - 1)];
   if (gap === undefined) return <p className={styles.note}>Nenhuma lacuna para cobrir com capturas.</p>;
@@ -203,6 +215,7 @@ function Body({result}: {result: CapturePlanResult}) {
           key={gap.opponentId}
           gap={gap}
           firstPartyLevel={result.firstPartyLevel}
+          hasCatchLevelRule={hasCatchLevelRule}
           selector={
             result.gaps.length > 1 && (
               <OpponentSelector gaps={result.gaps} selected={Math.min(selected, result.gaps.length - 1)} onSelect={setSelected} />
@@ -214,7 +227,15 @@ function Body({result}: {result: CapturePlanResult}) {
   );
 }
 
-export function CaptureSection({captures, gapCount}: {captures: CapturePlanController; gapCount: number}) {
+export function CaptureSection({
+  captures,
+  gapCount,
+  hasCatchLevelRule = true,
+}: {
+  captures: CapturePlanController;
+  gapCount: number;
+  hasCatchLevelRule?: boolean;
+}) {
   const building = captures.phase === 'building';
   return (
     <div className={styles.root}>
@@ -251,7 +272,7 @@ export function CaptureSection({captures, gapCount}: {captures: CapturePlanContr
           </Button>
         </StatusMessage>
       )}
-      {captures.phase === 'ready' && captures.result && <Body result={captures.result} />}
+      {captures.phase === 'ready' && captures.result && <Body result={captures.result} hasCatchLevelRule={hasCatchLevelRule} />}
     </div>
   );
 }

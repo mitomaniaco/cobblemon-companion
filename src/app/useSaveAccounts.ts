@@ -21,7 +21,7 @@ function readyState(accounts: SaveAccountsResponse, selectingAccountId: string |
   return {phase: 'ready', ...accounts, selectingAccountId, selectionError};
 }
 
-export function useSaveAccounts(api: () => CompanionApi, refreshSnapshot: () => Promise<void>) {
+export function useSaveAccounts(api: () => CompanionApi, refreshSnapshot: () => Promise<void>, sourceRevision = 0) {
   const [state, setState] = useState<SaveAccountsUiState>(INITIAL_STATE);
 
   const reload = useCallback(async () => {
@@ -38,6 +38,7 @@ export function useSaveAccounts(api: () => CompanionApi, refreshSnapshot: () => 
     }
   }, [api]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sourceRevision força recarga das contas ao trocar de perfil ou fonte
   useEffect(() => {
     let active = true;
     const bridge = accountBridge(api);
@@ -59,7 +60,7 @@ export function useSaveAccounts(api: () => CompanionApi, refreshSnapshot: () => 
     return () => {
       active = false;
     };
-  }, [api]);
+  }, [api, sourceRevision]);
 
   const selectAccount = useCallback(
     async (account: SaveAccount): Promise<boolean> => {

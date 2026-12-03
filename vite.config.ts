@@ -12,6 +12,7 @@ export default defineConfig({
     target: 'es2022',
   },
   test: {
+    setupFiles: ['./test/setup-pack.ts'],
     exclude: ['node_modules/**', 'dist/**', '.runtime/**', '.stryker-tmp*/**'],
     coverage: {
       provider: 'v8',

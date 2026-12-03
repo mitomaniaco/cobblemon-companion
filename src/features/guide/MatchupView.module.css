@@ -224,8 +224,10 @@
 
 /* ---------- veredito ---------- */
 .verdict {
+  --type-badge-icon: none;
+
   display: grid;
-  grid-template-columns: calc(4.2 * var(--u)) minmax(0, 0.9fr) minmax(0, 3.2fr);
+  grid-template-columns: calc(4.2 * var(--u)) minmax(0, 1.05fr) minmax(0, 3.2fr);
   align-items: center;
   gap: calc(0.8 * var(--u));
 }
@@ -314,9 +316,9 @@
 .listHead,
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) calc(12 * var(--u)) calc(14 * var(--u));
+  grid-template-columns: minmax(0, 1fr) calc(10.5 * var(--u)) calc(12 * var(--u));
   align-items: center;
-  gap: calc(0.7 * var(--u));
+  gap: calc(0.6 * var(--u));
 }
 
 .listHead {
@@ -353,7 +355,10 @@
   flex: 1 1 auto;
 }
 
+/* O ladrilho do golpe já mostra o ícone do tipo; repetir na etiqueta empurrava a precisão para outra linha. */
 .row {
+  --type-badge-icon: none;
+
   width: 100%;
   min-width: 0;
   padding: calc(0.2 * var(--u)) calc(0.6 * var(--u)) calc(0.2 * var(--u)) calc(0.4 * var(--u));
@@ -750,10 +755,11 @@
   animation: matchup-pulse var(--duration-hp) ease-in-out infinite alternate;
 }
 
+/* Entra de cima: vindo de baixo, o deslocamento abria rolagem na coluna durante a animação. */
 @keyframes matchup-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(-4px);
   }
 }
 

@@ -1,5 +1,6 @@
 'use strict';
 
+const {heldItemCatalogName} = require('../item-id.cjs');
 const {COMPATIBILITY} = require('../real-damage.cjs');
 const {resolveOpponentSpecies} = require('../species-forms.cjs');
 
@@ -25,8 +26,7 @@ function namedFromCatalog(table, id) {
 /** `heldItem` é uma lista de alternativas: só com uma alternativa o item é conhecido; com várias, o cálculo não escolhe. */
 function heldItemName(alternatives, compatibility = COMPATIBILITY) {
   const id = Array.isArray(alternatives) ? (alternatives.length === 1 ? alternatives[0] : null) : alternatives;
-  if (typeof id !== 'string' || !id.startsWith('cobblemon:')) return '';
-  return lookup(compatibility.items, id.slice('cobblemon:'.length).replace(/_/g, ''))?.name ?? '';
+  return heldItemCatalogName(id, compatibility) ?? '';
 }
 
 /**

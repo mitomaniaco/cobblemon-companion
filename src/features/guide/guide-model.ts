@@ -50,6 +50,7 @@ export type GuideState = {
 
 export type GuideAction =
   | {type: 'reset'}
+  | {type: 'pack-changed'}
   | {type: 'trainers-requested'}
   | {type: 'trainers-loaded'; items: GuideTrainer[]}
   | {type: 'trainers-failed'; error: string}
@@ -131,6 +132,8 @@ export function guideReducer(state: GuideState, action: GuideAction): GuideState
   switch (action.type) {
     case 'reset':
       return {...createGuideState(), trainers: state.trainers, mode: state.mode, trainerId: state.trainerId, goalChosen: state.goalChosen};
+    case 'pack-changed':
+      return createGuideState();
     case 'trainers-requested':
       return {...state, trainers: {status: 'loading', items: [], error: null}};
     case 'trainers-loaded':

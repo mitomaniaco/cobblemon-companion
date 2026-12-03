@@ -1,7 +1,7 @@
 import {lazy, Suspense, useEffect, useMemo, useState} from 'react';
 import type {ReactNode} from 'react';
 import {speciesDisplay} from '../../domain/dex';
-import type {CompanionApi, GuideResult, GuideTeamMember, PlayerIndividual, PlayerSnapshot} from '../../platform/api';
+import type {CompanionApi, GuideResult, GuideTeamMember, PackContext, PlayerIndividual, PlayerSnapshot} from '../../platform/api';
 import {Button, Disclosure, PokeBallMark, StatusMessage} from '../../ui';
 import type {GuideProgressState} from './useGuideProgress';
 import {
@@ -23,7 +23,6 @@ import {CaptureSection} from './CaptureSection';
 import type {CapturePlanController} from './useCapturePlan';
 import {TrainingSection} from './TrainingSection';
 import type {TrainingPlanController} from './useTrainingPlan';
-import rawCampaign from '../../../data/guide/campaign.json';
 import {guideToolStatuses} from './tool-status';
 import {MatchupSkeleton} from './MatchupSkeleton';
 import {ToolFrame} from './ToolFrame';
@@ -33,11 +32,10 @@ import styles from './GuideWorkspace.module.css';
 
 const MatchupView = lazy(() => import('./MatchupView').then((module) => ({default: module.MatchupView})));
 
-const CAMPAIGN = rawCampaign as unknown as Campaign;
-
 const NOTICE_DURATION_MS = 4000;
 
 export interface GuideWorkspaceProps {
+  packContext: PackContext;
   snapshot: PlayerSnapshot | null;
   guide: GuideController;
   /** Fase da leitura do save, para desabilitar o botão durante a atualização. */
@@ -233,6 +231,8 @@ function buildToolBody({
   api,
   result,
   individuals,
+  hasLevelCap,
+  hasCatchLevelRule,
 }: {
   tool: GuideTab;
   status: GuideToolStatus;
@@ -246,6 +246,8 @@ function buildToolBody({
   api: () => CompanionApi;
   result: GuideResult;
   individuals: ReadonlyMap<string, PlayerIndividual>;
+  hasLevelCap: boolean;
+  hasCatchLevelRule: boolean;
 }): ReactNode {
   const chips = status.badge ? [{tone: status.badge.tone, text: status.subtitle}] : [];
   const frame = (
@@ -279,15 +281,20 @@ function buildToolBody({
     case 'evolutions':
       return frame('Evoluções', evolutions, <EvolutionSection evolutions={evolutions} hasTeam={hasTeam} />);
     case 'training':
-      return frame('Treino até o cap', training, <TrainingSection training={training} hasTeam={hasTeam} />);
+      return frame(
+        hasLevelCap ? 'Treino até o cap' : 'Treino e EVs',
+        training,
+        <TrainingSection training={training} hasTeam={hasTeam} hasLevelCap={hasLevelCap} />,
+      );
     case 'captures':
-      return frame('Capturas', captures, <CaptureSection captures={captures} gapCount={gapCount} />);
+      return frame('Capturas', captures, <CaptureSection captures={captures} gapCount={gapCount} hasCatchLevelRule={hasCatchLevelRule} />);
     case 'team':
       return null;
   }
 }
 
 export function GuideWorkspace({
+  packContext,
   snapshot,
   guide,
   battlePlan,
@@ -329,7 +336,8 @@ export function GuideWorkspace({
   const result = guide.result;
   const hasTeam = (result?.team.length ?? 0) > 0;
   const gapCount = result ? guideGapOpponentIds(result).length : 0;
-  const toolStatus = guideToolStatuses({result, evolutions: evolutions.result, training: training.result, levelCap});
+  const {levelCap: hasLevelCap, catchLevelRule: hasCatchLevelRule} = packContext.pack.capabilities;
+  const toolStatus = guideToolStatuses({result, evolutions: evolutions.result, training: training.result, levelCap, hasLevelCap});
   // Sem resultado, ou com a ferramenta bloqueada (ex.: plano de batalha no PvE), o cartão volta para a equipe.
   const activeTool: GuideTab = result === null || toolStatus[guideTab].disabledReason !== undefined ? 'team' : guideTab;
   const toolBody = result
@@ -346,6 +354,8 @@ export function GuideWorkspace({
         api,
         result,
         individuals: lookup.individuals,
+        hasLevelCap,
+        hasCatchLevelRule,
       })
     : null;
 
@@ -434,7 +444,9 @@ export function GuideWorkspace({
       <div className={styles.stage}>
         <TrainerCard
           api={api}
-          campaign={CAMPAIGN}
+          pack={packContext.pack}
+          packIcon={packContext.iconDataUrl}
+          campaign={packContext.campaign as unknown as Campaign}
           progress={progress}
           nextGoal={guide.nextGoal?.status === 'ready' ? guide.nextGoal.value : null}
           guide={guide}

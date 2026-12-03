@@ -1,11 +1,12 @@
+import {createRequire} from 'node:module';
 import {describe, expect, it} from 'vitest';
 import {
   buildRealDamageRequest,
   createDamagePlannerState,
   DAMAGE_CONFIRMATION_KEYS,
   damageConfirmationCopy,
-  DAMAGE_NATURE_OPTIONS,
-  DAMAGE_SPECIES_OPTIONS,
+  damageNatureOptions,
+  damageSpeciesOptions,
   DAMAGE_STATS,
   damageCandidateMoves,
   damageActorBlocker,
@@ -16,7 +17,13 @@ import {
   type DamagePlannerState,
   type DamageWorkspaceIdentity,
 } from '../src/features/damage/model';
-import type {PlayerIndividual, PlayerSnapshot, PlayerStat, PlayerStatFact, RealDamageResult} from '../src/platform/api';
+import type {PackContext, PlayerIndividual, PlayerSnapshot, PlayerStat, PlayerStatFact, RealDamageResult} from '../src/platform/api';
+import {getActivePackContext, setActivePackContext} from '../src/platform/pack-store';
+
+const require = createRequire(import.meta.url);
+const {buildPackContext} = require('../electron/lib/pack-registry.cjs') as {
+  buildPackContext: (packId: string) => PackContext;
+};
 
 const sourceHashes = [
   {kind: 'party' as const, sha256: 'a'.repeat(64)},
@@ -992,16 +999,31 @@ describe('modelo do planejador de dano real', () => {
 
   describe('opções de espécie e natureza', () => {
     it('lista Gardevoir normal pelo nome e mantém as espécies ordenadas por nome', () => {
-      expect(DAMAGE_SPECIES_OPTIONS).toContainEqual({id: 'cobblemon:gardevoir', name: 'Gardevoir'});
-      const names = DAMAGE_SPECIES_OPTIONS.map((option) => option.name);
+      const speciesOptions = damageSpeciesOptions();
+      expect(speciesOptions).toContainEqual({id: 'cobblemon:gardevoir', name: 'Gardevoir'});
+      const names = speciesOptions.map((option) => option.name);
       expect(names).toEqual([...names].sort((left, right) => left.localeCompare(right)));
     });
 
     it('oferece cada natureza uma vez, com ID namespaced, sem os aliases sem namespace', () => {
-      const ids = DAMAGE_NATURE_OPTIONS.map((option) => option.id);
+      const natureOptions = damageNatureOptions();
+      const ids = natureOptions.map((option) => option.id);
       expect(new Set(ids).size).toBe(ids.length);
       expect(ids.every((id) => id.startsWith('cobblemon:'))).toBe(true);
-      expect(DAMAGE_NATURE_OPTIONS).toContainEqual({id: 'cobblemon:modest', name: 'Modest'});
+      expect(natureOptions).toContainEqual({id: 'cobblemon:modest', name: 'Modest'});
+    });
+
+    it('atualiza o texto da confirmação #1 dinamicamente ao trocar o modpack ativo', () => {
+      const previous = getActivePackContext();
+      try {
+        expect(damageConfirmationCopy('rulesetMatchesActiveWorld', null).label).toContain('Cobblemon 1.7.3');
+        setActivePackContext(buildPackContext('society-sunlit-cobblemon'));
+        const sunlitCopy = damageConfirmationCopy('rulesetMatchesActiveWorld', null);
+        expect(sunlitCopy.label).toContain('Cobblemon 1.5.2+1.20.1');
+        expect(sunlitCopy.label).toContain('Showdown 13');
+      } finally {
+        setActivePackContext(previous);
+      }
     });
   });
 

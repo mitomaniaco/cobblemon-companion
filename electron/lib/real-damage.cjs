@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const calcPackage = require('@smogon/calc/package.json');
 const {damageRange, pokemonFromSpec} = require('./calc-profile.cjs');
 const compatibility = require('./combat-compatibility.json');
+const {heldItemCatalogName} = require('./item-id.cjs');
 const {resolvePlayerSpecies} = require('./species-forms.cjs');
 
 const CALC_VERSION = '0.11.0';
@@ -196,13 +197,11 @@ function validateAssumptions(raw) {
   };
 }
 
-// O id do Cobblemon (`cobblemon:focus_sash`) vira o id do Showdown (`focussash`) sem namespace nem `_`.
-// Ids que não mapeiam dessa forma ficam bloqueados: falha segura, sem tabela manual de exceções.
+// O id do Cobblemon (`cobblemon:focus_sash`) vira o id do Showdown (`focussash`), respeitando aliases oficiais (`charcoal_stick` → `charcoal`).
 function heldItemName(id, pathName, catalog = compatibility) {
   text(id, pathName);
   if (!id.startsWith('cobblemon:')) fail(pathName, 'usa um namespace sem mapeamento');
-  const key = id.slice('cobblemon:'.length).replace(/_/g, '');
-  const name = catalog.items && Object.hasOwn(catalog.items, key) ? catalog.items[key].name : undefined;
+  const name = heldItemCatalogName(id, catalog);
   if (typeof name !== 'string' || name.length === 0) fail(pathName, 'está fora do subconjunto compatível versionado');
   return name;
 }

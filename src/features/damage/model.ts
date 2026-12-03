@@ -1,7 +1,14 @@
-import catalogJson from '../../../electron/lib/combat-compatibility.json';
 import {heldItemCatalogName} from '../../domain/catalog-labels';
 import {titleCaseId} from '../../domain/dex';
-import type {PlayerIndividual, PlayerSnapshot, PlayerStat, RealDamageRequest, RealDamageResult} from '../../platform/api';
+import type {
+  PackCatalogSummary,
+  PlayerIndividual,
+  PlayerSnapshot,
+  PlayerStat,
+  RealDamageRequest,
+  RealDamageResult,
+} from '../../platform/api';
+import {getActivePackCatalog, getActivePackVersion} from '../../platform/pack-store';
 
 export type DamageTargetDraft = {
   speciesId: string;
@@ -44,17 +51,6 @@ export type DamagePlannerAction =
   | {type: 'calculation-failed'; identity: DamageWorkspaceIdentity; requestId: number; error: string}
   | {type: 'calculation-invalidated'; identity: DamageWorkspaceIdentity};
 
-type CompatibilityCatalog = {
-  ruleset: {id: string; cobblemonVersion: string; showdownVersion: string; calcVersion: string};
-  species: Record<string, {name: string; abilities: string[]}>;
-  moves: Record<string, {name: string}>;
-  items: Record<string, {name: string}>;
-  abilities: Record<string, string>;
-  natures: Record<string, string>;
-};
-
-const catalog = catalogJson as unknown as CompatibilityCatalog;
-
 export const DAMAGE_STATS: readonly PlayerStat[] = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 
 export const DAMAGE_STAT_LABELS: Record<PlayerStat, string> = {
@@ -74,11 +70,7 @@ export const DAMAGE_CONFIRMATION_KEYS = [
   'fieldBaselineConfirmed',
 ] as const satisfies readonly DamageConfirmationKey[];
 
-const CONFIRMATION_COPY: Record<DamageConfirmationKey, {label: string; detail?: string}> = {
-  rulesetMatchesActiveWorld: {
-    label: `Mundo com Cobblemon ${catalog.ruleset.cobblemonVersion} e Showdown ${catalog.ruleset.showdownVersion}`,
-    detail: 'O app não detecta a versão do servidor.',
-  },
+const STATIC_CONFIRMATION_COPY: Record<Exclude<DamageConfirmationKey, 'rulesetMatchesActiveWorld'>, {label: string; detail?: string}> = {
   actorBaselineConfirmed: {
     label: 'Seu Pokémon sem status ou aspecto de batalha',
   },
@@ -98,24 +90,50 @@ const CONFIRMATION_COPY: Record<DamageConfirmationKey, {label: string; detail?: 
  * também exige que a pessoa ateste que o Pokémon está sem item; com item registrado, ele entra no cálculo.
  */
 export function damageConfirmationCopy(key: DamageConfirmationKey, heldItem: string | null): {label: string; detail?: string} {
-  if (key !== 'actorBaselineConfirmed') return CONFIRMATION_COPY[key];
+  if (key === 'rulesetMatchesActiveWorld') {
+    const {cobblemonVersion, showdownVersion} = getActivePackCatalog().ruleset;
+    return {
+      label: `Mundo com Cobblemon ${cobblemonVersion} e Showdown ${showdownVersion}`,
+      detail: 'O app não detecta a versão do servidor.',
+    };
+  }
+  if (key !== 'actorBaselineConfirmed') return STATIC_CONFIRMATION_COPY[key];
   return heldItem === null
     ? {
         label: 'Seu Pokémon sem status, aspecto de batalha nem item',
         detail: 'O save não registra o item (heldItem ausente). Confirme que ele não segura nenhum item.',
       }
-    : {label: CONFIRMATION_COPY[key].label, detail: 'O item registrado no save entra no cálculo.'};
+    : {label: STATIC_CONFIRMATION_COPY[key].label, detail: 'O item registrado no save entra no cálculo.'};
 }
 
-export const DAMAGE_SPECIES_OPTIONS = Object.entries(catalog.species)
-  .filter(([, species]) => species.abilities.some((abilityId) => Boolean(catalog.abilities[abilityId])))
-  .map(([id, species]) => ({id, name: species.name}))
-  .sort((left, right) => left.name.localeCompare(right.name));
+let cachedOptionsVersion = -1;
+let cachedSpeciesOptions: Array<{id: string; name: string}> = [];
+let cachedNatureOptions: Array<{id: string; name: string}> = [];
 
-export const DAMAGE_NATURE_OPTIONS = Object.entries(catalog.natures)
-  .filter(([id]) => !id.includes(':'))
-  .map(([id, name]) => ({id: `cobblemon:${id}`, name}))
-  .sort((left, right) => left.name.localeCompare(right.name));
+function ensureOptionCaches(): void {
+  const version = getActivePackVersion();
+  if (cachedOptionsVersion === version) return;
+  const catalog = getActivePackCatalog();
+  cachedSpeciesOptions = Object.entries(catalog.species)
+    .filter(([, species]) => species.abilities.some((abilityId) => Boolean(catalog.abilities[abilityId])))
+    .map(([id, species]) => ({id, name: species.name}))
+    .sort((left, right) => left.name.localeCompare(right.name));
+  cachedNatureOptions = Object.entries(catalog.natures)
+    .filter(([id]) => !id.includes(':'))
+    .map(([id, name]) => ({id: `cobblemon:${id}`, name}))
+    .sort((left, right) => left.name.localeCompare(right.name));
+  cachedOptionsVersion = version;
+}
+
+export function damageSpeciesOptions(): ReadonlyArray<{id: string; name: string}> {
+  ensureOptionCaches();
+  return cachedSpeciesOptions;
+}
+
+export function damageNatureOptions(): ReadonlyArray<{id: string; name: string}> {
+  ensureOptionCaches();
+  return cachedNatureOptions;
+}
 
 export function parseDamageInteger(value: string, minimum: number, maximum: number): number | null {
   if (value.trim() === '') return null;
@@ -239,6 +257,7 @@ export function damagePlannerReducer(state: DamagePlannerState, action: DamagePl
 export type DamageCandidateMove = PlayerIndividual['learnedMoves'][number];
 
 export function damageCandidateMoves(individual: PlayerIndividual): DamageCandidateMove[] {
+  const catalog = getActivePackCatalog();
   const seenMoves = new Set<string>();
   return individual.learnedMoves.filter((move) => {
     if (individual.equippedMoves.some((equipped) => equipped.id === move.id) || !catalog.moves[move.id] || seenMoves.has(move.id))
@@ -249,6 +268,7 @@ export function damageCandidateMoves(individual: PlayerIndividual): DamageCandid
 }
 
 export function damageActorBlocker(individual: PlayerIndividual): string | null {
+  const catalog = getActivePackCatalog();
   if (individual.formId !== 'normal' || !catalog.species[individual.speciesId])
     return 'espécie ou forma não pertence ao catálogo normal compatível';
   if (individual.level === null || individual.level < 1 || individual.level > 100) return 'nível do indivíduo não foi capturado';
@@ -289,7 +309,7 @@ export function damageSwapBlocker(individual: PlayerIndividual, slotIndex: numbe
 }
 
 export function damageMoveSupported(moveId: string): boolean {
-  return Boolean(catalog.moves[moveId]);
+  return Boolean(getActivePackCatalog().moves[moveId]);
 }
 
 export type DamagePlannerView = {
@@ -297,12 +317,14 @@ export type DamagePlannerView = {
   candidateMoves: DamageCandidateMove[];
   profileBlocker: string | null;
   confirmationBlocker: boolean;
-  selectedSpecies: CompatibilityCatalog['species'][string] | undefined;
+  selectedSpecies: PackCatalogSummary['species'][string] | undefined;
   abilities: Array<{id: string; name: string}>;
   ready: boolean;
 };
 
 export function getDamagePlannerView(individual: PlayerIndividual | null, state: DamagePlannerState): DamagePlannerView {
+  const catalog = getActivePackCatalog();
+  const natureOptions = damageNatureOptions();
   const candidateMoves = individual ? damageCandidateMoves(individual) : [];
   const blocker = !individual
     ? 'Selecione um indivíduo da captura para iniciar um cálculo.'
@@ -320,7 +342,7 @@ export function getDamagePlannerView(individual: PlayerIndividual | null, state:
     profileBlocker = 'escolha um golpe aprendido compatível';
   else if (!selectedSpecies) profileBlocker = 'escolha uma espécie do catálogo compatível';
   else if (parseDamageInteger(state.target.level, 1, 100) === null) profileBlocker = 'informe um nível entre 1 e 100';
-  else if (!DAMAGE_NATURE_OPTIONS.some((nature) => nature.id === state.target.nature)) profileBlocker = 'escolha uma natureza mapeada';
+  else if (!natureOptions.some((nature) => nature.id === state.target.nature)) profileBlocker = 'escolha uma natureza mapeada';
   else if (!abilities.some((ability) => ability.id === state.target.ability))
     profileBlocker = 'escolha uma habilidade disponível para a espécie';
   else if (DAMAGE_STATS.some((stat) => parseDamageInteger(state.target.ivs[stat], 0, 31) === null))

@@ -36,6 +36,7 @@ export function useGuide(
   levelCap: number | null,
   respectLevelCap: boolean,
   progressKey: string,
+  packKey = 'default',
 ): GuideController {
   const [state, dispatch] = useReducer(guideReducer, undefined, createGuideState);
   const stateRef = useRef(state);
@@ -51,6 +52,7 @@ export function useGuide(
   const attemptedKeyRef = useRef<string | null>(null);
   const nextGoalRequestedRef = useRef<string | null>(null);
   const nextGoalRequestIdRef = useRef(0);
+  const lastPackKeyRef = useRef(packKey);
 
   const sourcesKey = snapshot ? guideSourcesKey(snapshot) : null;
   const hasSnapshot = snapshot !== null;
@@ -98,6 +100,18 @@ export function useGuide(
   );
 
   useEffect(() => {
+    if (lastPackKeyRef.current === packKey) return;
+    lastPackKeyRef.current = packKey;
+    cancelJob(jobRef.current);
+    jobRef.current = null;
+    attemptedKeyRef.current = null;
+    nextGoalRequestedRef.current = null;
+    requestRef.current += 1;
+    nextGoalRequestIdRef.current += 1;
+    dispatch({type: 'pack-changed'});
+  }, [packKey, cancelJob]);
+
+  useEffect(() => {
     if (hasSnapshot) return;
     cancelJob(jobRef.current);
     jobRef.current = null;
@@ -119,7 +133,7 @@ export function useGuide(
 
   useEffect(() => {
     if (!active || sourcesKey === null) return;
-    const key = `${sourcesKey}|${progressKey}`;
+    const key = `${packKey}|${sourcesKey}|${progressKey}`;
     if (nextGoalRequestedRef.current === key) return;
     nextGoalRequestedRef.current = key;
     const requestId = ++nextGoalRequestIdRef.current;
@@ -144,7 +158,7 @@ export function useGuide(
     return () => {
       current = false;
     };
-  }, [active, sourcesKey, progressKey, api]);
+  }, [active, packKey, sourcesKey, progressKey, api]);
 
   const nextGoalKey = state.nextGoal?.key ?? null;
   const {mode, trainerId} = state;

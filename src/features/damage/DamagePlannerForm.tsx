@@ -22,8 +22,8 @@ import type {DamagePlannerController} from './controller';
 import {
   DAMAGE_CONFIRMATION_KEYS,
   damageConfirmationCopy,
-  DAMAGE_NATURE_OPTIONS,
-  DAMAGE_SPECIES_OPTIONS,
+  damageNatureOptions,
+  damageSpeciesOptions,
   DAMAGE_STATS,
   DAMAGE_STAT_LABELS,
   damageMoveSupported,
@@ -65,10 +65,12 @@ export function DamagePlannerForm({individual, controller}: DamagePlannerFormPro
   const [checklistOpen, setChecklistOpen] = useState(() => DAMAGE_CONFIRMATION_KEYS.some((key) => !state.confirmations[key]));
   const calculating = state.phase === 'calculating';
   const confirmedCount = DAMAGE_CONFIRMATION_KEYS.filter((key) => state.confirmations[key]).length;
-  const speciesOptions: ComboBoxOption[] = DAMAGE_SPECIES_OPTIONS.map((species) => ({key: species.id, label: species.name}));
-  const natureOptions: SelectOption[] = DAMAGE_NATURE_OPTIONS.map((nature) => ({key: nature.id, label: nature.name}));
+  const catalogSpecies = damageSpeciesOptions();
+  const catalogNatures = damageNatureOptions();
+  const speciesOptions: ComboBoxOption[] = catalogSpecies.map((species) => ({key: species.id, label: species.name}));
+  const natureOptions: SelectOption[] = catalogNatures.map((nature) => ({key: nature.id, label: nature.name}));
   const abilityOptions: SelectOption[] = view.abilities.map((ability) => ({key: ability.id, label: ability.name}));
-  const selectedSpeciesAvailable = DAMAGE_SPECIES_OPTIONS.some((species) => species.id === state.target.speciesId);
+  const selectedSpeciesAvailable = catalogSpecies.some((species) => species.id === state.target.speciesId);
   const actor = speciesDisplay(individual.speciesId, individual.formId);
   const targetSpeciesId = selectedSpeciesAvailable ? `cobblemon:${state.target.speciesId.replace(/^[^:]+:/, '')}` : null;
   const target = targetSpeciesId ? speciesDisplay(targetSpeciesId, 'normal') : null;
@@ -76,8 +78,8 @@ export function DamagePlannerForm({individual, controller}: DamagePlannerFormPro
   const evTotal = DAMAGE_STATS.reduce((sum, stat) => sum + (parseDamageInteger(state.target.evs[stat], 0, 252) ?? 0), 0);
 
   useEffect(() => {
-    setSpeciesQuery(DAMAGE_SPECIES_OPTIONS.find((species) => species.id === state.target.speciesId)?.name ?? '');
-  }, [state.target.speciesId]);
+    setSpeciesQuery(catalogSpecies.find((species) => species.id === state.target.speciesId)?.name ?? '');
+  }, [catalogSpecies, state.target.speciesId]);
 
   const firstCandidateId = view.candidateMoves[0]?.id;
   const candidateUnset = state.candidateMoveId === '';

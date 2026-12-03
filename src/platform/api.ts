@@ -688,6 +688,8 @@ export type PackTexts = {
 
 export type PackContext = {
   pack: PackMeta;
+  /** Ícone do modpack lido localmente do PrismLauncher (data URL), ou `null` quando indisponível. */
+  iconDataUrl: string | null;
   availablePacks: Array<{id: string; name: string}>;
   catalog: PackCatalogSummary;
   campaign: Record<string, PackCampaignSeries>;
@@ -698,7 +700,11 @@ export type SaveProfile = {
   id: string;
   label: string;
   packId: string;
+  packName: string;
+  cobblemonVersion: string;
+  loader: 'neoforge' | 'forge' | 'fabric';
   isActive: boolean;
+  iconDataUrl: string | null;
 };
 
 export type SaveProfileList = {

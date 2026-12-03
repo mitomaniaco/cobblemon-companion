@@ -148,9 +148,10 @@ function EvPanel({member, name}: {member: TrainingPlanMemberResult; name: string
   );
 }
 
-function MemberRow({member, index}: {member: TrainingPlanMemberResult; index: number}) {
+function MemberRow({member, index, hasLevelCap}: {member: TrainingPlanMemberResult; index: number; hasLevelCap: boolean}) {
   const species = speciesDisplay(member.speciesId, 'normal');
-  const blocked = member.targetLevel === null;
+  const blocked = hasLevelCap && member.targetLevel === null;
+  const noteText = !hasLevelCap && member.targetLevel === null ? 'Sem limite de nível ativo neste modpack.' : member.targetNote;
   const style = {
     '--entry-index': index,
     '--tone': typeColorVar(species.types[0] ?? null),
@@ -159,7 +160,7 @@ function MemberRow({member, index}: {member: TrainingPlanMemberResult; index: nu
     <li
       className={styles.member}
       data-blocked={blocked ? 'true' : undefined}
-      data-compact={blocked || member.targetLevel === member.level ? 'true' : undefined}
+      data-compact={member.targetLevel === null || member.targetLevel === member.level ? 'true' : undefined}
       style={style}
     >
       <div className={styles.identity}>
@@ -182,9 +183,9 @@ function MemberRow({member, index}: {member: TrainingPlanMemberResult; index: nu
           <strong>{trainingLevelLabel(member)}</strong>
           {member.capOrigin === 'informado' && <span className={styles.origin}>{TRAINING_CAP_ORIGIN_LABEL.informado}</span>}
         </p>
-        {blocked || member.targetLevel === member.level ? (
+        {member.targetLevel === null || member.targetLevel === member.level ? (
           <p className={styles.note} data-blocked={blocked ? 'true' : undefined}>
-            {member.targetNote}
+            {noteText}
           </p>
         ) : (
           <>
@@ -209,13 +210,21 @@ function Skeleton() {
   );
 }
 
-export function TrainingSection({training, hasTeam}: {training: TrainingPlanController; hasTeam: boolean}) {
+export function TrainingSection({
+  training,
+  hasTeam,
+  hasLevelCap = true,
+}: {
+  training: TrainingPlanController;
+  hasTeam: boolean;
+  hasLevelCap?: boolean;
+}) {
   const titleId = useId();
   const result: TrainingPlanResult | null = training.phase === 'ready' ? training.result : null;
   return (
     <section className={styles.section} aria-labelledby={titleId}>
       <h3 id={titleId} className={styles.visuallyHidden}>
-        Treino até o level cap
+        {hasLevelCap ? 'Treino até o level cap' : 'Treino e EVs'}
       </h3>
 
       {training.phase === 'building' && (
@@ -251,7 +260,9 @@ export function TrainingSection({training, hasTeam}: {training: TrainingPlanCont
         <div className={styles.message}>
           <p className={styles.note}>
             {hasTeam
-              ? 'Mostra o caminho de cada Pokémon até o cap e os EVs sugeridos.'
+              ? hasLevelCap
+                ? 'Mostra o caminho de cada Pokémon até o cap e os EVs sugeridos.'
+                : 'Mostra os EVs sugeridos para cada Pokémon do time.'
               : 'O guia não montou nenhum membro: não há o que treinar.'}
           </p>
           <Button variant="secondary" isDisabled={!hasTeam} onPress={training.request}>
@@ -262,7 +273,7 @@ export function TrainingSection({training, hasTeam}: {training: TrainingPlanCont
       {result && (
         <ol className={styles.members} aria-label="Treino por membro" data-scroll-fade>
           {result.members.map((member, index) => (
-            <MemberRow key={member.uuid} member={member} index={index} />
+            <MemberRow key={member.uuid} member={member} index={index} hasLevelCap={hasLevelCap} />
           ))}
         </ol>
       )}

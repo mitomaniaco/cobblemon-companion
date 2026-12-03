@@ -1,22 +1,24 @@
+import {getActivePackCatalog} from '../platform/pack-store';
 import {moveDisplay, titleCaseId} from './dex';
 
-// Catálogo compatível em chunk próprio, fora do bundle principal.
-const {default: catalogJson} = await import('../../electron/lib/combat-compatibility.json');
-
-type LabelCatalog = {
-  items: Record<string, {name: string}>;
+const COBBLEMON_TO_SHOWDOWN_ITEM: Readonly<Record<string, string>> = {
+  charcoalstick: 'charcoal',
 };
-
-const catalog = catalogJson as unknown as LabelCatalog;
 
 /**
  * Nome do item no catálogo compatível, ou `null` se o id não mapeia. Mesma regra do adaptador do cálculo:
- * `cobblemon:focus_sash` vira `focussash`; outro namespace ou id fora do catálogo não mapeia.
+ * `cobblemon:focus_sash` vira `focussash` e respeita aliases oficiais (`charcoal_stick` → `charcoal`).
  */
 export function heldItemCatalogName(id: string): string | null {
   if (!id.startsWith('cobblemon:')) return null;
-  const key = id.slice('cobblemon:'.length).replace(/_/g, '');
-  const name = Object.hasOwn(catalog.items, key) ? catalog.items[key].name : undefined;
+  const items = getActivePackCatalog().items;
+  const rawKey = id.slice('cobblemon:'.length).replace(/_/g, '');
+  const key = Object.hasOwn(items, rawKey)
+    ? rawKey
+    : Object.hasOwn(COBBLEMON_TO_SHOWDOWN_ITEM, rawKey)
+      ? COBBLEMON_TO_SHOWDOWN_ITEM[rawKey]
+      : null;
+  const name = key !== null && Object.hasOwn(items, key) ? items[key].name : undefined;
   return typeof name === 'string' && name.length > 0 ? name : null;
 }
 

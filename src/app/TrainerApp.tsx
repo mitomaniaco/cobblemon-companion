@@ -17,7 +17,14 @@ import {useDamagePlanner} from '../features/damage/controller';
 import {CollectionWorkspace} from '../features/collection/CollectionWorkspace';
 import {IndividualWorkspace} from '../features/individual/IndividualWorkspace';
 import type {IndividualWorkspaceTab} from '../features/individual/IndividualWorkspace';
-import {getCompanionApi, type DataSource, type GuideTeamMember, type PlayerSnapshot} from '../platform/api';
+import {
+  getCompanionApi,
+  type DataSource,
+  type GuideTeamMember,
+  type PackContext,
+  type PlayerSnapshot,
+  type SaveProfile,
+} from '../platform/api';
 import {guideCalculationTarget, type GuideTab} from '../features/guide/guide-model';
 import {useGuide} from '../features/guide/useGuide';
 import {useBattlePlan} from '../features/guide/useBattlePlan';
@@ -29,6 +36,7 @@ import {useGuideProgress} from '../features/guide/useGuideProgress';
 import {usePlayerAvatar} from '../features/guide/usePlayerAvatar';
 import {accountWriteTimestamp, formatAccountTimestamp, saveAccountWarnings, selectedSaveAccount} from './account-source-model';
 import type {SaveAccount} from './account-source-model';
+import {usePackContext, type PackContextState} from './usePackContext';
 import {useSaveAccounts, type SaveAccountsUiState} from './useSaveAccounts';
 import {useTrainerSession, type TrainerSessionRefreshOptions} from './useTrainerSession';
 import {scrubDiagnosticText} from '../platform/diagnostics';
@@ -103,17 +111,60 @@ function workspaceTitle(workspace: Workspace) {
   return 'Ajuda e diagnóstico';
 }
 
-function CaptureStatus({snapshot, accountState}: {snapshot: PlayerSnapshot | null; accountState: SaveAccountsUiState}) {
+function loaderDisplayName(loader: string) {
+  if (loader === 'neoforge') return 'NeoForge';
+  if (loader === 'forge') return 'Forge';
+  if (loader === 'fabric') return 'Fabric';
+  return loader;
+}
+
+function formatPcTime(pcLastWriteAt: string | null, snapshot: PlayerSnapshot | null) {
+  if (pcLastWriteAt !== null) return formatAccountTime(pcLastWriteAt);
+  if (snapshot && !snapshot.sources.some((source) => source.kind === 'pc')) return 'ainda não criado';
+  return 'Desconhecida';
+}
+
+function PackBadgeIcon({src, className}: {src: string | null; className: string}) {
+  if (src) {
+    return <img className={className} src={src} alt="" aria-hidden="true" />;
+  }
+  return <PokeBallMark className={className} variant="filled" />;
+}
+
+function CaptureStatus({
+  snapshot,
+  accountState,
+  packContext,
+  onOpenCaptureDialog,
+}: {
+  snapshot: PlayerSnapshot | null;
+  accountState: SaveAccountsUiState;
+  packContext: PackContext;
+  onOpenCaptureDialog(): void;
+}) {
   const account = selectedSaveAccount(accountState);
   const warnings = saveAccountWarnings(accountState);
+  const packTooltip = `${packContext.pack.name} · Cobblemon ${packContext.pack.cobblemonVersion} · ${loaderDisplayName(packContext.pack.loader)}`;
   return (
     <div className={styles.captureStatus}>
-      <span className={styles.captureChip}>{snapshot ? formatCaptureChip(snapshot.capturedAt) : 'Sem captura'}</span>
+      <div className={styles.captureChipsRow}>
+        <button
+          type="button"
+          className={styles.packSeal}
+          aria-label={`Modpack ativo: ${packContext.pack.name}. Abrir perfis e detalhes da captura`}
+          data-tooltip={packTooltip}
+          onClick={onOpenCaptureDialog}
+        >
+          <PackBadgeIcon src={packContext.iconDataUrl} className={styles.packSealIcon} />
+          <span className={styles.packSealLabel}>{packContext.pack.name}</span>
+        </button>
+        <span className={styles.captureChip}>{snapshot ? formatCaptureChip(snapshot.capturedAt) : 'Sem captura'}</span>
+      </div>
       {account ? (
         <section className={styles.captureAccount} aria-label="Conta selecionada">
           <strong>{safeAccountName(account.name)}</strong>
           <span>Party · {formatAccountTime(account.partyLastWriteAt)}</span>
-          <span>PC · {formatAccountTime(account.pcLastWriteAt)}</span>
+          <span>PC · {formatPcTime(account.pcLastWriteAt, snapshot)}</span>
           {(warnings.sameName || warnings.newerAccount) && (
             <span className={styles.captureAccountWarning} role="status">
               {warnings.sameName && 'Há outra conta com o mesmo nome. '}
@@ -143,6 +194,81 @@ function CaptureStatus({snapshot, accountState}: {snapshot: PlayerSnapshot | nul
         </span>
       )}
     </div>
+  );
+}
+
+function SaveProfilePicker({state, onReload, onSelect}: {state: PackContextState; onReload(): void; onSelect(profile: SaveProfile): void}) {
+  const activePack = state.context.pack;
+  return (
+    <section className={styles.profileSection} aria-labelledby="save-profiles-title">
+      <h3 id="save-profiles-title" className={styles.detailsHeading}>
+        Perfil e modpack
+      </h3>
+      {state.profilesPhase === 'loading' ? (
+        <div className={styles.accountSkeleton} role="status" aria-label="Carregando perfis" aria-busy="true">
+          <span />
+        </div>
+      ) : state.profilesPhase === 'error' ? (
+        <>
+          <StatusMessage tone="error" title="Não foi possível listar os perfis">
+            Tente carregar a lista novamente.
+          </StatusMessage>
+          <Button variant="quiet" onPress={onReload}>
+            Tentar novamente
+          </Button>
+        </>
+      ) : state.profiles.length === 0 ? (
+        <div className={styles.profileStatic}>
+          <PackBadgeIcon src={state.context.iconDataUrl} className={styles.profileIcon} />
+          <div className={styles.profileBody}>
+            <span className={styles.profileHeading}>
+              <strong>{activePack.name}</strong>
+              <span className={styles.accountSelected}>Ativo</span>
+            </span>
+            <span className={styles.profileMeta}>
+              Cobblemon {activePack.cobblemonVersion} · {loaderDisplayName(activePack.loader)}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <>
+          {state.selectionError && (
+            <StatusMessage tone="error" title="Não foi possível trocar de perfil">
+              O perfil atual foi mantido. Tente novamente.
+            </StatusMessage>
+          )}
+          <ul className={styles.profileList} aria-label="Perfis configurados">
+            {state.profiles.map((profile) => {
+              const isActive = profile.id === state.activeProfileId || profile.isActive;
+              const isBusy = state.selectingProfileId !== null;
+              return (
+                <li key={profile.id}>
+                  <Button
+                    className={styles.profileOption}
+                    aria-pressed={isActive}
+                    isDisabled={isBusy || isActive}
+                    onPress={() => onSelect(profile)}
+                  >
+                    <PackBadgeIcon src={profile.iconDataUrl} className={styles.profileIcon} />
+                    <span className={styles.profileBody}>
+                      <span className={styles.profileHeading}>
+                        <strong>{scrubDiagnosticText(profile.label)}</strong>
+                        {isActive && <span className={styles.accountSelected}>Ativo</span>}
+                        {state.selectingProfileId === profile.id && <span>Trocando…</span>}
+                      </span>
+                      <span className={styles.profileMeta}>
+                        {profile.label === profile.packName ? '' : `${profile.packName} · `}Cobblemon {profile.cobblemonVersion} ·{' '}
+                        {loaderDisplayName(profile.loader)}
+                      </span>
+                    </span>
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -240,12 +366,18 @@ function SaveAccountPicker({
 
 function CaptureDetails({
   snapshot,
+  packState,
   accountState,
+  onReloadProfiles,
+  onSelectProfile,
   onReloadAccounts,
   onSelectAccount,
 }: {
   snapshot: PlayerSnapshot | null;
+  packState: PackContextState;
   accountState: SaveAccountsUiState;
+  onReloadProfiles(): void;
+  onSelectProfile(profile: SaveProfile): void;
   onReloadAccounts(): void;
   onSelectAccount(account: SaveAccount): void;
 }) {
@@ -253,6 +385,7 @@ function CaptureDetails({
 
   return (
     <div className={styles.captureDetails}>
+      <SaveProfilePicker state={packState} onReload={onReloadProfiles} onSelect={onSelectProfile} />
       <SaveAccountPicker state={accountState} onReload={onReloadAccounts} onSelect={onSelectAccount} />
       {snapshot && (
         <>
@@ -415,8 +548,10 @@ function NavigationGroup({items, workspace, onNavigate}: {items: NavigationItem[
 
 export function TrainerApp() {
   const api = useCallback(() => getCompanionApi(), []);
+  const [sourceRevision, setSourceRevision] = useState(0);
   const session = useTrainerSession(api);
-  const saveAccounts = useSaveAccounts(api, () => refreshSnapshot({supersedePending: true}));
+  const packState = usePackContext(api, sourceRevision);
+  const saveAccounts = useSaveAccounts(api, () => refreshSnapshot({supersedePending: true}), sourceRevision);
   const [workspace, setWorkspace] = useState<Workspace>('guide');
   const [damageReturnWorkspace, setDamageReturnWorkspace] = useState<Exclude<Workspace, 'damage'>>('team');
   const [detailTab, setDetailTab] = useState<IndividualWorkspaceTab>('summary');
@@ -428,6 +563,7 @@ export function TrainerApp() {
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [isCaptureDialogOpen, setIsCaptureDialogOpen] = useState(false);
   const accountSelectionPendingRef = useRef(false);
+  const profileSelectionPendingRef = useRef(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [switchingSource, setSwitchingSource] = useState<DataSource | null>(null);
   const [sourceError, setSourceError] = useState<string | null>(null);
@@ -486,15 +622,14 @@ export function TrainerApp() {
   const selectedIndividual = session.snapshot?.individuals.find((individual) => individual.uuid === session.selectedUuid) ?? null;
   const damageController = useDamagePlanner(api, selectedIndividual, session.snapshot, snapshotRevision);
   const {input: levelCapInput, setInput: setLevelCapInput, debouncedLevelCap, respectLevelCap, setRespectLevelCap} = useLevelCapState();
-  const [sourceRevision, setSourceRevision] = useState(0);
   const progress = useGuideProgress(api, sourceRevision);
   const progressKey = progress.status === 'ready' ? JSON.stringify(progress.value) : progress.status;
-  const effectiveLevelCap = resolveEffectiveLevelCap(
-    levelCapInput,
-    debouncedLevelCap,
-    progress.status === 'ready' ? progress.value.levelCap : null,
-  );
-  const guide = useGuide(api, session.snapshot, workspace === 'guide', effectiveLevelCap, respectLevelCap, progressKey);
+  const hasLevelCap = packState.context.pack.capabilities.levelCap;
+  const effectiveLevelCap = hasLevelCap
+    ? resolveEffectiveLevelCap(levelCapInput, debouncedLevelCap, progress.status === 'ready' ? progress.value.levelCap : null)
+    : null;
+  const packKey = `${packState.context.pack.id}#${sourceRevision}`;
+  const guide = useGuide(api, session.snapshot, workspace === 'guide', effectiveLevelCap, respectLevelCap, progressKey, packKey);
   const playerAvatar = usePlayerAvatar(api, workspace === 'guide');
   const selectedAccountName = selectedSaveAccount(saveAccounts.state)?.name;
   const playerName = selectedAccountName ? safeAccountName(selectedAccountName) : null;
@@ -593,6 +728,21 @@ export function TrainerApp() {
     return switchDataSource('demo');
   }
 
+  async function handleSelectProfile(profile: SaveProfile) {
+    profileSelectionPendingRef.current = true;
+    try {
+      guide.cancel();
+      const succeeded = await packState.selectProfile(profile);
+      if (!succeeded) return;
+      setGuideTab('team');
+      setIsCaptureDialogOpen(false);
+      setSourceRevision((revision) => revision + 1);
+      await refreshSnapshot({supersedePending: true});
+    } finally {
+      profileSelectionPendingRef.current = false;
+    }
+  }
+
   function openGuideCalculation(uuid: string, move: GuideTeamMember['moves'][number]) {
     const individual = session.snapshot?.individuals.find((candidate) => candidate.uuid === uuid);
     if (!individual) return;
@@ -689,12 +839,17 @@ export function TrainerApp() {
           )}
           {workspace !== 'demo' && session.snapshot?.demo !== true && (
             <>
-              <CaptureStatus snapshot={session.snapshot} accountState={saveAccounts.state} />
+              <CaptureStatus
+                snapshot={session.snapshot}
+                accountState={saveAccounts.state}
+                packContext={packState.context}
+                onOpenCaptureDialog={() => setIsCaptureDialogOpen(true)}
+              />
               <div className={styles.headerActions}>
                 <Switch isSelected={autoRefresh} onChange={changeAutoRefresh}>
                   Atualizar automaticamente
                 </Switch>
-                {(session.snapshot || saveAccounts.state.phase !== 'unavailable') && (
+                {(session.snapshot || saveAccounts.state.phase !== 'unavailable' || packState.profiles.length > 0) && (
                   <Button
                     className={styles.captureButton}
                     variant="secondary"
@@ -798,6 +953,7 @@ export function TrainerApp() {
               <Suspense fallback={<RouteFallback blocks={3} />}>
                 <GuideWorkspace
                   api={api}
+                  packContext={packState.context}
                   playerAvatar={playerAvatar}
                   playerName={playerName}
                   snapshot={session.snapshot}
@@ -877,23 +1033,28 @@ export function TrainerApp() {
         </main>
       </div>
 
-      {(session.snapshot || saveAccounts.state.phase !== 'unavailable') && (
+      {(session.snapshot || saveAccounts.state.phase !== 'unavailable' || packState.profiles.length > 0) && (
         <Dialog
           isOpen={isCaptureDialogOpen}
           onOpenChange={(open) => {
             if (
               accountSelectionPendingRef.current ||
+              profileSelectionPendingRef.current ||
+              packState.selectingProfileId !== null ||
               (saveAccounts.state.phase === 'ready' && saveAccounts.state.selectingAccountId !== null)
             ) {
               return;
             }
             setIsCaptureDialogOpen(open);
           }}
-          title="Detalhes da captura e da conta"
+          title="Perfil, conta e captura"
         >
           <CaptureDetails
             snapshot={session.snapshot}
+            packState={packState}
             accountState={saveAccounts.state}
+            onReloadProfiles={() => void packState.reloadProfiles()}
+            onSelectProfile={(profile) => void handleSelectProfile(profile)}
             onReloadAccounts={() => void saveAccounts.reload()}
             onSelectAccount={(account) => {
               accountSelectionPendingRef.current = true;

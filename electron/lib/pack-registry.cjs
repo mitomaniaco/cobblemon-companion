@@ -166,6 +166,7 @@ function buildPackContext(packId = DEFAULT_PACK_ID, options = {}) {
   const texts = pack.loadTexts();
   return {
     pack: pack.meta,
+    iconDataUrl: typeof options.iconDataUrl === 'string' ? options.iconDataUrl : null,
     availablePacks: listAvailablePacks(options),
     catalog: {
       ruleset: {
