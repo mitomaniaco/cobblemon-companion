@@ -31,6 +31,7 @@ describe('capturas ao alcance da party', () => {
     for (const suggestion of all) {
       expect(suggestion.fillsOpponentIds.every((id) => result.opponents.some((opponent) => opponent.id === id))).toBe(true);
       expect(suggestion.replaces.uuid.length).toBeGreaterThan(0);
+      expect(suggestion.winsToday > suggestion.replaces.winsToday || suggestion.winsHorizon > suggestion.replaces.winsHorizon).toBe(true);
     }
     expect(Date.now() - started).toBeLessThan(60_000);
   }, 120_000);

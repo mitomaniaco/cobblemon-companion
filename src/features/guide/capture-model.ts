@@ -62,7 +62,7 @@ export function captureRequirementLabel(requirement: Pick<CaptureRequirement, 'k
     return regions === undefined ? 'Pika Star' : `Pika Star de ${regions.split(' ou ').map(capitalize).join(' ou ')}`;
   }
   const limit = /até o nível (\d+)/.exec(requirement.text)?.[1];
-  return limit === undefined ? capitalize(requirement.text) : `Nível: até Nv. ${limit}`;
+  return limit === undefined ? capitalize(requirement.text) : `Pode capturar até o Nv. ${limit}`;
 }
 
 /** Texto curto do estado de um requisito. */

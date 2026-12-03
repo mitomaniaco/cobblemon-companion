@@ -321,6 +321,8 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
       }
     }
     if (replaces === null) continue;
+    // Troca só entra se o substituto vence mais hoje ou no horizonte; não basta ganhar cobertura.
+    if (winsToday <= vectorCount(replaces.today) && winsHorizon <= vectorCount(replaces.future)) continue;
     const replacedIndex = partyRows.findIndex((member) => member.uuid === replaces.uuid);
     const coveredWith = coverage(partyRows.map((entry, index) => (index === replacedIndex ? today.slice(0, now.length) : entry.today)));
     const requirementRegions = candidate.regions ?? [];

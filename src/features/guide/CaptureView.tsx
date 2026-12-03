@@ -59,6 +59,7 @@ function SuggestionCard({
     .map((id) => opponents.find((opponent) => opponent.id === id))
     .filter((opponent): opponent is NonNullable<typeof opponent> => opponent !== undefined)
     .slice(0, 3);
+  const biomes = [...new Map(suggestion.spawns.map((spawn) => [spawn.biomeIds[0] ?? spawn.biomes[0], spawn])).values()];
   const style = {
     '--c1': typeColorVar(species.types[0] ?? null),
     '--c2': typeColorVar(species.types[1] ?? species.types[0] ?? null),
@@ -92,20 +93,16 @@ function SuggestionCard({
         <LevelBar suggestion={suggestion} referenceLevel={result.referenceLevel} />
         <span className={styles.cardFooter}>
           <span className={styles.biomes}>
-            {suggestion.spawns.slice(0, 3).map((spawn) => (
+            {biomes.slice(0, 3).map((spawn) => (
               <BiomeIcon key={spawn.biomes.join()} id={spawn.biomeIds[0] ?? ''} text={spawn.biomes[0]} variant="icon" />
             ))}
           </span>
           <span className={styles.covers}>
-            {filled.length === 0 ? (
-              <span className={styles.coversEmpty}>Sem lacuna direta</span>
-            ) : (
-              filled.map((opponent) => (
-                <span key={opponent.id} className={styles.coverArt}>
-                  <PokemonArtwork speciesId={opponent.speciesId} formId="normal" variant="fill" />
-                </span>
-              ))
-            )}
+            {filled.map((opponent) => (
+              <span key={opponent.id} className={styles.coverArt}>
+                <PokemonArtwork speciesId={opponent.speciesId} formId="normal" variant="fill" />
+              </span>
+            ))}
           </span>
         </span>
       </button>
@@ -156,10 +153,17 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
   const selectedSpecies = speciesDisplay(selected.speciesId, 'normal');
   const replaced = selected.replaces;
   const replacedName = speciesDisplay(replaced.speciesId, 'normal').name;
+  const chartY = (wins: number) => 94 - (wins / Math.max(1, selected.total)) * 88;
+  // Com valores quase iguais as pontas se encostam: separa os números e as artes sem mudar a altura de cada linha.
+  const closeToday = Math.abs(chartY(replaced.winsToday) - chartY(selected.winsToday)) < 10;
+  const closeHorizon = Math.abs(chartY(replaced.winsHorizon) - chartY(selected.winsHorizon)) < 12;
+  const outArtX = closeHorizon ? 87 : 92;
+  const inArtX = closeHorizon ? 96 : 92;
   const style = {
     '--c1': typeColorVar(selectedSpecies.types[0] ?? null),
     '--c2': typeColorVar(selectedSpecies.types[1] ?? selectedSpecies.types[0] ?? null),
   } as CSSProperties;
+  const detailBiomes = [...new Map(selected.spawns.map((spawn) => [spawn.biomeIds[0] ?? spawn.biomes[0], spawn])).values()];
 
   const groups: Array<{key: 'growing' | 'ready'; title: string; items: CaptureSuggestion[]}> = [
     {key: 'growing', title: 'Crescem com você', items: result.growing},
@@ -217,42 +221,48 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
         <section className={styles.replace} aria-label={`No lugar do ${replacedName}`}>
           <h4>No lugar do {replacedName}</h4>
           <div
-            className={styles.slope}
+            className={styles.chart}
             role="img"
             aria-label={`${replacedName}: ${replaced.winsToday} hoje e ${replaced.winsHorizon} no horizonte; ${selectedSpecies.name}: ${selected.winsToday} hoje e ${selected.winsHorizon} no horizonte.`}
           >
-            <svg className={styles.slopeLines} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <line
-                x1="8"
-                y1={90 - (replaced.winsToday / Math.max(1, selected.total)) * 80}
-                x2="38"
-                y2={90 - (replaced.winsHorizon / Math.max(1, selected.total)) * 80}
-              />
-              <line
-                x1="60"
-                y1={90 - (selected.winsToday / Math.max(1, selected.total)) * 80}
-                x2="90"
-                y2={90 - (selected.winsHorizon / Math.max(1, selected.total)) * 80}
-                className={styles.slopeInLine}
-              />
+            <svg className={styles.chartLines} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <line x1="8" y1={chartY(replaced.winsToday)} x2={outArtX} y2={chartY(replaced.winsHorizon)} className={styles.chartOutLine} />
+              <line x1="8" y1={chartY(selected.winsToday)} x2={inArtX} y2={chartY(selected.winsHorizon)} className={styles.chartInLine} />
             </svg>
-            <span className={styles.slopeOut} style={{left: '8%', top: `${90 - (replaced.winsToday / Math.max(1, selected.total)) * 80}%`}}>
+            <span
+              className={styles.chartNumber}
+              data-tone="out"
+              style={{left: closeToday ? '3%' : '8%', top: `${chartY(replaced.winsToday)}%`}}
+            >
               {replaced.winsToday}
             </span>
             <span
-              className={styles.slopeOut}
-              style={{left: '38%', top: `${90 - (replaced.winsHorizon / Math.max(1, selected.total)) * 80}%`}}
+              className={styles.chartNumber}
+              data-tone="in"
+              style={{left: closeToday ? '13%' : '8%', top: `${chartY(selected.winsToday)}%`}}
             >
-              {replaced.winsHorizon}
-            </span>
-            <span className={styles.slopeIn} style={{left: '60%', top: `${90 - (selected.winsToday / Math.max(1, selected.total)) * 80}%`}}>
               {selected.winsToday}
             </span>
             <span
-              className={styles.slopeIn}
-              style={{left: '90%', top: `${90 - (selected.winsHorizon / Math.max(1, selected.total)) * 80}%`}}
+              className={styles.chartArt}
+              style={{left: `${outArtX}%`, top: `${chartY(replaced.winsHorizon)}%`}}
+              data-tooltip={`${replacedName} no horizonte`}
             >
-              {selected.winsHorizon}
+              <PokemonArtwork speciesId={replaced.speciesId} formId="normal" variant="fill" />
+            </span>
+            <span
+              className={styles.chartArt}
+              data-tone="in"
+              style={{left: `${inArtX}%`, top: `${chartY(selected.winsHorizon)}%`}}
+              data-tooltip={`${selectedSpecies.name} no horizonte`}
+            >
+              <PokemonArtwork speciesId={selected.speciesId} formId="normal" variant="fill" />
+            </span>
+            <span className={styles.chartAxis} style={{left: '8%'}}>
+              hoje
+            </span>
+            <span className={styles.chartAxis} style={{left: '92%'}}>
+              horizonte
             </span>
           </div>
         </section>
@@ -263,7 +273,7 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
         >
           <h4>Onde aparece · {captureLevelRangeLabel({levelMin: selected.levelMin, levelMax: selected.levelMax})}</h4>
           <div className={styles.whereRow}>
-            {selected.spawns.slice(0, 4).map((spawn) => (
+            {detailBiomes.slice(0, 4).map((spawn) => (
               <BiomeIcon
                 key={`${spawn.biomeIds[0] ?? ''}-${spawn.biomes.join()}-${spawn.levelMin}`}
                 id={spawn.biomeIds[0] ?? ''}
@@ -272,16 +282,17 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
             ))}
             <span className={styles.rarity}>{captureBucketLabel(selected.spawns[0]?.bucket ?? 'common')}</span>
           </div>
-          <p className={styles.spawnConditions}>{selected.spawns[0]?.conditions.join(' · ') || 'Sem condição extra conhecida.'}</p>
         </section>
 
         <div className={styles.result}>
           <p>
             <strong>{selected.coveredWith}</strong> dos {selected.total} adversários vencidos com ele na equipe
           </p>
-          <span className={styles.catchStatus} data-status={selected.catchable}>
-            {captureCatchableLabel(selected.catchable)}
-          </span>
+          {selected.catchable !== 'depende-do-nível' && (
+            <span className={styles.catchStatus} data-status={selected.catchable}>
+              {captureCatchableLabel(selected.catchable)}
+            </span>
+          )}
         </div>
         {selected.requirements.length > 0 && (
           <ul className={styles.requirements} aria-label="Requisitos para capturar">
@@ -293,7 +304,8 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
                   <X aria-hidden="true" />
                 ) : null}
                 <span>
-                  {captureRequirementLabel(requirement)} · {captureRequirementStatusLabel(requirement.status)}
+                  {captureRequirementLabel(requirement)}
+                  {requirement.kind === 'nível' ? '' : ` · ${captureRequirementStatusLabel(requirement.status)}`}
                 </span>
               </li>
             ))}
