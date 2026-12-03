@@ -386,7 +386,7 @@
 }
 
 /* ---------- janela estreita: empilha, altura natural ---------- */
-@container guia-workspace (max-width: 1099.98px) {
+@container guia-workspace (max-width: 899.98px) {
   .view {
     flex: none;
     grid-template-columns: minmax(0, 1fr);
