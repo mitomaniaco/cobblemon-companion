@@ -10,6 +10,7 @@ type ToolStatusInput = {
   evolutions: EvolutionPlanResult | null;
   training: TrainingPlanResult | null;
   levelCap: number | null;
+  hasLevelCap?: boolean;
 };
 
 function evolutionStatus(plan: EvolutionPlanResult | null): GuideToolStatus {
@@ -24,7 +25,8 @@ function evolutionStatus(plan: EvolutionPlanResult | null): GuideToolStatus {
   return {subtitle: parts.join(' · '), badge: {text: String(evolving.length), tone: pending > 0 ? 'warn' : 'ok'}};
 }
 
-function trainingStatus(plan: TrainingPlanResult | null, levelCap: number | null): GuideToolStatus {
+function trainingStatus(plan: TrainingPlanResult | null, levelCap: number | null, hasLevelCap = true): GuideToolStatus {
+  if (!hasLevelCap) return {subtitle: 'EVs e golpes por nível'};
   if (plan === null) return {subtitle: 'Até o level cap'};
   const behind = plan.members.filter((member) => member.targetLevel !== null && member.level < member.targetLevel).length;
   const cap = levelCap ?? plan.members.find((member) => member.levelCap !== null)?.levelCap ?? null;
@@ -46,7 +48,13 @@ function captureStatus(result: GuideResult | null): GuideToolStatus {
 }
 
 /** Subtítulo, selo e bloqueio de cada ferramenta do dock, derivados do guia e dos planos já calculados. */
-export function guideToolStatuses({result, evolutions, training, levelCap}: ToolStatusInput): Record<GuideTab, GuideToolStatus> {
+export function guideToolStatuses({
+  result,
+  evolutions,
+  training,
+  levelCap,
+  hasLevelCap = true,
+}: ToolStatusInput): Record<GuideTab, GuideToolStatus> {
   const blocked = result === null ? NO_RESULT : undefined;
   const pve = result !== null && result.goal.kind !== 'trainer';
   return {
@@ -60,7 +68,7 @@ export function guideToolStatuses({result, evolutions, training, levelCap}: Tool
       disabledReason: blocked ?? (pve ? 'O plano de batalha é calculado contra um líder ou treinador.' : undefined),
     },
     evolutions: {...evolutionStatus(evolutions), disabledReason: blocked},
-    training: {...trainingStatus(training, levelCap), disabledReason: blocked},
+    training: {...trainingStatus(training, levelCap, hasLevelCap), disabledReason: blocked},
     captures: {...captureStatus(result), disabledReason: blocked},
   };
 }

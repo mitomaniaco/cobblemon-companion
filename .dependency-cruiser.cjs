@@ -12,9 +12,9 @@ module.exports = {
       name: 'renderer-nao-importa-electron',
       severity: 'error',
       comment:
-        'O renderer não acessa o processo principal; só pode ler o catálogo JSON versionado, que é dado puro compartilhado. Toda outra comunicação passa pela bridge de src/platform/api.ts.',
+        'O renderer não acessa o processo principal nem seus JSONs diretamente; toda leitura passa pela bridge de src/platform/api.ts.',
       from: {path: '^src/'},
-      to: {path: '^electron/', pathNot: '^electron/lib/combat-compatibility\\.json$'},
+      to: {path: '^electron/'},
     },
     {
       name: 'electron-nao-importa-renderer',

@@ -339,6 +339,12 @@ describe('pack-registry e capabilities por modpack', () => {
     expect(swampert.requirements).toEqual([]);
   });
 
+  it('config.example.json é um arquivo multi-perfil que o app aceita', () => {
+    const listed = listConfiguredProfiles(path.resolve('config.example.json'));
+    expect(listed.activeProfileId).toBe('all-the-mons');
+    expect(listed.profiles.map((profile) => profile.packId)).toEqual(['all-the-mons', 'society-sunlit-cobblemon']);
+  });
+
   it('lista e troca perfis em config.json sem expor caminhos locais nem UUIDs', () => {
     const dir = createTempDir('profiles-cfg-');
     const configPath = path.join(dir, 'config.json');
@@ -369,8 +375,8 @@ describe('pack-registry e capabilities por modpack', () => {
     const listed = listConfiguredProfiles(configPath);
     expect(listed.activeProfileId).toBe('atm');
     expect(listed.profiles).toEqual([
-      {id: 'atm', label: 'All the Mons', packId: 'all-the-mons', isActive: true},
-      {id: 'sunlit', label: 'Sunlit Singleplayer', packId: 'society-sunlit-cobblemon', isActive: false},
+      {id: 'atm', label: 'All the Mons', packId: 'all-the-mons', isActive: true, iconDataUrl: null},
+      {id: 'sunlit', label: 'Sunlit Singleplayer', packId: 'society-sunlit-cobblemon', isActive: false, iconDataUrl: null},
     ]);
     const serialized = JSON.stringify(listed);
     expect(serialized).not.toContain('secret-server-folder');

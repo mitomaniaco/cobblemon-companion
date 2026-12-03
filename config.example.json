@@ -1,4 +1,19 @@
 {
-  "serverRoot": "D:/path/to/minecraft-server",
-  "playerUuid": "00000000-0000-4000-8000-000000000001"
+  "activeProfileId": "all-the-mons",
+  "profiles": {
+    "all-the-mons": {
+      "label": "All the Mons (Servidor)",
+      "packId": "all-the-mons",
+      "serverRoot": "D:/path/to/minecraft-server",
+      "prismInstance": "D:/path/to/PrismLauncher/instances/All-the-Mons",
+      "playerUuid": "00000000-0000-4000-8000-000000000001"
+    },
+    "sunlit-local": {
+      "label": "Society: Sunlit Cobblemon (Singleplayer)",
+      "packId": "society-sunlit-cobblemon",
+      "instanceRoot": "D:/path/to/PrismLauncher/instances/Sunlit-Cobblemon/minecraft",
+      "worldName": "Example World",
+      "playerUuid": "00000000-0000-4000-8000-000000000002"
+    }
+  }
 }

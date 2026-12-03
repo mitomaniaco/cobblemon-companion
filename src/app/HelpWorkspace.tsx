@@ -17,8 +17,9 @@ const STEPS: Array<{title: string; body: ReactNode}> = [
     title: 'Atualizar do save',
     body: (
       <>
-        Lê party e PC. Antes, configure <code>config.json</code> (<code>serverRoot</code> e <code>playerUuid</code>) a partir de{' '}
-        <code>config.example.json</code>.
+        Lê party e PC de um servidor (<code>serverRoot</code>) ou de um mundo singleplayer (<code>instanceRoot</code> e{' '}
+        <code>worldName</code>). Configure um ou vários perfis de modpack em <code>config.json</code> usando{' '}
+        <code>config.example.json</code> e alterne entre eles em <strong>Captura</strong>.
       </>
     ),
   },

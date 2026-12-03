@@ -100,7 +100,7 @@ describe('geradores genéricos (Forge 1.20.1, OpenLoader ZIPs e RCT 0.12.1)', ()
             ability: 'intimidate',
             nature: 'adamant',
             moveset: ['flareblitz'],
-            heldItem: ['minecraft:air', 'cobblemon:choice_band'],
+            heldItem: ['minecraft:air', 'cobblemon:none', 'cobblemon:choice_band'],
             aspects: ['hisui', 'male'],
           },
           {
@@ -178,6 +178,8 @@ describe('dados versionados do perfil society-sunlit-cobblemon', () => {
         expect(pokemon.level >= 1 && pokemon.level <= 100, trainer.id).toBe(true);
         if (pokemon.heldItem !== null) {
           expect(pokemon.heldItem.includes('minecraft:air'), trainer.id).toBe(false);
+          expect(pokemon.heldItem.includes('cobblemon:none'), trainer.id).toBe(false);
+          expect(pokemon.heldItem.includes('none'), trainer.id).toBe(false);
         }
         for (const key of Object.keys(pokemon.ivs ?? {})) expect(validStats.has(key), `${trainer.id} iv ${key}`).toBe(true);
         for (const key of Object.keys(pokemon.evs ?? {})) expect(validStats.has(key), `${trainer.id} ev ${key}`).toBe(true);

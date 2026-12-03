@@ -81,7 +81,7 @@ const {createAutoRefresh} = require('./lib/auto-refresh.cjs');
 const {createSaveWatcher} = require('./lib/save-watcher.cjs');
 const {assertFreshSources, calculateRealDamage} = require('./lib/real-damage.cjs');
 const {buildPackContext, getPack, resolveActivePackId} = require('./lib/pack-registry.cjs');
-const {listConfiguredProfiles, selectConfiguredProfile} = require('./lib/save-source.cjs');
+const {listConfiguredProfiles, readConfiguredProfileIcon, selectConfiguredProfile} = require('./lib/save-source.cjs');
 const {planPartySlots} = require('./lib/guide/party-order.cjs');
 const {readGuideProgressFromConfig, resolveProgressSourcePaths, publicProgressError} = require('./lib/progress.cjs');
 const {deriveProgressLevelCap} = require('./lib/guide/trainers.cjs');
@@ -130,6 +130,9 @@ let latestJobId;
 let nextTestBehavior = 'normal';
 // Fonte ativa só em memória: 'save' (padrão, leitura real) ou 'demo' (dados de data/demo, sem tocar save/config/rede).
 let dataSource = 'save';
+let syntheticProfileId = 'all-the-mons';
+const SYNTHETIC_PACK_ICON =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 let autoRefreshWanted = true;
 const testResponses = [];
 const jobs = new Map();
@@ -411,23 +414,70 @@ function settleGuide(job, failure, result) {
   else job.resolve(result);
 }
 function activePack() {
+  if (TRAINER_UI_TEST_MODE) return getPack(syntheticProfileId === 'sunlit' ? 'society-sunlit-cobblemon' : 'all-the-mons');
   return getPack(resolveActivePackId({dataSource}));
+}
+function enrichProfile(profile) {
+  let meta = null;
+  try {
+    meta = getPack(profile.packId).meta;
+  } catch {
+    /* perfil desconhecido fica com rótulos básicos */
+  }
+  return {
+    id: profile.id,
+    label: profile.label,
+    packId: profile.packId,
+    packName: meta?.name ?? profile.packId,
+    cobblemonVersion: meta?.cobblemonVersion ?? '',
+    loader: meta?.loader ?? 'neoforge',
+    isActive: profile.isActive,
+    iconDataUrl: profile.iconDataUrl ?? null,
+  };
 }
 function handleReadPackContext(event, ...args) {
   requireSender(event);
   if (args.length !== 0) throw new TypeError('A leitura do perfil ativo não aceita argumentos');
-  return buildPackContext(activePack().meta.id);
+  if (TRAINER_UI_TEST_MODE) {
+    return buildPackContext(activePack().meta.id, {iconDataUrl: SYNTHETIC_PACK_ICON});
+  }
+  const iconDataUrl = dataSource === 'demo' ? null : readConfiguredProfileIcon();
+  return buildPackContext(activePack().meta.id, {iconDataUrl});
 }
 function handleListSaveProfiles(event, ...args) {
   requireSender(event);
   if (args.length !== 0) throw new TypeError('A lista de perfis não aceita argumentos');
-  if (dataSource === 'demo' || TRAINER_UI_TEST_MODE) return {activeProfileId: null, profiles: []};
-  return listConfiguredProfiles();
+  if (dataSource === 'demo') return {activeProfileId: null, profiles: []};
+  if (TRAINER_UI_TEST_MODE) {
+    const synthetic = [
+      {
+        id: 'all-the-mons',
+        label: 'All the Mons',
+        packId: 'all-the-mons',
+        isActive: syntheticProfileId === 'all-the-mons',
+        iconDataUrl: SYNTHETIC_PACK_ICON,
+      },
+      {
+        id: 'sunlit',
+        label: 'Society: Sunlit Cobblemon',
+        packId: 'society-sunlit-cobblemon',
+        isActive: syntheticProfileId === 'sunlit',
+        iconDataUrl: SYNTHETIC_PACK_ICON,
+      },
+    ];
+    return {activeProfileId: syntheticProfileId, profiles: synthetic.map(enrichProfile)};
+  }
+  const listed = listConfiguredProfiles();
+  return {activeProfileId: listed.activeProfileId, profiles: listed.profiles.map(enrichProfile)};
 }
 function handleSelectSaveProfile(event, id) {
   requireSender(event);
   if (dataSource === 'demo') throw new Error('Indisponível na demonstração');
-  if (TRAINER_UI_TEST_MODE) throw new Error('Troca de perfil indisponível no modo sintético');
+  if (TRAINER_UI_TEST_MODE) {
+    if (id !== 'all-the-mons' && id !== 'sunlit') throw new TypeError('O perfil escolhido não existe no modo sintético.');
+    syntheticProfileId = id;
+    return {activeProfileId: id, packId: activePack().meta.id};
+  }
   const listed = listConfiguredProfiles();
   const target = listed.profiles.find((profile) => profile.id === id);
   if (!target) throw new TypeError('O perfil escolhido não existe no config.json.');
@@ -670,15 +720,36 @@ function handlePlayerAvatar(event, ...args) {
   });
 }
 function guideDataForRenderer() {
-  return TRAINER_UI_TEST_MODE
-    ? {trainers: TRAINER_UI_GUIDE.trainers, series: {}, campaign: TRAINER_UI_CAMPAIGN}
-    : activePack().loadGuideData();
+  if (!TRAINER_UI_TEST_MODE) return activePack().loadGuideData();
+  const pack = activePack().meta;
+  if (syntheticProfileId === 'sunlit') {
+    const trainers = TRAINER_UI_GUIDE.trainers.map((trainer) => ({
+      ...trainer,
+      team: [{level: trainer.maxLevel}],
+    }));
+    return {trainers, series: {}, campaign: {}, pack};
+  }
+  return {trainers: TRAINER_UI_GUIDE.trainers, series: {}, campaign: TRAINER_UI_CAMPAIGN, pack};
 }
 function readProgressForRenderer() {
   const pack = activePack();
   let progress;
   if (dataSource === 'demo') progress = loadDemoProgress();
-  else progress = TRAINER_UI_TEST_MODE ? structuredClone(TRAINER_UI_PROGRESS) : readGuideProgressFromConfig({pack});
+  else if (TRAINER_UI_TEST_MODE) {
+    progress =
+      syntheticProfileId === 'sunlit'
+        ? {
+            defeated: null,
+            victoryCounts: null,
+            currentSeries: null,
+            currentSeriesCompleted: null,
+            completedSeries: null,
+            levelCap: null,
+            pikaStar: Object.fromEntries(Object.keys(TRAINER_UI_PROGRESS.pikaStar).map((region) => [region, null])),
+            sources: [],
+          }
+        : structuredClone(TRAINER_UI_PROGRESS);
+  } else progress = readGuideProgressFromConfig({pack});
   progress.levelCap = deriveProgressLevelCap(guideDataForRenderer().campaign, progress, pack.meta);
   return progress;
 }

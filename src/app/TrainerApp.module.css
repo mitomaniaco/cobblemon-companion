@@ -167,14 +167,74 @@
   line-height: var(--line-caption);
   overflow-wrap: anywhere;
 }
+.captureChipsRow {
+  display: flex;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.packSeal {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 240px;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-3) 2px 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: var(--line-caption);
+  transition:
+    border-color var(--duration-hover) var(--ease-out),
+    background var(--duration-hover) var(--ease-out);
+}
+
+.packSeal:hover {
+  border-color: var(--color-focus);
+  background: var(--color-raised);
+}
+
+.packSeal:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.packSealIcon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.packSealLabel {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .captureChip {
   min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   color: var(--color-muted);
   background: var(--color-surface);
   font-size: var(--text-caption);
   line-height: var(--line-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .headerActions {
@@ -280,6 +340,83 @@
 
 .warningList li {
   overflow-wrap: anywhere;
+}
+
+.profileSection {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.profileList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.profileOption,
+.profileStatic {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  text-align: start;
+  white-space: normal;
+}
+
+.profileOption {
+  padding-block: var(--space-2);
+}
+
+.profileOption[aria-pressed="true"] {
+  border-color: var(--color-focus);
+  background: var(--color-raised);
+}
+
+.profileStatic {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-sunken);
+}
+
+.profileIcon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+}
+
+.profileBody {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 2px;
+}
+
+.profileHeading {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.profileHeading strong {
+  overflow-wrap: anywhere;
+}
+
+.profileMeta {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  line-height: var(--line-caption);
 }
 
 .accountSection {
@@ -691,13 +828,19 @@
   .demoSeal {
     animation: none;
   }
+
+  .packSeal {
+    transition: none;
+  }
 }
 
 @media (forced-colors: active) {
   .collectionPane,
   .detailPane,
   .sidebar,
-  .captureChip {
+  .captureChip,
+  .packSeal,
+  .profileStatic {
     border: 1px solid CanvasText;
     box-shadow: none;
   }

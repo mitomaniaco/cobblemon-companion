@@ -486,7 +486,16 @@ async function capture(window, filePath, anchorSelector) {
   );
   check(pageScroll.documentTop === 0 && pageScroll.bodyTop === 0, 'A captura deslocou a navegação global para fora do viewport.');
   await delay(50);
-  const image = await window.capturePage();
+  // Logo após trocar zoom ou tamanho, o compositor pode recusar a cópia (UnknownVizError); tenta de novo por até 2 s.
+  let image = null;
+  for (let attempt = 1; image === null; attempt += 1) {
+    try {
+      image = await window.capturePage();
+    } catch (error) {
+      if (attempt === 10) throw error;
+      await delay(200);
+    }
+  }
   fs.writeFileSync(resolved, image.toPNG());
   check(image.getSize().width > 0 && image.getSize().height > 0, 'A captura de tela ficou vazia.');
 }
@@ -3197,6 +3206,193 @@ async function exerciseSaveAccountSelection(contents) {
   console.log('PASS seleção de conta: fluxo IPC, erros de seleção/reload, metadados desconhecidos e recuperação');
 }
 
+async function clickButtonStarting(contents, prefix) {
+  await evaluate(
+    contents,
+    `[...document.querySelectorAll('button')].find(node => node.textContent.trim().startsWith(${JSON.stringify(prefix)})).click()`,
+  );
+}
+
+async function exerciseMultiModpackSwitch(window) {
+  const contents = window.webContents;
+  window.setSize(1440, 880);
+  await delay(150);
+
+  await navigate(contents, 'Guia');
+  await waitFor(
+    contents,
+    `document.querySelector('button[aria-label^="Modpack ativo:"]')?.textContent.includes('All the Mons') === true`,
+    'selo do modpack All the Mons no cabeçalho',
+  );
+  const initialIconLoaded = await evaluate(
+    contents,
+    `(() => {
+      const img = document.querySelector('button[aria-label^="Modpack ativo:"] img');
+      return Boolean(img && img.getAttribute('src')?.startsWith('data:image/png;base64,'));
+    })()`,
+  );
+  check(initialIconLoaded, 'O selo do modpack não exibiu o ícone do perfil ativo.');
+
+  // Abre o diálogo de Captura pelo selo do modpack e troca para Society: Sunlit Cobblemon.
+  await evaluate(contents, `document.querySelector('button[aria-label^="Modpack ativo:"]')?.click()`);
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[role="dialog"] [aria-label="Perfis configurados"]'))`,
+    'seletor de perfil e modpack no diálogo',
+  );
+  const profileButtons = await evaluate(
+    contents,
+    `Array.from(document.querySelectorAll('[role="dialog"] [aria-label="Perfis configurados"] button')).map((button) => ({
+      text: button.textContent.trim(),
+      pressed: button.getAttribute('aria-pressed'),
+      hasIcon: Boolean(button.querySelector('img[src^="data:image/png;base64,"]')),
+    }))`,
+  );
+  await delay(400);
+  await capture(window, path.join(diagnosticsRoot, 'modpack-dialog.png'), '[role="dialog"]');
+  check(profileButtons.length === 2, 'O seletor de perfis não listou os dois perfis sintéticos.');
+  check(
+    profileButtons.every((item) => item.hasIcon),
+    'Os perfis no seletor não exibiram o ícone do modpack.',
+  );
+  check(
+    profileButtons.some((item) => item.text.includes('Society: Sunlit Cobblemon') && item.pressed === 'false'),
+    'O perfil Society: Sunlit Cobblemon não apareceu disponível para troca.',
+  );
+
+  await evaluate(
+    contents,
+    `(() => {
+      const target = Array.from(document.querySelectorAll('[role="dialog"] [aria-label="Perfis configurados"] button'))
+        .find((button) => button.textContent.includes('Society: Sunlit Cobblemon'));
+      target?.click();
+    })()`,
+  );
+  await waitFor(contents, `!document.querySelector('[role="dialog"]')`, 'fechamento do diálogo após trocar de modpack');
+  await waitFor(
+    contents,
+    `document.querySelector('button[aria-label^="Modpack ativo:"]')?.textContent.includes('Society: Sunlit Cobblemon') === true`,
+    'atualização do selo do cabeçalho para Society: Sunlit Cobblemon',
+  );
+  await waitFor(
+    contents,
+    `(() => {
+      const modes = Array.from(document.querySelectorAll('[aria-label="Objetivo do guia"] label'))
+        .map((node) => node.textContent.trim());
+      return modes.includes('Treinadores') && modes.includes('PvE geral') && !modes.includes('Campanha');
+    })()`,
+    'Trainer Card adaptado para modpack sem campanha fixa (2 modos)',
+  );
+  await waitFor(
+    contents,
+    `(() => {
+      const card = document.querySelector('section[aria-label="Trainer Card"]');
+      return Boolean(card && card.querySelector('input[type="search"]') && !card.textContent.includes('Pika Star'));
+    })()`,
+    'faixa de treinadores livres sem CAP nem Pika Star',
+  );
+  const sunlitDockCheck = await evaluate(
+    contents,
+    `(() => {
+      const card = document.querySelector('section[aria-label="Trainer Card"]');
+      const text = card?.textContent ?? '';
+      return {
+        hasTreinoEvs: text.includes('Treino e EVs'),
+        hasCapLabel: Boolean(card?.querySelector('button[aria-label^="Level cap"]')),
+        horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    })()`,
+  );
+  check(sunlitDockCheck.hasTreinoEvs, 'No perfil Sunlit sem level cap o dock deveria exibir "Treino e EVs".');
+  check(!sunlitDockCheck.hasCapLabel, 'No perfil Sunlit sem level cap o botão de CAP não deveria aparecer.');
+  check(!sunlitDockCheck.horizontalOverflow, 'Houve overflow horizontal no modo Treinadores do perfil Sunlit.');
+
+  await waitFor(
+    contents,
+    `!document.querySelector('[role="progressbar"][aria-label="Montando o time"]')`,
+    'término da montagem inicial do perfil Sunlit',
+  );
+  await capture(window, path.join(diagnosticsRoot, 'sunlit-trainers-wide.png'), 'section[aria-label="Trainer Card"]');
+
+  // Lista completa dos treinadores abre colada sob a faixa.
+  await clickButtonStarting(contents, 'Todos (');
+  await waitFor(
+    contents,
+    `document.querySelector('section[aria-label="Trainer Card"]')?.textContent.includes('Treinadores de Society') === true`,
+    'lista completa de treinadores do Sunlit',
+  );
+  await capture(window, path.join(diagnosticsRoot, 'sunlit-trainers-all.png'), 'section[aria-label="Trainer Card"]');
+  await clickButtonStarting(contents, 'Fechar lista');
+
+  // Alterna para PvE geral no perfil Sunlit e confere painel livre sem espaço vazio.
+  await evaluate(
+    contents,
+    `(() => {
+      const target = Array.from(document.querySelectorAll('[aria-label="Objetivo do guia"] label'))
+        .find((node) => node.textContent.trim() === 'PvE geral');
+      target?.click();
+    })()`,
+  );
+  await waitFor(
+    contents,
+    `(() => {
+      const card = document.querySelector('section[aria-label="Trainer Card"]');
+      const text = card?.textContent ?? '';
+      return text.includes('Sua coleção') && text.includes('Regras do modpack') && text.includes('Cobertura');
+    })()`,
+    'painel livre do jogador em PvE geral no perfil Sunlit',
+  );
+  await waitFor(
+    contents,
+    `!document.querySelector('[role="progressbar"][aria-label="Montando o time"]') && document.querySelector('section[aria-label="Cobertura nesta faixa"]')?.textContent.includes('adversários vencidos') === true`,
+    'montagem PvE geral no perfil Sunlit',
+  );
+  await capture(window, path.join(diagnosticsRoot, 'sunlit-pve-wide.png'), 'section[aria-label="Trainer Card"]');
+
+  // Confere responsividade estreita (800×900) sem overflow horizontal.
+  window.setSize(800, 900);
+  await delay(150);
+  const narrowOverflow = await evaluate(contents, 'document.documentElement.scrollWidth > document.documentElement.clientWidth');
+  check(!narrowOverflow, 'Houve overflow horizontal no perfil Sunlit em 800×900.');
+  await capture(window, path.join(diagnosticsRoot, 'sunlit-pve-narrow.png'), 'section[aria-label="Trainer Card"]');
+  window.setSize(1440, 880);
+  await delay(120);
+
+  // Confere que o Planejador de Dano atualizou a confirmação #1 para Cobblemon 1.5.2+1.20.1 / Showdown 13.
+  await navigate(contents, 'Dano');
+  await waitFor(
+    contents,
+    `(() => {
+      const text = document.body.textContent ?? '';
+      return text.includes('Cobblemon 1.5.2+1.20.1') && text.includes('Showdown 13');
+    })()`,
+    'confirmação #1 do Dano adaptada ao catálogo do Sunlit',
+  );
+
+  // Restaura o perfil padrão All the Mons para manter a sequência do harness limpa.
+  await evaluate(contents, `document.querySelector('button[aria-label^="Modpack ativo:"]')?.click()`);
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[role="dialog"] [aria-label="Perfis configurados"]'))`,
+    'diálogo de perfis para restaurar All the Mons',
+  );
+  await evaluate(
+    contents,
+    `(() => {
+      const target = Array.from(document.querySelectorAll('[role="dialog"] [aria-label="Perfis configurados"] button'))
+        .find((button) => button.textContent.includes('All the Mons'));
+      target?.click();
+    })()`,
+  );
+  await waitFor(contents, `!document.querySelector('[role="dialog"]')`, 'fechamento após restaurar All the Mons');
+  await waitFor(
+    contents,
+    `document.querySelector('button[aria-label^="Modpack ativo:"]')?.textContent.includes('All the Mons') === true`,
+    'restauração do perfil All the Mons',
+  );
+  console.log('PASS multi-modpack: troca de perfil, ícone, Trainer Card livre, PvE geral, responsivo 800×900 e Dano 1.5.2');
+}
+
 async function run() {
   const window = await waitForWindow();
   window.setSize(1440, 1300);
@@ -3236,6 +3432,7 @@ async function run() {
   await exerciseRefreshInvalidation(window, snapshot);
   await exerciseResponsiveLayout(window, snapshot);
   await exerciseDemoSource(window);
+  await exerciseMultiModpackSwitch(window);
   await exerciseErrorScreen(window);
   await exerciseUnhandledRejection(window);
   await exerciseRendererCrash(window);

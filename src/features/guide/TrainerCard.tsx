@@ -1,6 +1,6 @@
 import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
-import {ArrowFatLinesUp, Barbell, CaretDown, Crosshair, Sword, Target, UsersThree, type Icon} from '@phosphor-icons/react';
+import {ArrowFatLinesUp, Barbell, CaretDown, CheckCircle, Crosshair, Sword, Target, UsersThree, type Icon} from '@phosphor-icons/react';
 import {ListBox, ListBoxItem, type Key, type Selection} from 'react-aria-components';
 import {itemLabel} from '../../domain/catalog-labels';
 import {dexId, moveDisplay, speciesDisplay} from '../../domain/dex';
@@ -10,8 +10,10 @@ import type {
   GuidePartyPlan,
   GuideProgressRegion,
   GuideResult,
+  GuideTrainer,
   GuideTrainerDetail,
   GuideTeamMember,
+  PackMeta,
   PlayerIndividual,
 } from '../../platform/api';
 import {
@@ -32,6 +34,7 @@ import {
   TypeIcon,
   typeColorVar,
   typeInkVar,
+  typeLabel,
 } from '../../ui';
 import {
   buildCampaignView,
@@ -80,11 +83,19 @@ const MAX_BADGES = 8;
 type CardView = 'campaign' | 'search';
 type DetailEntry = GuideTrainerDetail | 'loading' | 'error';
 
-const VIEW_OPTIONS: ReadonlyArray<{key: 'campaign' | 'search' | 'pve'; label: string}> = [
+const CAMPAIGN_VIEW_OPTIONS: ReadonlyArray<{key: 'campaign' | 'search' | 'pve'; label: string}> = [
   {key: 'campaign', label: 'Campanha'},
   {key: 'search', label: 'Busca livre'},
   {key: 'pve', label: 'PvE geral'},
 ];
+
+const FREE_VIEW_OPTIONS: ReadonlyArray<{key: 'search' | 'pve'; label: string}> = [
+  {key: 'search', label: 'Treinadores'},
+  {key: 'pve', label: 'PvE geral'},
+];
+
+const QUICK_TRAINER_CHIPS = 4;
+const FREE_LIST_LIMIT = 80;
 
 const PIKA_REGIONS: ReadonlyArray<{id: GuideProgressRegion; label: string}> = [
   {id: 'kanto', label: 'Kanto'},
@@ -118,6 +129,8 @@ function pikaStatusKey(value: boolean | null): 'obtido' | 'não obtido' | 'desco
 
 export interface TrainerCardProps {
   api: () => CompanionApi;
+  pack: PackMeta;
+  packIcon: string | null;
   campaign: Campaign;
   progress: GuideProgressState;
   nextGoal: GuideNextGoal | null;
@@ -227,6 +240,143 @@ function PikaStars({progress}: {progress: GuideProgressState}) {
         );
       })}
     </>
+  );
+}
+
+function FreePlayerPanel({
+  pack,
+  packIcon,
+  playerName,
+  playerAvatar,
+  individuals,
+  pveResult,
+  building,
+  onOpenCaptures,
+}: {
+  pack: PackMeta;
+  packIcon: string | null;
+  playerName: string | null;
+  playerAvatar: string | null;
+  individuals: ReadonlyMap<string, PlayerIndividual>;
+  pveResult: GuideResult | null;
+  building: boolean;
+  onOpenCaptures(): void;
+}) {
+  const name = playerName ?? 'Treinador';
+  const all = [...individuals.values()];
+  const partyCount = all.filter((individual) => individual.location.container === 'party').length;
+  const pcCount = all.filter((individual) => individual.location.container === 'pc').length;
+  const levels = all.map((individual) => individual.level).filter((level): level is number => typeof level === 'number');
+  const maxLevel = levels.length > 0 ? Math.max(...levels) : null;
+  const totalOpponents = pveResult?.opponents.length ?? 0;
+  const unanswered = pveResult ? guideUnansweredOpponents(pveResult.team, pveResult.opponents) : [];
+  const coveredCount = Math.max(0, totalOpponents - unanswered.length);
+  const coveragePercent = totalOpponents > 0 ? Math.round((coveredCount / totalOpponents) * 100) : 0;
+  const rules: string[] = [];
+  if (!pack.capabilities.catchLevelRule) rules.push('Captura sem trava de nível');
+  if (!pack.capabilities.levelCap) rules.push('Sem level cap');
+  if (!pack.capabilities.campaign) rules.push('Sem campanha fixa');
+
+  return (
+    <section className={styles.player} aria-label="Treinador">
+      <div className={styles.identity}>
+        <span className={styles.faceRing}>
+          <TrainerFace src={playerAvatar ?? packIcon} label={name} size={52} />
+        </span>
+        <div className={styles.identityText}>
+          <span className={styles.label}>Treinador</span>
+          <strong className={styles.playerName}>{name}</strong>
+          <span className={styles.caption}>
+            Cobblemon {pack.cobblemonVersion.split('+')[0]} · MC {pack.minecraftVersion}
+          </span>
+        </div>
+      </div>
+
+      <div className={styles.packCard}>
+        <span className={styles.label}>Sua coleção</span>
+        <dl className={styles.packFacts}>
+          <div>
+            <dt>Na party</dt>
+            <dd>{partyCount} / 6</dd>
+          </div>
+          <div>
+            <dt>No PC</dt>
+            <dd>{pcCount}</dd>
+          </div>
+          <div>
+            <dt>Maior nível</dt>
+            <dd>{maxLevel ?? '—'}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <section className={styles.packCard} aria-label="Cobertura nesta faixa">
+        <span className={styles.label}>Cobertura</span>
+        {building && !pveResult ? (
+          <span className={styles.skeletonLine} aria-busy="true" />
+        ) : pveResult ? (
+          <>
+            <div className={styles.coverageBig}>
+              <strong>
+                {coveredCount} de {totalOpponents}
+              </strong>
+              <span className={styles.coverageCaption}>adversários vencidos ({coveragePercent}%)</span>
+            </div>
+            <span className={styles.barTrack}>
+              <span className={styles.barFill} style={{width: `${coveragePercent}%`}} />
+            </span>
+            <span className={styles.caption}>Nível de referência {pveResult.referenceLevel}</span>
+          </>
+        ) : (
+          <span className={styles.caption}>Monte o time para avaliar a cobertura.</span>
+        )}
+      </section>
+
+      {rules.length > 0 && (
+        <div className={styles.packCard}>
+          <span className={styles.label}>Regras do modpack</span>
+          <ul className={styles.ruleList}>
+            {rules.map((rule) => (
+              <li key={rule}>
+                <CheckCircle aria-hidden="true" weight="bold" />
+                <span>{rule}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className={`${styles.packCard} ${styles.gapCard}`}>
+        <span className={styles.label}>{unanswered.length > 0 ? `Sem resposta boa (${unanswered.length})` : 'Lacunas'}</span>
+        {unanswered.length > 0 ? (
+          <>
+            <ul className={styles.gapList}>
+              {unanswered.slice(0, 3).map((opponent) => {
+                const display = speciesDisplay(opponent.speciesId, 'normal');
+                return (
+                  <li key={opponent.id}>
+                    <span className={styles.gapArt}>
+                      <PokemonArtwork speciesId={opponent.speciesId} formId="normal" variant="fill" />
+                    </span>
+                    <strong>
+                      {display.name} · Nv. {opponent.level}
+                    </strong>
+                    <small>{display.types.map(typeLabel).join(' / ')}</small>
+                  </li>
+                );
+              })}
+            </ul>
+            <Button variant="secondary" className={styles.gapAction} onPress={onOpenCaptures}>
+              Sugestões de captura
+            </Button>
+          </>
+        ) : (
+          <p className={styles.caption}>
+            {pveResult ? 'Sua equipe vence todos os adversários avaliados nesta faixa.' : 'As lacunas aparecem aqui depois da montagem.'}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -625,10 +775,12 @@ function ToolDock({
   tool,
   onToolChange,
   status,
+  hasLevelCap,
 }: {
   tool: GuideTab;
   onToolChange(tab: GuideTab): void;
   status: Record<GuideTab, GuideToolStatus>;
+  hasLevelCap: boolean;
 }) {
   const disabledKeys = DOCK_TABS.filter((entry) => status[entry.key].disabledReason !== undefined).map((entry) => entry.key);
   return (
@@ -641,13 +793,14 @@ function ToolDock({
       <TabList className={styles.dock} aria-label="Ferramentas do guia">
         {DOCK_TABS.map(({key, label, Icon: TabIcon}) => {
           const entry = status[key];
+          const tabLabel = key === 'training' && !hasLevelCap ? 'Treino e EVs' : label;
           return (
-            <Tab key={key} id={key} className={styles.dockTab} aria-label={label} data-tool={key}>
+            <Tab key={key} id={key} className={styles.dockTab} aria-label={tabLabel} data-tool={key}>
               <span className={styles.dockIcon}>
                 <TabIcon aria-hidden="true" weight="bold" />
               </span>
               <span className={styles.dockText}>
-                <strong className={styles.dockTitle}>{label}</strong>
+                <strong className={styles.dockTitle}>{tabLabel}</strong>
                 <span className={styles.dockSub} data-tooltip={entry.disabledReason}>
                   {entry.disabledReason ?? entry.subtitle}
                 </span>
@@ -667,6 +820,8 @@ function ToolDock({
 
 export function TrainerCard({
   api,
+  pack,
+  packIcon,
   campaign,
   progress,
   nextGoal,
@@ -688,8 +843,10 @@ export function TrainerCard({
   notices,
   demoWorldName,
 }: TrainerCardProps) {
+  const hasCampaign = pack.capabilities.campaign && Object.keys(campaign).length > 0;
+  const hasLevelCap = pack.capabilities.levelCap;
   const [noticesOpen, setNoticesOpen] = useState(false);
-  const [view, setView] = useState<CardView>('campaign');
+  const [view, setView] = useState<CardView>(() => (hasCampaign ? 'campaign' : 'search'));
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [seriesChoice, setSeriesChoice] = useState<string | null>(null);
@@ -701,6 +858,17 @@ export function TrainerCard({
   const capRegionId = useId();
   const trailPanelId = useId();
   const stripRef = useRef<HTMLDivElement>(null);
+
+  // Ao trocar entre modpack com campanha e sem campanha, limpa seleções de série/busca da sessão anterior.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pack.id é o gatilho explícito de troca de modpack
+  useEffect(() => {
+    setView(hasCampaign ? 'campaign' : 'search');
+    setQuery('');
+    setShowAll(false);
+    setSeriesChoice(null);
+    setExpandedStageId(null);
+    setStepsOpen(false);
+  }, [pack.id, hasCampaign]);
 
   // Lista completa de etapas: painel sob a faixa; fecha com Esc, clique fora ou ao escolher uma etapa.
   useEffect(() => {
@@ -776,10 +944,59 @@ export function TrainerCard({
     ? (heroStage.variants.find((variant) => variant.id === trainerId) ?? singles[0] ?? heroStage.variants[0] ?? null)
     : null;
   const choosingVariant = Boolean(heroEntry?.needsVariantChoice) && singles.length > 1;
-  // Treinador escolhido na busca livre (fora da campanha): o cartão mostra o time dele no lugar de uma etapa.
+  const allTrainers = guide.trainers.status === 'ready' ? guide.trainers.items : [];
+  const partyMaxLevel = useMemo(() => {
+    const partyLevels = [...individuals.values()]
+      .filter((individual) => individual.location.container === 'party' && typeof individual.level === 'number')
+      .map((individual) => individual.level as number);
+    if (partyLevels.length > 0) return Math.max(...partyLevels);
+    const allLevels = [...individuals.values()]
+      .map((individual) => individual.level)
+      .filter((level): level is number => typeof level === 'number');
+    return allLevels.length > 0 ? Math.max(...allLevels) : 50;
+  }, [individuals]);
+
+  const freeQuickTrainers = useMemo<GuideTrainer[]>(() => {
+    if (hasCampaign || allTrainers.length === 0) return [];
+    const singlesList = allTrainers.filter((trainer) => trainer.format === 'singles');
+    const sorted = [...singlesList].sort(
+      (left, right) =>
+        Math.abs(left.maxLevel - partyMaxLevel) - Math.abs(right.maxLevel - partyMaxLevel) ||
+        left.maxLevel - right.maxLevel ||
+        left.name.localeCompare(right.name),
+    );
+    const picked = sorted.slice(0, QUICK_TRAINER_CHIPS);
+    if (trainerId !== null && !picked.some((trainer) => trainer.id === trainerId)) {
+      const current = allTrainers.find((trainer) => trainer.id === trainerId);
+      if (current) return [current, ...picked.slice(0, QUICK_TRAINER_CHIPS - 1)];
+    }
+    return picked;
+  }, [hasCampaign, allTrainers, partyMaxLevel, trainerId]);
+
+  const freeCatalogMatches = useMemo<GuideTrainer[]>(() => {
+    if (hasCampaign) return [];
+    const normalized = normalizeSearch(query);
+    const singlesFirst = [...allTrainers].sort(
+      (left, right) =>
+        Number(left.format !== 'singles') - Number(right.format !== 'singles') ||
+        Math.abs(left.maxLevel - partyMaxLevel) - Math.abs(right.maxLevel - partyMaxLevel) ||
+        left.name.localeCompare(right.name),
+    );
+    if (normalized.length === 0) return singlesFirst.slice(0, FREE_LIST_LIMIT);
+    return singlesFirst
+      .filter(
+        (trainer) =>
+          normalizeSearch(trainer.name).includes(normalized) ||
+          normalizeSearch(trainer.id).includes(normalized) ||
+          String(trainer.maxLevel).includes(normalized),
+      )
+      .slice(0, FREE_LIST_LIMIT);
+  }, [hasCampaign, allTrainers, query, partyMaxLevel]);
+
+  // Treinador escolhido na busca livre (ou em modpack sem campanha): o cartão mostra o time dele no lugar de uma etapa.
   const freeTrainer =
-    !pveMode && guide.goalChosen && expandedStageId === null && trainerId !== null && selectedStage === null
-      ? (guide.trainers.items.find((trainer) => trainer.id === trainerId) ?? null)
+    !pveMode && expandedStageId === null && selectedStage === null && (hasCampaign ? guide.goalChosen && trainerId !== null : true)
+      ? ((trainerId !== null ? allTrainers.find((trainer) => trainer.id === trainerId) : null) ?? freeQuickTrainers[0] ?? null)
       : null;
   const heroId = freeTrainer?.id ?? heroVariant?.id ?? null;
   const details = useTrainerDetails(api, pveMode || heroId === null ? [] : [heroId]);
@@ -834,10 +1051,9 @@ export function TrainerCard({
         : [],
     [view, seriesIds, campaign, defeated, victoryCounts, query],
   );
-  const allTrainers = guide.trainers.status === 'ready' ? guide.trainers.items : [];
   const freeSearchResults = useMemo(() => {
     const normalized = normalizeSearch(query);
-    if (view !== 'search' || normalized.length < 2) return [];
+    if (!hasCampaign || view !== 'search' || normalized.length < 2) return [];
     const campaignTrainerIds = new Set(
       Object.values(campaign).flatMap((entry) => entry.stages.flatMap((stage) => stage.variants.map((variant) => variant.id))),
     );
@@ -846,12 +1062,13 @@ export function TrainerCard({
         !campaignTrainerIds.has(trainer.id) &&
         (normalizeSearch(trainer.name).includes(normalized) || normalizeSearch(trainer.id).includes(normalized)),
     );
-  }, [view, campaign, allTrainers, query]);
+  }, [hasCampaign, view, campaign, allTrainers, query]);
 
+  const seriesStages = series?.stages ?? [];
   const badgeEntries = allEntries.filter((entry) => stageGroupKey(entry.stage.type) === 'leader');
   const badgesShown = Math.min(badgeEntries.length, MAX_BADGES);
   const badgesWon = badgeEntries.filter((entry) => entry.state === 'vencido').length;
-  const totalVictories = series.stages.reduce((sum, stage) => sum + stageVictoryCount(stage, victoryCounts), 0);
+  const totalVictories = seriesStages.reduce((sum, stage) => sum + stageVictoryCount(stage, victoryCounts), 0);
   const campaignDone = allEntries.filter((entry) => entry.state === 'vencido').length;
   const pikaCount = progressValue ? PIKA_REGIONS.filter(({id}) => progressValue.pikaStar[id] === true).length : 0;
   const heroDetail = heroId ? details.get(heroId) : undefined;
@@ -983,11 +1200,17 @@ export function TrainerCard({
         label: freeTrainer.name,
         name: freeTrainer.name,
         chip: null as ReactNode,
-        sub: 'Fora da campanha',
-        facts: [
-          ['Nível máx.', String(freeTrainer.maxLevel)],
-          ['Pokémon', String(freeTrainer.teamSize)],
-        ],
+        sub: hasCampaign ? 'Fora da campanha' : `Treinador · ${pack.name}`,
+        facts: hasCampaign
+          ? [
+              ['Nível máx.', String(freeTrainer.maxLevel)],
+              ['Pokémon', String(freeTrainer.teamSize)],
+            ]
+          : [
+              ['Nível máx.', String(freeTrainer.maxLevel)],
+              ['Pokémon', String(freeTrainer.teamSize)],
+              ['Formato', freeTrainer.format === 'doubles' ? 'Duplas' : 'Simples'],
+            ],
       }
     : heroStage && heroVariant
       ? {
@@ -1126,8 +1349,18 @@ export function TrainerCard({
     </div>
   );
 
-  const inCampaignView = !pveMode;
-  const showTrail = view === 'campaign';
+  const inCampaignView = hasCampaign && !pveMode;
+  const showTrail = hasCampaign && view === 'campaign';
+  const showFreePanel = !hasCampaign && !pveMode && (showAll || query.trim().length > 0);
+  const barSubtitle = hasCampaign
+    ? demoWorldName
+      ? `${seriesLabel(seriesId)} · ${demoWorldName}`
+      : seriesLabel(seriesId)
+    : demoWorldName
+      ? `${pack.name} · ${demoWorldName}`
+      : pveMode
+        ? `${pack.name} · PvE geral`
+        : `${pack.name} · ${allTrainers.length} treinadores`;
 
   return (
     <section className={styles.card} aria-label="Trainer Card">
@@ -1140,9 +1373,9 @@ export function TrainerCard({
         <PokeBallMark className={styles.barMark} variant="filled" />
         <div className={styles.barTitle}>
           <h3>Trainer Card</h3>
-          <span>{demoWorldName ? `${seriesLabel(seriesId)} · ${demoWorldName}` : seriesLabel(seriesId)}</span>
+          <span>{barSubtitle}</span>
         </div>
-        {seriesIds.length > 1 && (
+        {hasCampaign && seriesIds.length > 1 && (
           <Select
             className={styles.seriesField}
             label="Série da campanha"
@@ -1213,8 +1446,8 @@ export function TrainerCard({
         <SegmentedControl
           className={styles.modes}
           label="Objetivo do guia"
-          options={VIEW_OPTIONS}
-          value={pveMode ? 'pve' : view}
+          options={hasCampaign ? CAMPAIGN_VIEW_OPTIONS : FREE_VIEW_OPTIONS}
+          value={pveMode ? 'pve' : hasCampaign ? view : 'search'}
           onChange={changeView}
         />
       </div>
@@ -1238,9 +1471,94 @@ export function TrainerCard({
               aria-controls={trailPanelId}
               onPress={() => setShowAll((value) => !value)}
             >
-              {showAll ? 'Mostrar menos' : `Mostrar todas as etapas (${series.stages.length})`}
+              {showAll ? 'Mostrar menos' : `Mostrar todas as etapas (${seriesStages.length})`}
               <CaretDown className={styles.trailChevron} aria-hidden="true" />
             </Button>
+          </>
+        ) : !hasCampaign ? (
+          <>
+            <SearchField
+              className={styles.freeSearchBox}
+              label="Buscar treinador"
+              value={query}
+              onChange={setQuery}
+              placeholder="Buscar treinador por nome ou nível…"
+            />
+            <section className={styles.freeChips} aria-label="Treinadores sugeridos pelo nível da sua equipe">
+              {freeQuickTrainers.map((trainer) => (
+                <button
+                  key={trainer.id}
+                  type="button"
+                  className={styles.trailRow}
+                  data-selected={heroId === trainer.id ? 'true' : undefined}
+                  aria-pressed={heroId === trainer.id}
+                  onClick={() => {
+                    setExpandedStageId(null);
+                    setShowAll(false);
+                    setQuery('');
+                    guide.selectTrainer(trainer.id);
+                  }}
+                >
+                  <TrainerFace src={trainerPortraitPath(trainer.id)} label={trainer.name} size={22} />
+                  <span className={styles.trailTitle}>{trainer.name}</span>
+                  <span className={styles.trailCap}>Nv. {trainer.maxLevel}</span>
+                </button>
+              ))}
+            </section>
+            <Button
+              variant="quiet"
+              className={styles.freeToggle}
+              aria-expanded={showAll}
+              aria-controls={trailPanelId}
+              onPress={() => setShowAll((value) => !value)}
+            >
+              {showAll ? 'Fechar lista' : `Todos (${allTrainers.length})`}
+              <CaretDown className={styles.trailChevron} aria-hidden="true" />
+            </Button>
+            {showFreePanel && (
+              <div id={trailPanelId} className={styles.trailWrap} data-panel="true">
+                {freeCatalogMatches.length === 0 ? (
+                  <p className={styles.muted} role="status">
+                    Nenhum treinador encontrado{query.trim() === '' ? '' : ` para “${query.trim()}”`}.
+                  </p>
+                ) : (
+                  <div className={styles.free}>
+                    <h4 className={styles.label}>
+                      {query.trim() === ''
+                        ? `Treinadores de ${pack.name} (${freeCatalogMatches.length} de ${allTrainers.length})`
+                        : `Resultados para “${query.trim()}” (${freeCatalogMatches.length})`}
+                    </h4>
+                    <ul className={styles.freeList}>
+                      {freeCatalogMatches.map((trainer) => {
+                        const isDoubles = trainer.format === 'doubles';
+                        return (
+                          <li key={trainer.id}>
+                            <button
+                              type="button"
+                              className={styles.freeButton}
+                              disabled={isDoubles}
+                              onClick={() => {
+                                setExpandedStageId(null);
+                                setShowAll(false);
+                                setQuery('');
+                                guide.selectTrainer(trainer.id);
+                              }}
+                              data-selected={heroId === trainer.id ? 'true' : undefined}
+                            >
+                              <span className={styles.trailTitle}>{trainer.name}</span>
+                              <span className={styles.caption}>
+                                Nv. {trainer.maxLevel} · {trainer.teamSize} Pokémon
+                                {isDoubles ? ' · Duplas (fora do escopo)' : ''}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -1297,22 +1615,35 @@ export function TrainerCard({
           {pveMode ? (
             <div className={styles.cols} data-mode="pve">
               <div className={styles.col} data-col="player">
-                <PlayerPanel
-                  progress={progress}
-                  badgeEntries={badgeEntries}
-                  totalVictories={totalVictories}
-                  playerName={playerName}
-                  playerAvatar={playerAvatar}
-                  levelCap={levelCap}
-                  capSource={capSource}
-                  capOpen={capOpen}
-                  capRegionId={capRegionId}
-                  onToggleCap={() => setCapChoice(!capOpen)}
-                  capRegion={capRegion}
-                  pikaCount={pikaCount}
-                  campaignDone={campaignDone}
-                  campaignTotal={series.stages.length}
-                />
+                {hasCampaign ? (
+                  <PlayerPanel
+                    progress={progress}
+                    badgeEntries={badgeEntries}
+                    totalVictories={totalVictories}
+                    playerName={playerName}
+                    playerAvatar={playerAvatar}
+                    levelCap={levelCap}
+                    capSource={capSource}
+                    capOpen={capOpen}
+                    capRegionId={capRegionId}
+                    onToggleCap={() => setCapChoice(!capOpen)}
+                    capRegion={capRegion}
+                    pikaCount={pikaCount}
+                    campaignDone={campaignDone}
+                    campaignTotal={seriesStages.length}
+                  />
+                ) : (
+                  <FreePlayerPanel
+                    pack={pack}
+                    packIcon={packIcon}
+                    playerName={playerName}
+                    playerAvatar={playerAvatar}
+                    individuals={individuals}
+                    pveResult={pveResult}
+                    building={building}
+                    onOpenCaptures={() => onToolChange('captures')}
+                  />
+                )}
               </div>
               {teamCol}
               {detailCol}
@@ -1324,13 +1655,15 @@ export function TrainerCard({
               {oppCol}
             </div>
           ) : (
-            <p className={styles.muted}>Nenhuma etapa disponível nesta série.</p>
+            <p className={styles.muted}>
+              {hasCampaign ? 'Nenhuma etapa disponível nesta série.' : 'Carregando treinadores deste modpack…'}
+            </p>
           )}
           {(pveMode || oppCol) && footer}
         </section>
       )}
 
-      <ToolDock tool={tool} onToolChange={onToolChange} status={toolStatus} />
+      <ToolDock tool={tool} onToolChange={onToolChange} status={toolStatus} hasLevelCap={hasLevelCap} />
       <Dialog isOpen={noticesOpen} onOpenChange={setNoticesOpen} title="Avisos do guia">
         {notices.body}
       </Dialog>

@@ -2,6 +2,7 @@
 
 const calc = require('@smogon/calc');
 const {pokemonFromSpec} = require('../calc-profile.cjs');
+const {heldItemCatalogName} = require('../item-id.cjs');
 const {COMPATIBILITY} = require('../real-damage.cjs');
 const {assessEligibility} = require('./eligibility.cjs');
 const {averagePercent, effectiveSpeed, matchupOutcome, prepareOpponents, referenceLevelOf} = require('./engine.cjs');
@@ -311,10 +312,7 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
     individuals.filter((individual) => !teamUuids.has(individual.uuid)),
     compatibility,
   ).eligible.map(({individual, profile, known}) => {
-    const key = String(individual.observed.heldItem ?? '')
-      .replace(/^cobblemon:/, '')
-      .replace(/_/g, '');
-    const item = Object.hasOwn(compatibility.items, key) ? compatibility.items[key].name : '';
+    const item = heldItemCatalogName(individual.observed.heldItem, compatibility) ?? '';
     const moves = [...known.equipped, ...known.learned]
       .filter((id, index, all) => all.indexOf(id) === index && Object.hasOwn(compatibility.moves, id))
       .map((id) => ({id, name: compatibility.moves[id].name}));

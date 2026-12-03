@@ -34,7 +34,7 @@ Na prova standalone de 24/09/2026, o harness supervisionado Electron 44.4.3 conf
 
 A importação precisa apenas do caminho absoluto `serverRoot` do servidor e do `playerUuid` do jogador. Não precisa de trainer ID, treinador, cap ou configuração de tipos. O `serverRoot` aponta para o diretório que contém `server.properties`; o nome do mundo é lido desse arquivo. A pessoa inicia cada leitura no botão **Atualizar do save**.
 
-O importador lê `config.json` na raiz desta pasta e usa apenas `serverRoot` e `playerUuid`. Esse arquivo fica fora do git (`config.json` está no `.gitignore`) porque aponta para o seu servidor e o seu jogador: para outra instalação, copie [`config.example.json`](./config.example.json) para `config.json` e substitua os dois valores.
+O importador lê `config.json` na raiz desta pasta e lista um ou mais perfis: servidor (`serverRoot`) ou mundo singleplayer (`instanceRoot` e `worldName`), cada um com `packId` e `playerUuid`. O formato antigo, só com `serverRoot` e `playerUuid` na raiz, continua aceito. Esse arquivo fica fora do git (`config.json` está no `.gitignore`) porque aponta para o seu servidor e o seu jogador: para outra instalação, copie [`config.example.json`](./config.example.json) para `config.json` e substitua os valores dos perfis que for usar.
 
 Essa configuração não escolhe treinador, cap ou tipos. O save continua sendo lido somente quando a pessoa aciona a atualização.
 

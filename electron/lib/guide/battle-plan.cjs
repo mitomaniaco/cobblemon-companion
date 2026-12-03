@@ -2,6 +2,7 @@
 
 const calc = require('@smogon/calc');
 const {damageRange, pokemonFromSpec} = require('../calc-profile.cjs');
+const {heldItemCatalogKey} = require('../item-id.cjs');
 const {COMPATIBILITY, baseActorProfile} = require('../real-damage.cjs');
 const {resolveOpponentSpecies} = require('../species-forms.cjs');
 const {averagePercent, effectiveSpeed, matchupOutcome} = require('./engine.cjs');
@@ -83,9 +84,7 @@ function titleCase(id) {
 const speciesName = (speciesId, compatibility = COMPATIBILITY) => lookup(compatibility.species, speciesId)?.name ?? titleCase(speciesId);
 
 function itemKey(itemId, compatibility = COMPATIBILITY) {
-  if (typeof itemId !== 'string' || !itemId.startsWith('cobblemon:')) return null;
-  const key = itemId.slice('cobblemon:'.length).replace(/_/g, '');
-  return Object.hasOwn(compatibility.items, key) ? key : null;
+  return heldItemCatalogKey(itemId, compatibility);
 }
 const itemLabel = (itemId, compatibility = COMPATIBILITY) => {
   const key = itemKey(itemId, compatibility);

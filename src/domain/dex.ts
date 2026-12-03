@@ -1,9 +1,8 @@
 import type {PlayerStat} from '../platform/api';
+import {getActivePackCatalog} from '../platform/pack-store';
 
 // Dex de exibição em chunk próprio: fora do bundle principal; o módulo só termina de carregar depois dele.
 const {default: dexData} = await import('virtual:display-dex');
-// Catálogo compatível em chunk próprio, fora do bundle principal.
-const {default: catalogJson} = await import('../../electron/lib/combat-compatibility.json');
 
 const POKEMON_TYPES = [
   'Normal',
@@ -29,9 +28,6 @@ const POKEMON_TYPES = [
 export type PokemonType = (typeof POKEMON_TYPES)[number];
 export type MoveCategory = 'Physical' | 'Special' | 'Status';
 
-type MoveNameCatalog = {moves: Record<string, {name: string}>};
-const moveNameCatalog: MoveNameCatalog = catalogJson as unknown as MoveNameCatalog;
-const catalogMoves = moveNameCatalog.moves;
 const TYPE_SET: ReadonlySet<string> = new Set(POKEMON_TYPES);
 
 /** Rótulo de um id importado do save sem passar pelo catálogo: tira o namespace e põe cada palavra em maiúscula. */
@@ -85,7 +81,8 @@ export function speciesBaseStats(speciesId: string, formId: string): Record<Play
 
 export function moveDisplay(moveId: string): {name: string; type: PokemonType | null; category: MoveCategory | null; power: number | null} {
   const entry = dexData.moves[dexId(moveId)];
-  const name = catalogMoves[moveId]?.name ?? entry?.name ?? titleCaseId(moveId);
+  const catalogMoves = getActivePackCatalog().moves;
+  const name = (Object.hasOwn(catalogMoves, moveId) ? catalogMoves[moveId]?.name : undefined) ?? entry?.name ?? titleCaseId(moveId);
   if (!entry) return {name, type: null, category: null, power: null};
   const category = entry.category === 'Physical' || entry.category === 'Special' || entry.category === 'Status' ? entry.category : null;
   return {

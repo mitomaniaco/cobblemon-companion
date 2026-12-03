@@ -11,7 +11,8 @@
   white-space: nowrap;
 }
 
-.icon {
+.badge .icon {
+  display: var(--type-badge-icon, inline-block);
   font-size: 12px;
 }
 

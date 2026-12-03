@@ -39,6 +39,7 @@ A navegação é estado React em `TrainerApp`, não um roteador de URLs. O rende
 |---|---|---|
 | Inicialização do renderer | `src/main.tsx`, `src/App.tsx`, `src/app/TrainerApp.tsx` | Monta React/StrictMode, shell, navegação e composição dos workspaces. |
 | Sessão do treinador | `src/app/useTrainerSession.ts`, `src/app/trainer-session-model.ts` | Importação acionada pelo usuário, snapshot em memória, seleção por UUID, estado de refresh e invalidação de resultados/prévias. |
+| Perfis e multi-modpack | `electron/lib/pack-registry.cjs`, `electron/lib/pack-icon.cjs`, `electron/lib/save-source.cjs`, `electron/lib/item-id.cjs`, `src/platform/pack-store.ts`, `src/app/usePackContext.ts` | Registro allowlist de modpacks (`all-the-mons` e `society-sunlit-cobblemon`), suporte a `serverRoot` e singleplayer (`instanceRoot` + `worldName`), troca de perfil persistida em `config.json`, leitura segura do ícone da instância no PrismLauncher (`instance.cfg` → `icons/`), alias bidirecional `charcoal_stick` ↔ `charcoal` e entrega dinâmica do `PackContext` para o renderer sem imports estáticos de `electron/` ou `data/` em `src/`. |
 | Origem do save | `electron/accounts.cjs`, `src/app/useSaveAccounts.ts`, `src/app/account-source-model.ts` | Lista a conta configurada e entradas `usercache.json` com o mesmo nome; compara mtimes locais de party/PC, exige escolha explícita, persiste somente o UUID escolhido em `config.json` e atualiza o snapshot. IDs IPC são tokens efêmeros, não UUIDs. |
 | Tipos da bridge | `src/platform/api.ts` | Contratos TypeScript de `PlayerSnapshot`, cálculo real e `window.cobblemonCompanion`. |
 | Equipe e PC | `src/features/collection/CollectionWorkspace.tsx` | Listas, busca/filtros e seleção de indivíduos por UUID. |
@@ -86,7 +87,7 @@ Há dois caminhos de cálculo distintos:
 4. `electron/lib/nbt.cjs` interpreta NBT gzip ou bruto; o importador normaliza os indivíduos para `PlayerSnapshot` v2.
 5. O resultado fica em memória na sessão do app. Um refresh invalida snapshot/seleção/prévia anteriores antes de publicar o novo estado.
 
-A configuração usa somente `serverRoot` e `playerUuid`; há um `config.example.json` genérico. **O `config.json` real é privado e nunca deve aparecer em logs, handoffs públicos ou mensagens.** Nenhum valor dessa configuração foi lido nesta documentação.
+A configuração lista perfis por modpack (`activeProfileId` + `profiles`), cada um com `serverRoot` ou `instanceRoot`/`worldName`, `packId` e `playerUuid`; o formato antigo, só com `serverRoot` e `playerUuid` na raiz, continua aceito. Há um `config.example.json` genérico. **O `config.json` real é privado e nunca deve aparecer em logs, handoffs públicos ou mensagens.** Nenhum valor dessa configuração foi lido nesta documentação.
 
 ### Escolha explícita da conta
 

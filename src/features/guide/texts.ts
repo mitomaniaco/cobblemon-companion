@@ -1,5 +1,5 @@
 import {dexId} from '../../domain/dex';
-import texts from '../../../data/guide/texts.json';
+import {getActivePackTexts} from '../../platform/pack-store';
 
 type MoveText = {
   pp: number | null;
@@ -7,15 +7,18 @@ type MoveText = {
   accuracy: number | null;
   description: string | null;
 };
-const moves: Record<string, MoveText> = texts.moves;
-const abilities: Record<string, string> = texts.abilities;
+
 const NO_TEXT: MoveText = {pp: null, accuracy: null, description: null};
 
 /** PP base, precisão e descrição em português de um golpe; sem dados vira `{pp: null, accuracy: null, description: null}`. */
 export function moveText(moveId: string): MoveText {
-  return moves[dexId(moveId)] ?? NO_TEXT;
+  const moves = getActivePackTexts().moves;
+  const key = dexId(moveId);
+  return Object.hasOwn(moves, key) ? moves[key] : NO_TEXT;
 }
 
 export function abilityDescription(abilityId: string): string | null {
-  return abilities[dexId(abilityId)] ?? null;
+  const abilities = getActivePackTexts().abilities;
+  const key = dexId(abilityId);
+  return Object.hasOwn(abilities, key) ? abilities[key] : null;
 }

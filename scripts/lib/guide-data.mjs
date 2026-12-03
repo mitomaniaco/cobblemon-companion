@@ -161,11 +161,13 @@ function normalizeTrainerAspects(rawAspects, speciesJson, hasSpeciesContext) {
   return cleaned;
 }
 
+const EMPTY_HELD_ITEMS = new Set(['minecraft:air', 'air', 'none', 'cobblemon:none']);
+
 /** heldItem da fonte é uma lista de alternativas (o RCT sorteia/escolhe uma): vira lista de ids, nunca um item escolhido. */
 function heldItemAlternatives(heldItem) {
   const list = (Array.isArray(heldItem) ? heldItem : [heldItem])
-    .filter((entry) => typeof entry === 'string' && entry.length > 0 && entry !== 'minecraft:air')
-    .map(withNamespace);
+    .filter((entry) => typeof entry === 'string' && entry.trim().length > 0 && !EMPTY_HELD_ITEMS.has(entry.trim().toLowerCase()))
+    .map((entry) => withNamespace(entry.trim()));
   return list.length > 0 ? list : null;
 }
 

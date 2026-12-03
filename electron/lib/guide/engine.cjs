@@ -2,6 +2,7 @@
 
 const calc = require('@smogon/calc');
 const {damageDetail, damageRange, pokemonFromSpec} = require('../calc-profile.cjs');
+const {cobblemonItemId, heldItemCatalogKey} = require('../item-id.cjs');
 const {COMPATIBILITY} = require('../real-damage.cjs');
 const {assessEligibility} = require('./eligibility.cjs');
 const {lookup, pveOpponents, trainerOpponents} = require('./opponents.cjs');
@@ -54,26 +55,10 @@ const TYPE_ITEMS = Object.freeze({
   Steel: 'metalcoat',
   Fairy: 'fairyfeather',
 });
-// Ids do Cobblemon que não saem do nome do Showdown pela regra geral.
-const COBBLEMON_ITEM_ALIASES = Object.freeze({charcoal: 'charcoal_stick'});
-
 const toId = (name) => calc.toID(name);
 
-function cobblemonItemId(showdownId, name) {
-  const alias = COBBLEMON_ITEM_ALIASES[showdownId];
-  if (alias) return `cobblemon:${alias}`;
-  const slug = name
-    .toLowerCase()
-    .replace(/['.]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  return `cobblemon:${slug}`;
-}
-
 function heldItemKey(heldItem, compatibility = COMPATIBILITY) {
-  if (typeof heldItem !== 'string' || !heldItem.startsWith('cobblemon:')) return null;
-  const key = heldItem.slice('cobblemon:'.length).replace(/_/g, '');
-  return Object.hasOwn(compatibility.items, key) ? key : null;
+  return heldItemCatalogKey(heldItem, compatibility);
 }
 
 function itemName(key, compatibility = COMPATIBILITY) {

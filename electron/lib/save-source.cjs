@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const {readPrismInstanceIcon} = require('./pack-icon.cjs');
 
 const DEFAULT_CONFIG_PATH = path.join(__dirname, '..', '..', 'config.json');
 const DEFAULT_PACK_ID = 'all-the-mons';
@@ -175,6 +176,14 @@ function assertPackId(value) {
   return value;
 }
 
+function optionalPrismInstance(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !path.isAbsolute(value)) {
+    fail('ERR_IMPORT_CONFIG', 'prismInstance precisa ser um caminho absoluto na configuração local.');
+  }
+  return path.resolve(value);
+}
+
 function assertProfileConfig(profile) {
   if (!isRecord(profile)) fail('ERR_IMPORT_CONFIG', 'O perfil ativo precisa ser um objeto JSON válido.');
   const hasServer = profile.serverRoot !== undefined;
@@ -182,6 +191,7 @@ function assertProfileConfig(profile) {
   if (hasServer && hasInstance) {
     fail('ERR_IMPORT_CONFIG', 'Configure serverRoot ou instanceRoot, não ambos na mesma entrada.');
   }
+  const prismInstance = optionalPrismInstance(profile.prismInstance);
   if (hasInstance) {
     if (typeof profile.instanceRoot !== 'string' || !path.isAbsolute(profile.instanceRoot)) {
       fail('ERR_IMPORT_CONFIG', 'instanceRoot precisa ser um caminho absoluto na configuração local.');
@@ -200,6 +210,7 @@ function assertProfileConfig(profile) {
     return {
       mode: 'instance',
       instanceRoot: path.resolve(profile.instanceRoot),
+      prismInstance,
       worldName: profile.worldName.trim(),
       playerUuid: profile.playerUuid.toLowerCase(),
       packId: assertPackId(profile.packId),
@@ -214,6 +225,7 @@ function assertProfileConfig(profile) {
   return {
     mode: 'server',
     serverRoot: path.resolve(profile.serverRoot),
+    prismInstance,
     playerUuid: profile.playerUuid.toLowerCase(),
     packId: assertPackId(profile.packId),
   };
@@ -352,6 +364,25 @@ function readConfiguredPackId(configPath = DEFAULT_CONFIG_PATH) {
   }
 }
 
+/** Lê o ícone da instância PrismLauncher associada ao perfil ativo, ou null se indisponível. */
+function readConfiguredProfileIcon(configPath = DEFAULT_CONFIG_PATH) {
+  let raw;
+  try {
+    const stat = fs.statSync(configPath);
+    if (!stat.isFile() || stat.size > MAX_CONFIG_BYTES) return null;
+    raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  } catch {
+    return null;
+  }
+  try {
+    const {profile} = extractActiveProfile(raw);
+    const iconSource = profile.prismInstance ?? (profile.mode === 'instance' ? profile.instanceRoot : null);
+    return iconSource ? readPrismInstanceIcon(iconSource) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Lista perfis declarados em `config.json` sem expor caminhos, nomes de mundo ou UUIDs. */
 function listConfiguredProfiles(configPath = DEFAULT_CONFIG_PATH) {
   let raw;
@@ -368,7 +399,9 @@ function listConfiguredProfiles(configPath = DEFAULT_CONFIG_PATH) {
     const profiles = Object.entries(raw.profiles).map(([id, entry]) => {
       const checked = assertProfileConfig(entry);
       const label = typeof entry.label === 'string' && entry.label.trim().length > 0 ? entry.label.trim() : id;
-      return {id, label, packId: checked.packId, isActive: id === activeProfileId};
+      const iconSource = checked.prismInstance ?? (checked.mode === 'instance' ? checked.instanceRoot : null);
+      const iconDataUrl = iconSource ? readPrismInstanceIcon(iconSource) : null;
+      return {id, label, packId: checked.packId, isActive: id === activeProfileId, iconDataUrl};
     });
     return {activeProfileId, profiles};
   } catch {
@@ -419,6 +452,7 @@ module.exports = {
   locateSaveSource,
   readConfiguredPackId,
   readConfiguredPlayerUuid,
+  readConfiguredProfileIcon,
   readStableSource,
   sameObservation,
   selectConfiguredProfile,
