@@ -1,5 +1,6 @@
 import type {CSSProperties} from 'react';
 import {moveDisplay} from '../../domain/dex';
+import {movePowerLabel} from '../../domain/move-power';
 import {typeColorVar, typeInkVar} from '../../ui';
 import {KeywordText} from '../../ui/KeywordText';
 import {MoveChip} from '../../ui/MoveChip';
@@ -16,7 +17,13 @@ export function MoveCardTip({moveId}: {moveId: string}) {
   const text = moveText(moveId);
   return (
     <div className={styles.card}>
-      <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+      <MoveChip
+        name={display.name}
+        type={display.type}
+        category={display.category}
+        power={movePowerLabel(moveId, display.power)}
+        variant="tile"
+      >
         <MoveMeta pp={text.pp} ppUps={null} accuracy={text.accuracy} />
       </MoveChip>
       {text.description !== null && (

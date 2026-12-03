@@ -3,7 +3,7 @@ import type {CSSProperties} from 'react';
 import {Check, X} from '@phosphor-icons/react';
 import {moveDisplay, speciesDisplay} from '../../domain/dex';
 import {defensiveMultipliers} from '../../domain/type-chart';
-import {hasVariablePower} from '../../domain/move-power';
+import {movePowerLabel} from '../../domain/move-power';
 import type {CompanionApi, GuideMatchup, GuideResult, GuideTeamMember, PlayerIndividual} from '../../platform/api';
 import {
   Button,
@@ -68,14 +68,6 @@ function Efficacy({view}: {view: EfficacyView}) {
 }
 
 function DamageCell({row, incoming = false}: {row: Extract<MoveRow, {kind: 'damage'}>; incoming?: boolean}) {
-  if (hasVariablePower(row.moveId)) {
-    return (
-      <span className={styles.dmg}>
-        <b>⚡ varia</b>
-        <span className={styles.note}>depende do alvo</span>
-      </span>
-    );
-  }
   const label = percentRangeLabel(row.minPercent, row.maxPercent);
   return (
     <span className={styles.dmg}>
@@ -101,7 +93,13 @@ function HitRow({row, index}: {row: MoveRow; index: number}) {
   if (row.kind === 'blocked') {
     return (
       <li>
-        <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+        <MoveChip
+          name={display.name}
+          type={display.type}
+          category={display.category}
+          power={movePowerLabel(row.moveId, display.power)}
+          variant="tile"
+        >
           <MoveMeta pp={text.pp} ppUps={null} accuracy={text.accuracy} />
         </MoveChip>
         <span className={styles.eff} data-kind="unknown">
@@ -117,7 +115,13 @@ function HitRow({row, index}: {row: MoveRow; index: number}) {
   if (row.kind === 'status') {
     return (
       <li>
-        <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+        <MoveChip
+          name={display.name}
+          type={display.type}
+          category={display.category}
+          power={movePowerLabel(row.moveId, display.power)}
+          variant="tile"
+        >
           <MoveMeta pp={text.pp} ppUps={null} accuracy={text.accuracy} />
         </MoveChip>
         <span className={styles.eff} data-kind="status">
@@ -131,9 +135,15 @@ function HitRow({row, index}: {row: MoveRow; index: number}) {
     );
   }
   return (
-    <li data-best={row.best ? 'true' : undefined} style={{'--i': index} as CSSProperties}>
+    <li data-best={row.best ? 'true' : undefined} data-move-id={row.moveId} style={{'--i': index} as CSSProperties}>
       <RichTip focusable={false} label={`${display.name}: ficha do golpe`} content={<MoveCardTip moveId={row.moveId} />}>
-        <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+        <MoveChip
+          name={display.name}
+          type={display.type}
+          category={display.category}
+          power={movePowerLabel(row.moveId, display.power)}
+          variant="tile"
+        >
           <MoveMeta pp={text.pp} ppUps={null} accuracy={text.accuracy} />
         </MoveChip>
       </RichTip>
@@ -284,7 +294,7 @@ export function MatchupView({api, result, individuals}: MatchupViewProps) {
                   name={moveDisplay(theirBestRow.moveId).name}
                   type={moveDisplay(theirBestRow.moveId).type}
                   category={moveDisplay(theirBestRow.moveId).category}
-                  power={moveDisplay(theirBestRow.moveId).power}
+                  power={movePowerLabel(theirBestRow.moveId, moveDisplay(theirBestRow.moveId).power)}
                   variant="tile"
                 >
                   <MoveMeta pp={moveText(theirBestRow.moveId).pp} ppUps={null} accuracy={moveText(theirBestRow.moveId).accuracy} />

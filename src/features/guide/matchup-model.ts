@@ -4,7 +4,7 @@ type GuideMoveDamage = GuideMatchup['damage'][number];
 import {damageLevel, type DamageLevel} from '../../ui/HpBar';
 
 /** Como a eficácia aparece: símbolo + texto, nunca só cor. `unknown` (eficácia nula) jamais vira 0 nem "Eficaz". */
-export type EfficacyKind = 'super' | 'neutral' | 'resisted' | 'immune' | 'status' | 'unknown';
+type EfficacyKind = 'super' | 'neutral' | 'resisted' | 'immune' | 'status' | 'unknown' | 'fixed';
 
 export type EfficacyView = {kind: EfficacyKind; label: string; multiplier: string | null; value: number | null};
 
@@ -35,12 +35,16 @@ export function moveRow(
   bestMoveId: string | null,
 ): MoveRow {
   if (move.evaluated && damage) {
+    const fixed =
+      damage.effectiveness === null && (damage.minPercent > 0 || damage.maxPercent > 0)
+        ? ({kind: 'fixed', label: 'Dano fixo', multiplier: null, value: null} as const)
+        : null;
     return {
       kind: 'damage',
       moveId: move.id,
       minPercent: damage.minPercent,
       maxPercent: damage.maxPercent,
-      efficacy: efficacyView(damage.effectiveness),
+      efficacy: fixed ?? efficacyView(damage.effectiveness),
       level: damageLevel(damage.minPercent, damage.maxPercent),
       best: bestMoveId === move.id,
     };
@@ -76,6 +80,7 @@ export function focusReasons(row: Extract<MoveRow, {kind: 'damage'}>, stab: bool
   else if (row.efficacy.kind === 'resisted') lines.push(`${row.efficacy.label} contra este adversário (${row.efficacy.multiplier}).`);
   else if (row.efficacy.kind === 'immune') lines.push('O adversário não sofre dano deste golpe (×0).');
   else if (row.efficacy.kind === 'neutral') lines.push('Dano normal contra este adversário.');
+  else if (row.efficacy.kind === 'fixed') lines.push('Dano fixo: não depende da eficácia de tipo.');
   else lines.push('Não sabemos a eficácia deste golpe contra este adversário.');
   if (stab) lines.push('Tem o mesmo tipo do seu Pokémon e ganha bônus de 50%.');
   const hits = hitsToKnockOut(row.minPercent, row.maxPercent);

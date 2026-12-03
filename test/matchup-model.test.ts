@@ -69,9 +69,15 @@ describe('moveRow', () => {
     expect(row).toMatchObject({kind: 'damage', best: true, level: 'some'});
   });
 
-  it('golpe sem eficácia conhecida continua com a faixa e vira "Sem cálculo"', () => {
+  it('golpe com dano e eficácia nula vira "Dano fixo"', () => {
     const row = moveRow(equipped, {moveId: 'x', minPercent: 66.7, maxPercent: 66.7, effectiveness: null}, 'Special', null);
-    expect(row).toMatchObject({kind: 'damage', efficacy: {kind: 'unknown'}});
+    expect(row).toMatchObject({kind: 'damage', efficacy: {kind: 'fixed', label: 'Dano fixo'}});
+  });
+
+  it('golpe de poder variável com dano calculado continua com faixa e eficácia', () => {
+    const lowKick = {id: 'cobblemon:lowkick', evaluated: true, source: 'equipado'} as const;
+    const row = moveRow(lowKick, {moveId: 'cobblemon:lowkick', minPercent: 39, maxPercent: 46, effectiveness: 1}, 'Physical', null);
+    expect(row).toMatchObject({kind: 'damage', minPercent: 39, maxPercent: 46, efficacy: {kind: 'neutral'}});
   });
 
   it('golpe fora do cálculo é de status quando o dex diz Status e bloqueado nos demais casos', () => {

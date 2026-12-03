@@ -2,6 +2,7 @@ import {useState} from 'react';
 import type {CSSProperties} from 'react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {abilityName, dexId, moveDisplay, speciesBaseStats, speciesDisplay} from '../../domain/dex';
+import {movePowerLabel} from '../../domain/move-power';
 import type {GuidePartySlot, GuideResult, GuideTeamMember, PlayerIndividual, PlayerStat} from '../../platform/api';
 import {
   Button,
@@ -128,7 +129,13 @@ function MoveCard({
     <li className={styles.moveCard}>
       <div className={styles.moveTop}>
         <RichTip className={styles.moveTip} label={`${display.name}: ficha do golpe`} content={<MoveCardTip moveId={move.id} />}>
-          <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+          <MoveChip
+            name={display.name}
+            type={display.type}
+            category={display.category}
+            power={movePowerLabel(move.id, display.power)}
+            variant="tile"
+          >
             <MoveMeta pp={pp} ppUps={ppUps} accuracy={text.accuracy} />
           </MoveChip>
         </RichTip>

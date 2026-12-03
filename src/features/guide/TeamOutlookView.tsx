@@ -2,6 +2,7 @@ import type {CSSProperties} from 'react';
 import {useMemo, useRef, useState} from 'react';
 import {Check, X} from '@phosphor-icons/react';
 import {abilityName, moveDisplay, speciesBaseStats, speciesDisplay} from '../../domain/dex';
+import {movePowerLabel} from '../../domain/move-power';
 import type {CapturePlanResult, PlayerIndividual, PlayerStat} from '../../platform/api';
 import {
   Button,
@@ -469,7 +470,7 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                           name={currentDisplay?.name ?? ''}
                           type={currentDisplay?.type ?? null}
                           category={currentDisplay?.category ?? null}
-                          power={currentDisplay?.power ?? null}
+                          power={movePowerLabel(slot.moveId, currentDisplay?.power)}
                           variant="tile"
                         >
                           <MoveMeta pp={currentText?.pp ?? null} ppUps={null} accuracy={currentText?.accuracy ?? null} />
@@ -502,7 +503,7 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                             name={currentDisplay.name}
                             type={currentDisplay.type}
                             category={currentDisplay.category}
-                            power={currentDisplay.power}
+                            power={movePowerLabel(slot.moveId, currentDisplay.power)}
                             variant="tile"
                           >
                             <MoveMeta pp={currentText?.pp ?? null} ppUps={null} accuracy={currentText?.accuracy ?? null} />
@@ -525,7 +526,7 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                           name={idealDisplay?.name ?? ''}
                           type={idealDisplay?.type ?? null}
                           category={idealDisplay?.category ?? null}
-                          power={idealDisplay?.power ?? null}
+                          power={movePowerLabel(slot.ideal.moveId, idealDisplay?.power)}
                           variant="tile"
                           aside={
                             slot.ideal.gainPercent !== null && slot.ideal.gainPercent > 0 ? (

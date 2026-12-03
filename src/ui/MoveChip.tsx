@@ -12,7 +12,8 @@ export interface MoveChipProps {
   name: string;
   type: string | null;
   category: MoveChipCategory | null;
-  power?: number | null;
+  /** Número, "varia" (poder depende do alvo) ou nulo (sem poder). */
+  power?: number | 'varia' | null;
   variant: 'chip' | 'tile';
   /** Conteúdo extra ao lado do nome (por exemplo o ganho de dano do golpe ideal). */
   aside?: ReactNode;
@@ -76,12 +77,20 @@ export function MoveChip({name, type, category, power, variant, aside, children}
           )}
           {/* O quadrado já mostra o tipo: a etiqueta de tipo aqui só repetiria o desenho. */}
           {type && !hasTypeIcon && <TypeBadge type={type} size="sm" />}
-          {power != null && (
+          {power === 'varia' ? (
             <span className={styles.power}>
               <Lightning weight="fill" aria-hidden="true" />
               <span className={styles.visuallyHidden}>Poder </span>
-              {power}
+              varia
             </span>
+          ) : (
+            power != null && (
+              <span className={styles.power}>
+                <Lightning weight="fill" aria-hidden="true" />
+                <span className={styles.visuallyHidden}>Poder </span>
+                {power}
+              </span>
+            )
           )}
           {children}
         </span>

@@ -5,6 +5,7 @@ import {itemLabel} from '../../domain/catalog-labels';
 import {abilityName, dexId, formChipLabel, moveDisplay, natureDisplay, speciesBaseStats, speciesDisplay} from '../../domain/dex';
 import {locationLabel} from '../../domain/location-label';
 import {getMoveSwapView, type MoveSwapPlan} from '../../domain/move-swap';
+import {movePowerLabel} from '../../domain/move-power';
 import {computedStat, MAX_IV, potentialDots, statValue, summarizeEvs} from '../../domain/stats-format';
 import {attackMultipliers, ALL_TYPES, defensiveMultipliers} from '../../domain/type-chart';
 import {MovePreparation} from '../damage/MovePreparation';
@@ -414,7 +415,13 @@ export function IndividualWorkspace({
                         label={`${display.name}: ficha do golpe`}
                         content={<MoveCardTip moveId={move.id} texts={packContext.texts} />}
                       >
-                        <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+                        <MoveChip
+                          name={display.name}
+                          type={display.type}
+                          category={display.category}
+                          power={movePowerLabel(move.id, display.power)}
+                          variant="tile"
+                        >
                           <MoveMeta pp={move.pp} ppUps={move.ppUps} accuracy={facts?.accuracy ?? null} />
                         </MoveChip>
                       </RichTip>
@@ -440,7 +447,7 @@ export function IndividualWorkspace({
                         name={display.name}
                         type={display.type}
                         category={display.category}
-                        power={display.power}
+                        power={movePowerLabel(move.id, display.power)}
                         variant="chip"
                       />
                     );
@@ -513,7 +520,13 @@ function MoveCardTip({moveId, texts}: {moveId: string; texts: PackContext['texts
   const facts = moveFacts(moveId, texts);
   return (
     <div className={styles.tipCard}>
-      <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+      <MoveChip
+        name={display.name}
+        type={display.type}
+        category={display.category}
+        power={movePowerLabel(moveId, display.power)}
+        variant="tile"
+      >
         <MoveMeta pp={facts?.pp ?? null} ppUps={null} accuracy={facts?.accuracy ?? null} />
       </MoveChip>
       {facts?.description != null && (

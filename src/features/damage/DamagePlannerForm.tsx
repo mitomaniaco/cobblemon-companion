@@ -2,7 +2,7 @@ import {useEffect, useId, useRef, useState, type CSSProperties, type FormEvent} 
 import {Check} from '@phosphor-icons/react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {dexId, moveDisplay, speciesDisplay} from '../../domain/dex';
-import {hasVariablePower} from '../../domain/move-power';
+import {movePowerLabel} from '../../domain/move-power';
 import {getActivePackTexts} from '../../platform/pack-store';
 import type {PlayerIndividual, PlayerSnapshot} from '../../platform/api';
 import {
@@ -64,7 +64,13 @@ function MoveCardTip({moveId}: {moveId: string}) {
   const text = getActivePackTexts().moves[moveId];
   return (
     <div className={styles.tipCard}>
-      <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+      <MoveChip
+        name={display.name}
+        type={display.type}
+        category={display.category}
+        power={movePowerLabel(moveId, display.power)}
+        variant="tile"
+      >
         <MoveMeta pp={text?.pp ?? null} ppUps={null} accuracy={text?.accuracy ?? null} />
       </MoveChip>
       {text?.description != null && (
@@ -356,7 +362,13 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
               <span className={styles.hitMove}>
                 <span className={styles.hitCaption}>{row.caption}</span>
                 <RichTip className={styles.hitTip} label={`${display.name}: ficha do golpe`} content={<MoveCardTip moveId={row.moveId} />}>
-                  <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+                  <MoveChip
+                    name={display.name}
+                    type={display.type}
+                    category={display.category}
+                    power={movePowerLabel(row.moveId, display.power)}
+                    variant="tile"
+                  >
                     <MoveMeta pp={row.pp} ppUps={row.ppUps} accuracy={damageMoveAccuracy(row.moveId)} />
                   </MoveChip>
                 </RichTip>
@@ -376,10 +388,6 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
                   <span className={styles.hint}>Fora do cálculo</span>
                 ) : display.category === 'Status' ? (
                   <span className={styles.hint}>Não causa dano</span>
-                ) : hasVariablePower(row.moveId) ? (
-                  <span className={styles.hint}>
-                    <b>⚡ varia</b> depende do alvo
-                  </span>
                 ) : percent && row.damage ? (
                   <>
                     <strong>

@@ -1185,6 +1185,34 @@ async function exerciseDemoSource(window) {
     'Golpes da demonstração carregados',
   );
   await assertDemoSeal(contents, 'Golpes da demonstração');
+  const variablePower = await evaluate(
+    contents,
+    `(() => {
+      const row = document.querySelector('[aria-label="Lista de golpes"] li[data-move-id*="lowkick"]');
+      return row
+        ? {text: row.innerText, bars: row.querySelectorAll('[data-mode="damage"]').length}
+        : null;
+    })()`,
+  );
+  check(
+    variablePower !== null &&
+      /\d+%/.test(variablePower.text) &&
+      /do HP/.test(variablePower.text) &&
+      /varia/.test(variablePower.text) &&
+      variablePower.bars === 1,
+    `Low Kick perdeu o dano calculado ou o "varia" do poder: ${JSON.stringify(variablePower)}`,
+  );
+  const fixedDamage = await evaluate(
+    contents,
+    `(() => {
+      const row = document.querySelector('[aria-label="Lista de golpes"] li[data-move-id*="seismictoss"]');
+      return row?.innerText ?? null;
+    })()`,
+  );
+  check(
+    fixedDamage !== null && fixedDamage.includes('Dano fixo') && /\d+%/.test(fixedDamage) && fixedDamage.includes('do HP'),
+    `Seismic Toss não mostrou "Dano fixo" junto do dano: ${fixedDamage}`,
+  );
   for (const tabLabel of ['Plano de batalha', 'Evoluir e treinar', 'Capturas']) {
     await selectGuideTab(contents, tabLabel);
     await delay(600);
