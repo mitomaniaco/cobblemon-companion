@@ -122,7 +122,7 @@ describe('modelo do planejador de dano real', () => {
         },
       },
     };
-    expect(getDamagePlannerView(unknownActor, readyState(initial.identity)).blocker).toContain('EV');
+    expect(getDamagePlannerView(unknownActor, readyState(initial.identity)).blocker).toContain('ponto de treino');
   });
 
   it('constrói somente o contrato real de cinco confirmações a partir do perfil explicitamente digitado', () => {
@@ -368,7 +368,7 @@ describe('modelo do planejador de dano real', () => {
           hyperTrainedIvs: undefined,
         } as unknown as typeof base.battleStats,
       };
-      expect(damageActorBlocker(noHyperTrainInfo)).toContain('Hyper Trained');
+      expect(damageActorBlocker(noHyperTrainInfo)).toContain('treino especial');
     });
 
     it('bloqueia quando algum hyperTrainedIv tem state !== "known"', () => {
@@ -382,7 +382,7 @@ describe('modelo do planejador de dano real', () => {
           },
         },
       };
-      expect(damageActorBlocker(unknownHyperTrain)).toContain('IV efetivo');
+      expect(damageActorBlocker(unknownHyperTrain)).toContain('potencial efetivo');
     });
 
     it('bloqueia quando IV está unknown e hyperTrainedIv.value é null', () => {
@@ -397,7 +397,7 @@ describe('modelo do planejador de dano real', () => {
           hyperTrainedIvs: knownFacts(null),
         },
       };
-      expect(damageActorBlocker(unknownIv)).toContain('IV efetivo');
+      expect(damageActorBlocker(unknownIv)).toContain('potencial efetivo');
     });
 
     it('bloqueia quando algum EV está unknown', () => {
@@ -411,7 +411,7 @@ describe('modelo do planejador de dano real', () => {
           },
         },
       };
-      expect(damageActorBlocker(unknownEv)).toContain('EV');
+      expect(damageActorBlocker(unknownEv)).toContain('ponto de treino');
     });
 
     it('bloqueia quando equippedMovesKnown é false', () => {
@@ -470,7 +470,7 @@ describe('modelo do planejador de dano real', () => {
           {id: 'cobblemon:unknown-move', pp: 20, ppUps: 0},
         ],
       };
-      expect(damageSwapBlocker(actor, 1, 'cobblemon:seedbomb')).toBe('o golpe do slot 2 não pertence ao subconjunto direto compatível');
+      expect(damageSwapBlocker(actor, 1, 'cobblemon:seedbomb')).toBe('o golpe equipado 2 não pertence ao subconjunto direto compatível');
     });
 
     it('recusa candidato fora da lista compatível e propaga o bloqueio do indivíduo', () => {
@@ -608,7 +608,7 @@ describe('modelo do planejador de dano real', () => {
         stat: 'hp',
         value: '',
       });
-      expect(getDamagePlannerView(actor, state).profileBlocker).toContain('IV');
+      expect(getDamagePlannerView(actor, state).profileBlocker).toContain('potenciais');
 
       state = damagePlannerReducer(state, {
         type: 'stat-updated',
@@ -617,7 +617,7 @@ describe('modelo do planejador de dano real', () => {
         stat: 'hp',
         value: '32',
       });
-      expect(getDamagePlannerView(actor, state).profileBlocker).toContain('IV');
+      expect(getDamagePlannerView(actor, state).profileBlocker).toContain('potenciais');
     });
 
     it('bloqueia quando algum EV está vazio ou fora de [0, 252]', () => {
@@ -630,7 +630,7 @@ describe('modelo do planejador de dano real', () => {
         stat: 'atk',
         value: '',
       });
-      expect(getDamagePlannerView(actor, state).profileBlocker).toContain('EV');
+      expect(getDamagePlannerView(actor, state).profileBlocker).toContain('pontos de treino');
 
       state = damagePlannerReducer(state, {
         type: 'stat-updated',
@@ -639,7 +639,7 @@ describe('modelo do planejador de dano real', () => {
         stat: 'atk',
         value: '253',
       });
-      expect(getDamagePlannerView(actor, state).profileBlocker).toContain('EV');
+      expect(getDamagePlannerView(actor, state).profileBlocker).toContain('pontos de treino');
     });
 
     it('bloqueia quando soma de EVs > 510', () => {
@@ -667,7 +667,7 @@ describe('modelo do planejador de dano real', () => {
         value: '7',
       });
       const view = getDamagePlannerView(actor, state);
-      expect(view.profileBlocker).toContain('EVs');
+      expect(view.profileBlocker).toContain('pontos de treino');
     });
 
     it('aceita soma de EVs = 510 exatamente', () => {
@@ -695,7 +695,7 @@ describe('modelo do planejador de dano real', () => {
         value: '6',
       });
       const view = getDamagePlannerView(actor, state);
-      expect(view.profileBlocker ?? '').not.toContain('EVs');
+      expect(view.profileBlocker ?? '').not.toContain('pontos de treino');
     });
 
     it('rejeita confirmationBlocker quando alguma confirmação é false', () => {
@@ -804,7 +804,7 @@ describe('modelo do planejador de dano real', () => {
       const chosen = damagePlannerReducer(ready, {type: 'slot-selected', identity, slotIndex: 0});
       expect(buildRealDamageRequest(actor, snapshot(actor), chosen)?.currentSlotIndex).toBe(0);
       const unsupported = damagePlannerReducer(ready, {type: 'slot-selected', identity, slotIndex: 1});
-      expect(getDamagePlannerView(actor, unsupported).profileBlocker).toBe('escolha um slot equipado com golpe compatível');
+      expect(getDamagePlannerView(actor, unsupported).profileBlocker).toBe('escolha um golpe equipado compatível');
       expect(buildRealDamageRequest(actor, snapshot(actor), unsupported)).toBeNull();
     });
 
@@ -969,7 +969,7 @@ describe('modelo do planejador de dano real', () => {
   describe('bloqueios do indivíduo na visão', () => {
     it('pede um indivíduo quando nenhum está selecionado', () => {
       const state = createDamagePlannerState({individualUuid: null, revision: 1});
-      expect(getDamagePlannerView(null, state).blocker).toContain('Selecione um indivíduo');
+      expect(getDamagePlannerView(null, state).blocker).toContain('Selecione um Pokémon');
     });
 
     it('bloqueia quando o estado pertence a outro UUID, sem reaproveitar o cálculo anterior', () => {

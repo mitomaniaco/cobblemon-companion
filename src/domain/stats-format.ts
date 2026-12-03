@@ -8,7 +8,7 @@ export const MAX_EV_TOTAL = 510;
 export type StatFact = PlayerStatFact<number> | PlayerStatFact<number | null>;
 
 export const UNKNOWN_STAT_TEXT = 'Não capturado';
-export const NO_OVERRIDE_TEXT = 'Sem override';
+export const NO_OVERRIDE_TEXT = 'Sem treino especial';
 
 /** Valor numérico conhecido; desconhecido e "sem override" são `null`, nunca zero. */
 export function statValue(fact: StatFact): number | null {

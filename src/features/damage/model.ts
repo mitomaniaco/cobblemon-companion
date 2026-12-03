@@ -331,11 +331,11 @@ export function damageActorBlocker(individual: PlayerIndividual): string | null 
   const catalog = getActivePackCatalog();
   if (individual.formId !== 'normal' || !catalog.species[individual.speciesId])
     return 'espécie ou forma não pertence ao catálogo normal compatível';
-  if (individual.level === null || individual.level < 1 || individual.level > 100) return 'nível do indivíduo não foi capturado';
+  if (individual.level === null || individual.level < 1 || individual.level > 100) return 'nível do Pokémon não foi capturado';
   if (!individual.observed.nature || !catalog.natures[individual.observed.nature])
-    return 'natureza do indivíduo não foi capturada ou não está mapeada';
+    return 'natureza do Pokémon não foi capturada ou não está mapeada';
   if (!individual.observed.ability || !catalog.abilities[individual.observed.ability])
-    return 'habilidade do indivíduo não foi capturada ou não está mapeada';
+    return 'habilidade do Pokémon não foi capturada ou não está mapeada';
   const species = catalog.species[individual.speciesId];
   const abilityId = individual.observed.ability.startsWith('cobblemon:')
     ? individual.observed.ability
@@ -343,12 +343,13 @@ export function damageActorBlocker(individual: PlayerIndividual): string | null 
   if (!species.abilities.includes(abilityId)) return 'habilidade observada não pertence ao mapeamento da espécie';
   if (individual.observed.heldItem !== null && heldItemCatalogName(individual.observed.heldItem) === null)
     return `o item segurado ${titleCaseId(individual.observed.heldItem)} não está no catálogo compatível`;
-  if (individual.battleStats.hyperTrainedIvs === undefined) return 'IVs Hyper Trained não foram capturados';
+  if (individual.battleStats.hyperTrainedIvs === undefined) return 'o treino especial não foi capturado';
   for (const stat of DAMAGE_STATS) {
     const override = individual.battleStats.hyperTrainedIvs[stat];
-    if (override.state !== 'known') return 'algum IV efetivo permanece desconhecido';
-    if (override.value === null && individual.battleStats.ivs[stat].state !== 'known') return 'algum IV efetivo permanece desconhecido';
-    if (individual.battleStats.evs[stat].state !== 'known') return 'algum EV permanece desconhecido';
+    if (override.state !== 'known') return 'algum potencial efetivo permanece desconhecido';
+    if (override.value === null && individual.battleStats.ivs[stat].state !== 'known')
+      return 'algum potencial efetivo permanece desconhecido';
+    if (individual.battleStats.evs[stat].state !== 'known') return 'algum ponto de treino permanece desconhecido';
   }
   if (individual.equippedMovesKnown !== true || individual.learnedMovesKnown !== true)
     return 'listas de golpes equipados/aprendidos não foram capturadas';
@@ -362,7 +363,7 @@ export function damageSwapBlocker(individual: PlayerIndividual, slotIndex: numbe
   const actorBlocker = damageActorBlocker(individual);
   if (actorBlocker) return actorBlocker;
   if (!damageMoveSupported(individual.equippedMoves[slotIndex]?.id ?? ''))
-    return `o golpe do slot ${slotIndex + 1} não pertence ao subconjunto direto compatível`;
+    return `o golpe equipado ${slotIndex + 1} não pertence ao subconjunto direto compatível`;
   if (!damageCandidateMoves(individual).some((move) => move.id === candidateMoveId))
     return 'o golpe candidato não pertence ao subconjunto direto compatível';
   return null;
@@ -388,9 +389,9 @@ export function getDamagePlannerView(individual: PlayerIndividual | null, state:
   const natureOptions = damageNatureOptions();
   const candidateMoves = individual ? damageCandidateMoves(individual) : [];
   const blocker = !individual
-    ? 'Selecione um indivíduo da captura para iniciar um cálculo.'
+    ? 'Selecione um Pokémon da captura para iniciar um cálculo.'
     : state.identity.individualUuid !== individual.uuid
-      ? 'O indivíduo selecionado mudou. Atualize a captura do cálculo.'
+      ? 'O Pokémon selecionado mudou. Atualize a captura do cálculo.'
       : damageActorBlocker(individual);
   const selectedSpecies = catalog.species[state.target.speciesId];
   const abilities =
@@ -398,7 +399,7 @@ export function getDamagePlannerView(individual: PlayerIndividual | null, state:
 
   let profileBlocker: string | null = null;
   if (!damageMoveSupported(individual?.equippedMoves[state.currentSlotIndex]?.id ?? ''))
-    profileBlocker = 'escolha um slot equipado com golpe compatível';
+    profileBlocker = 'escolha um golpe equipado compatível';
   else if (!state.candidateMoveId || !candidateMoves.some((move) => move.id === state.candidateMoveId))
     profileBlocker = 'escolha um golpe aprendido compatível';
   else if (!selectedSpecies) profileBlocker = 'escolha uma espécie do catálogo compatível';
@@ -407,11 +408,11 @@ export function getDamagePlannerView(individual: PlayerIndividual | null, state:
   else if (!abilities.some((ability) => ability.id === state.target.ability))
     profileBlocker = 'escolha uma habilidade disponível para a espécie';
   else if (DAMAGE_STATS.some((stat) => parseDamageInteger(state.target.ivs[stat], 0, 31) === null))
-    profileBlocker = 'informe os seis IVs do alvo, de 0 a 31';
+    profileBlocker = 'informe os seis potenciais do alvo, de 0 a 31';
   else if (DAMAGE_STATS.some((stat) => parseDamageInteger(state.target.evs[stat], 0, 252) === null))
-    profileBlocker = 'informe os seis EVs do alvo, de 0 a 252';
+    profileBlocker = 'informe os seis pontos de treino do alvo, de 0 a 252';
   else if (DAMAGE_STATS.reduce((sum, stat) => sum + Number(state.target.evs[stat]), 0) > 510)
-    profileBlocker = 'a soma dos EVs do alvo não pode exceder 510';
+    profileBlocker = 'a soma dos pontos de treino do alvo não pode exceder 510';
 
   const confirmationBlocker = DAMAGE_CONFIRMATION_KEYS.some((key) => !state.confirmations[key]);
   const ready = !blocker && !profileBlocker && !confirmationBlocker && state.phase !== 'calculating';
