@@ -25,6 +25,10 @@
   animation: card-enter 180ms var(--ease-out) both;
 }
 
+.card[data-pve="true"] {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
 .card::before {
   content: "";
   position: absolute;
@@ -330,6 +334,10 @@
   border-radius: calc(0.9 * var(--u));
   background: var(--color-surface);
   box-shadow: 0 0 0 1px #0008;
+}
+
+.strip[hidden] {
+  display: none;
 }
 
 .strip > p {
@@ -1941,23 +1949,12 @@ button.answerRow:hover {
   gap: calc(0.1 * var(--u));
 }
 
-.dockTitle,
-.dockSub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .dockTitle {
+  overflow: hidden;
   font-size: calc(0.95 * var(--u));
   line-height: 1.2;
-}
-
-.dockSub {
-  color: var(--color-muted);
-  font-size: calc(0.75 * var(--u));
-  font-weight: 500;
-  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dockBadge {
@@ -1996,6 +1993,7 @@ button.answerRow:hover {
 }
 
 .dockFace {
+  position: relative;
   display: grid;
   width: calc(2.2 * var(--u));
   height: calc(2.2 * var(--u));
