@@ -17,7 +17,15 @@ Regras que o dono do projeto repetiu durante o redesign do Trainer Card. Todo ag
 4. **Sem brilho.** Nada de `text-shadow`, `box-shadow` colorido com blur, gradiente radial "aura" atrás de arte, nem `filter: drop-shadow` colorido. Cores são chapadas (tipo a ~24% sobre a superfície via `color-mix`) com borda de 1 px. Exceção: anel de foco e anel de seleção sem blur (`0 0 0 2px`).
 5. **Centralizado de verdade.** Número dentro de bolinha e ícone dentro de chip: `display: grid; place-items: center; line-height: 1; padding: 0`, largura igual à altura. Conteúdo de banner e de cartão centralizado na vertical, sem cortar.
 6. **Ícones sempre aparecem.** Ícone de tipo é `TypeIcon`/`TypeBadge` (máscara CSS), nunca `<img>` solto nem texto. Em protótipo aberto por `file://`, embuta o SVG (a máscara é bloqueada nesse protocolo).
-7. **Reutilize o que o app já tem.** Antes de inventar um componente, procure em `src/ui/`. Golpe = `MoveChip variant="tile"` + `MovePpMeta` (categoria, tipo, ⚡ poder, `PP n` e três pontos de PP Up). Barra de dano = `HpBar`. Arte = `PokemonArtwork`. Rosto de treinador = `TrainerFace`. Não crie pílulas para precisão, contato, efeito ou outras propriedades; elas deixam os tamanhos inconsistentes.
+7. **Reutilize o que o app já tem.** Antes de inventar um componente, procure em `src/ui/`. Golpe = `MoveChip variant="tile"` + `MoveMeta` (categoria, tipo, ⚡ poder, `PP n`, três pontos de PP Up e precisão). Quando o quadrado já mostra o ícone do tipo, a linha de apoio não repete a etiqueta de tipo: o quadrado diz o tipo, e o ícone leva o nome acessível em português. Barra de dano = `HpBar`. Arte = `PokemonArtwork`. Rosto de treinador = `TrainerFace`. Não crie pílulas para precisão, contato, efeito ou outras propriedades; elas deixam os tamanhos inconsistentes.
+   Peças compartilhadas da rodada 3, uma por uso:
+   - `RichTip`: dica rica em React na mesma camada do `TooltipLayer` (mouse, foco, Esc).
+   - `MoveTag`: etiqueta curta de golpe (ícone do tipo + nome) com o card completo na dica; use em listas curtas.
+   - `KeywordText`: descrição com efeitos sublinhados e a dica de consequências e chance.
+   - `StrengthRing`: arte no anel de vitórias, com o número no selo.
+   - `EventBadge`: selo do próximo passo (nível, item, condição, troca, captura, mantém), todos do mesmo tamanho.
+   - `TypeMultiplier`: `4×`/`2×` verdes, `½×`/`¼×` vermelhos, `0×` cinza, `1×` não aparece.
+   - `BiomeIcon`: ícone e rótulo curto do bioma a partir da tag do jogo; tag desconhecida mantém o texto do motor.
 8. **Sem enxame de pílulas.** Pílula só para estado (pronto, pendente, bloqueado) ou etiqueta curta e única. Dado numérico vai em texto ou barra, não em pílula.
 9. **Cor tem significado.** Neutro = nada mudou. Verde = bom/entrou/pronto. Âmbar/amarelo = pendente ou atenção, e a troca de posição. Vermelho só para alerta real (perde, bloqueado por erro, falha). Tipos usam as cores `--type-*`, nunca o vermelho do botão primário.
 10. **Informação onde a decisão acontece.** O dado fica junto do que se decide (quem responde a cada adversário fica na coluna do adversário; "Vale adquirir" diz por qual golpe trocar). Não repita o mesmo dado em duas áreas.

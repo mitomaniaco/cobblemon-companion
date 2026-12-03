@@ -681,8 +681,17 @@ export type PackCampaignSeries = {
   optionalTrainerIds: string[];
 };
 
+/** Consequência de um golpe nos textos do modpack; `chance` é a probabilidade em % (100 = sempre). */
+export type MoveEffect = {
+  chance: number | null;
+  /** Condição aplicada, com a mesma chave da dica (`brn`, `par`, `slp`…). */
+  status?: string;
+  boosts?: Record<string, number>;
+  selfBoosts?: Record<string, number>;
+};
+
 export type PackTexts = {
-  moves: Record<string, {pp: number | null; accuracy: number | null; description: string | null}>;
+  moves: Record<string, {pp: number | null; accuracy: number | null; description: string | null; effects?: MoveEffect[]}>;
   abilities: Record<string, string>;
 };
 

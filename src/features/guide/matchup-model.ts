@@ -121,8 +121,3 @@ export function acquireRouteText(route: GuideAcquireEntry['route']): string {
 
 export const EGG_ROUTE_TOOLTIP =
   'Este golpe só vem de um filhote nascido de ovo (cruzamento). Não dá para ensiná-lo a este Pokémon: seria preciso um Pokémon novo.';
-
-/** Resumo de precisão: ausente (nunca erra ou desconhecida) mostra "—", nunca 0. */
-export function accuracyLabel(accuracy: number | null): string {
-  return accuracy === null ? '—' : `${accuracy}%`;
-}

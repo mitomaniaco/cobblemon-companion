@@ -2048,7 +2048,7 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
     check(focusName === defaultFocus, `O foco abriu em "${focusName}" em ${label}, não no padrão "${defaultFocus}".`);
     await assertMatchupColumnFits(contents, `${label} · padrão`);
     await assertCalcButtonTarget(contents, `${label} · padrão`);
-    await assertAccuracyLines(contents, `${label} · padrão`, {'Shadow Ball': '100%', 'Swords Dance': '—', Synthetic: null});
+    await assertAccuracyLines(contents, `${label} · padrão`, {'Shadow Ball': '100%', 'Swords Dance': null, Synthetic: null});
     for (const [move, state] of [
       ['Shadow Ball', 'dano'],
       ['Swords Dance', 'status'],
@@ -2128,7 +2128,7 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
     (await text('section[aria-label="Lista de golpes"]')).includes('Sem cálculo'),
     'O golpe com efetividade desconhecida não mostrou "Sem cálculo".',
   );
-  await assertAccuracyLines(contents, 'membro Pikachu · 1440×800', {Thunderbolt: '100%', 'Swords Dance': '—'});
+  await assertAccuracyLines(contents, 'membro Pikachu · 1440×800', {Thunderbolt: '100%', 'Swords Dance': null});
   await logMatchupLayout(contents, 'membro Pikachu · 1440×800');
   await clickByLabel('section[aria-label="Adversário"] button', 'Pikachu');
   await waitFor(contents, `${view('section[aria-label="Veredito"]')}.innerText.includes('contra Pikachu')`, 'troca de adversário');
@@ -2267,6 +2267,70 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
     'busca livre após a tela de golpes',
   );
   await setSearch('');
+}
+
+/**
+ * Dica rica: abre no mouse (com atraso) e no foco do teclado, fecha com Esc, cabe na janela e não passa
+ * da largura máxima de 320px. A dica é a mesma camada da dica de texto.
+ */
+async function exerciseRichTip(contents) {
+  await waitFor(contents, `Boolean(document.querySelector('[data-rich-tip]'))`, 'golpe com dica rica na tela');
+  await evaluate(
+    contents,
+    `(() => {
+      const el = document.querySelector('[data-rich-tip]');
+      el.scrollIntoView({block: 'nearest'});
+      el.dispatchEvent(new PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}));
+    })()`,
+  );
+  await delay(450);
+  const hover = await evaluate(
+    contents,
+    `(() => {
+      const tip = document.querySelector('[role="tooltip"]');
+      if (!tip) return null;
+      const rect = tip.getBoundingClientRect();
+      return {
+        text: tip.innerText,
+        label: tip.getAttribute('aria-label'),
+        width: rect.width,
+        inside: rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth + 0.5 && rect.bottom <= innerHeight + 0.5,
+      };
+    })()`,
+  );
+  check(Boolean(hover && hover.text.length > 10), 'A dica rica não abriu ao passar o mouse.');
+  check(Boolean(hover?.label), 'A dica rica abriu sem nome acessível.');
+  check(Boolean(hover?.inside), 'A dica rica saiu da janela.');
+  check(Boolean(hover && hover.width <= 320.5), 'A dica rica passou da largura máxima de 320px.');
+  await evaluate(contents, `document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))`);
+  check(!(await evaluate(contents, `Boolean(document.querySelector('[role="tooltip"]'))`)), 'Esc não fechou a dica rica aberta no mouse.');
+
+  const focusable = await evaluate(
+    contents,
+    `(() => {
+      const el = document.querySelector('[data-rich-tip]');
+      el.focus({focusVisible: true});
+      return {tabIndex: el.tabIndex, visible: el.matches(':focus-visible')};
+    })()`,
+  );
+  check(focusable.tabIndex === 0, 'A dica rica não é alcançável pelo teclado.');
+  check(focusable.visible, 'O foco do teclado não marcou a dica rica como :focus-visible.');
+  await delay(150);
+  const keyboard = await evaluate(
+    contents,
+    `(() => {
+      const tip = document.querySelector('[role="tooltip"]');
+      return tip ? tip.innerText : null;
+    })()`,
+  );
+  check(Boolean(keyboard && keyboard.length > 10), 'A dica rica não abriu com o foco do teclado.');
+  await evaluate(contents, `document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))`);
+  check(
+    !(await evaluate(contents, `Boolean(document.querySelector('[role="tooltip"]'))`)),
+    'Esc não fechou a dica rica aberta no teclado.',
+  );
+  check(!(await evaluate(contents, `Boolean(document.querySelector('[data-rich-tip][title]'))`)), 'A dica rica usa o atributo title.');
+  console.log('PASS dica rica: mouse, teclado, Esc, largura e bordas da janela');
 }
 
 async function exerciseGuideWorkspace(window) {
@@ -2495,6 +2559,7 @@ async function exerciseGuideWorkspace(window) {
     'equipe recomendada dentro do Trainer Card para o desafio escolhido',
   );
   await capture(window, screenshotPaths.trainerCard, '[aria-label="Trainer Card"]');
+  await exerciseRichTip(contents);
   const partyCard = await evaluate(
     contents,
     `({

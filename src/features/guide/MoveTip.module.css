@@ -1,0 +1,65 @@
+.card {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.description {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  line-height: var(--line-caption);
+}
+
+.tagWrap {
+  display: inline-flex;
+  min-width: 0;
+  outline-offset: 2px;
+}
+
+.tag {
+  display: inline-flex;
+  height: calc(1.9 * var(--u, 14px));
+  min-width: 0;
+  align-items: center;
+  gap: calc(0.4 * var(--u, 14px));
+  padding: 0 calc(0.75 * var(--u, 14px)) 0 calc(0.25 * var(--u, 14px));
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--move-type) 22%, var(--color-surface));
+  font-size: calc(0.88 * var(--u, 14px));
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.icon {
+  display: grid;
+  width: calc(1.45 * var(--u, 14px));
+  height: calc(1.45 * var(--u, 14px));
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--move-type);
+  color: var(--move-ink);
+  font-size: calc(0.9 * var(--u, 14px));
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (forced-colors: active) {
+  .tag {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .icon {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

@@ -4,22 +4,9 @@ import {Check, Egg, Info, Question, X} from '@phosphor-icons/react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {abilityName, dexId, moveDisplay, speciesDisplay} from '../../domain/dex';
 import type {CompanionApi, GuideAcquireEntry, GuideResult, GuideTeamMember, GuideTrainerDetail, PlayerIndividual} from '../../platform/api';
-import {
-  Button,
-  Dialog,
-  HpBar,
-  ItemIcon,
-  MoveChip,
-  MovePpMeta,
-  PokemonArtwork,
-  TypeBadge,
-  TypeIcon,
-  typeColorVar,
-  typeInkVar,
-} from '../../ui';
+import {Button, Dialog, HpBar, ItemIcon, MoveChip, MoveMeta, PokemonArtwork, TypeBadge, TypeIcon, typeColorVar, typeInkVar} from '../../ui';
 import {
   EGG_ROUTE_TOOLTIP,
-  accuracyLabel,
   acquireRouteText,
   efficacyView,
   focusReasons,
@@ -382,10 +369,11 @@ function MoveButton({
         </span>
       ) : (
         <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
-          <MovePpMeta pp={equipped ? equipped.pp : text.pp} ppUps={equipped ? equipped.ppUps : (learned?.ppUps ?? null)} />
-          <span role="img" aria-label={text.accuracy === null ? 'Precisão sem dado' : `Precisão ${text.accuracy}%`} data-tooltip="Precisão">
-            {accuracyLabel(text.accuracy)}
-          </span>
+          <MoveMeta
+            pp={equipped ? equipped.pp : text.pp}
+            ppUps={equipped ? equipped.ppUps : (learned?.ppUps ?? null)}
+            accuracy={text.accuracy}
+          />
         </MoveChip>
       )}
       <Efficacy {...(row.kind === 'blocked' ? efficacyView(null) : efficacy)} />

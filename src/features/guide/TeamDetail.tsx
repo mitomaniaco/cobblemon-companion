@@ -3,8 +3,9 @@ import type {CSSProperties} from 'react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {abilityName, dexId, moveDisplay, speciesBaseStats, speciesDisplay} from '../../domain/dex';
 import type {GuidePartySlot, GuideResult, GuideTeamMember, PlayerIndividual, PlayerStat} from '../../platform/api';
-import {Button, Dialog, ItemIcon, MoveChip, MovePpMeta, PokeBallMark, PokemonArtwork, TypeBadge, typeColorVar} from '../../ui';
+import {Button, Dialog, ItemIcon, MoveChip, MovePpMeta, PokeBallMark, PokemonArtwork, RichTip, TypeBadge, typeColorVar} from '../../ui';
 import {acquireRouteLabel, guideMoveDamage, guideOpponentTurnsLabel} from './guide-model';
+import {MoveCardTip} from './MoveTip';
 import styles from './TeamDetail.module.css';
 import {abilityDescription, moveText} from './texts';
 
@@ -114,9 +115,11 @@ function MoveCard({
   return (
     <li className={styles.moveCard}>
       <div className={styles.moveTop}>
-        <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
-          <MovePpMeta pp={pp} ppUps={ppUps} />
-        </MoveChip>
+        <RichTip className={styles.moveTip} label={`${display.name}: ficha do golpe`} content={<MoveCardTip moveId={move.id} />}>
+          <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
+            <MovePpMeta pp={pp} ppUps={ppUps} />
+          </MoveChip>
+        </RichTip>
         <span className={styles.moveTag}>{move.source}</span>
       </div>
       {text.description !== null && <p className={styles.moveDescription}>{text.description}</p>}

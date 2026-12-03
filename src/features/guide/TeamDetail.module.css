@@ -226,6 +226,11 @@
   min-width: 0;
 }
 
+.moveTip {
+  display: block;
+  min-width: 0;
+}
+
 .moveTag {
   position: absolute;
   top: 0;

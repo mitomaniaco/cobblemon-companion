@@ -4,7 +4,7 @@ import {categoryIconPath, typeIconPath} from './assets';
 import styles from './MoveChip.module.css';
 import {TypeBadge} from './TypeBadge';
 import {TypeIcon} from './TypeIcon';
-import {typeColorVar, typeInkVar} from './types';
+import {typeColorVar, typeInkVar, typeLabel} from './types';
 
 export type MoveChipCategory = 'Physical' | 'Special' | 'Status';
 
@@ -46,10 +46,10 @@ export function MoveChip({name, type, category, power, variant, children}: MoveC
   const icon = category ? CATEGORY_ICONS[category] : null;
   const categoryImage = category ? categoryIconPath(category) : null;
   return (
-    <div className={styles.tile} style={style}>
+    <span className={styles.tile} style={style}>
       <span className={styles.tileIcon} data-mode={hasTypeIcon ? 'type' : 'category'}>
         {type !== null && hasTypeIcon ? (
-          <TypeIcon type={type} className={styles.tileTypeIcon} />
+          <TypeIcon type={type} label={typeLabel(type)} className={styles.tileTypeIcon} />
         ) : icon ? (
           <icon.Icon aria-label={icon.label} role="img" weight="bold" />
         ) : (
@@ -69,7 +69,8 @@ export function MoveChip({name, type, category, power, variant, children}: MoveC
               <Question aria-label="Categoria desconhecida" role="img" weight="bold" />
             ))
           )}
-          {type && <TypeBadge type={type} size="sm" />}
+          {/* O quadrado já mostra o tipo: a etiqueta de tipo aqui só repetiria o desenho. */}
+          {type && !hasTypeIcon && <TypeBadge type={type} size="sm" />}
           {power != null && (
             <span className={styles.power}>
               <Lightning weight="fill" aria-hidden="true" />
@@ -80,6 +81,6 @@ export function MoveChip({name, type, category, power, variant, children}: MoveC
           {children}
         </span>
       </span>
-    </div>
+    </span>
   );
 }

@@ -1,0 +1,77 @@
+.badge {
+  display: inline-flex;
+  height: calc(2.3 * var(--u, 14px));
+  min-width: calc(2.3 * var(--u, 14px));
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: calc(0.15 * var(--u, 14px));
+  padding: 0 calc(0.5 * var(--u, 14px));
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--color-success) 20%, var(--color-surface));
+  color: var(--color-success);
+  font-size: calc(0.95 * var(--u, 14px));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.badge svg {
+  width: calc(1 * var(--u, 14px));
+  height: calc(1 * var(--u, 14px));
+  flex: 0 0 auto;
+}
+
+.badge b {
+  font-variant-numeric: tabular-nums;
+}
+
+.badge[data-kind="item"],
+.badge[data-kind="capture"] {
+  background: var(--color-sunken);
+  padding: calc(0.3 * var(--u, 14px));
+}
+
+.badge .item {
+  width: calc(1.7 * var(--u, 14px));
+  height: calc(1.7 * var(--u, 14px));
+}
+
+.badge .ball {
+  width: calc(1.7 * var(--u, 14px));
+  height: calc(1.7 * var(--u, 14px));
+}
+
+.badge[data-kind="swap"] {
+  background: var(--color-highlight);
+  color: var(--color-canvas);
+}
+
+.badge[data-kind="swap"] svg {
+  width: calc(1.25 * var(--u, 14px));
+  height: calc(1.25 * var(--u, 14px));
+}
+
+.badge[data-kind="condition"] {
+  max-width: calc(22 * var(--u, 14px));
+  background: color-mix(in oklab, var(--color-warning) 24%, var(--color-surface));
+  color: var(--color-warning);
+}
+
+.badge[data-kind="keep"] {
+  background: var(--color-raised);
+  color: var(--color-muted);
+}
+
+.badge .text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .badge {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
