@@ -197,7 +197,7 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: calc(0.5 * var(--u));
-  padding: calc(0.45 * var(--u)) calc(0.6 * var(--u));
+  padding: calc(0.6 * var(--u)) calc(0.7 * var(--u));
   border: 1px solid var(--color-border);
   border-radius: calc(1.1 * var(--u));
   background: var(--color-surface);
@@ -206,20 +206,20 @@
 .fighter {
   display: grid;
   min-width: 0;
-  grid-template-columns: calc(4.6 * var(--u)) minmax(0, 1fr);
+  grid-template-columns: calc(6 * var(--u)) minmax(0, 1fr);
   align-items: center;
-  gap: calc(0.45 * var(--u));
+  gap: calc(0.5 * var(--u));
 }
 
 .targetFighter {
-  grid-template-columns: minmax(0, 1fr) calc(4.6 * var(--u));
+  grid-template-columns: minmax(0, 1fr) calc(6 * var(--u));
 }
 
 .fighterArt {
   position: relative;
   display: grid;
-  width: calc(4.6 * var(--u));
-  height: calc(4.6 * var(--u));
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
   place-items: center;
   overflow: hidden;
 }
@@ -243,7 +243,7 @@
 
 .fighterText strong {
   overflow: hidden;
-  font-size: calc(1.12 * var(--u));
+  font-size: calc(1.25 * var(--u));
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -668,6 +668,8 @@
 .situation {
   display: grid;
   min-width: 0;
+  flex: 1 1 auto;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: calc(0.2 * var(--u));
   padding-top: calc(0.35 * var(--u));
   border-top: 1px solid var(--color-border);
@@ -696,6 +698,7 @@
 .confirmations {
   display: grid;
   min-width: 0;
+  align-content: space-evenly;
   gap: calc(0.1 * var(--u));
   margin: 0;
   padding: 0;

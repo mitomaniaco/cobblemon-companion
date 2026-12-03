@@ -145,9 +145,17 @@ const screenshotPaths = Object.freeze({
   collection200Percent: path.join(runDirectory, 'collection-200-percent.png'),
   errorScreen: path.join(runDirectory, 'error-screen.png'),
   demoGuide: path.join(runDirectory, 'demo-guide.png'),
-  demoTeam: path.join(runDirectory, 'demo-team.png'),
-  demoPc: path.join(runDirectory, 'demo-pc.png'),
-  demoDamage: path.join(runDirectory, 'demo-damage.png'),
+  demoTeam1280: path.join(runDirectory, 'equipe-demo-1280x680.png'),
+  demoTeam1568: path.join(runDirectory, 'equipe-demo-1568x742.png'),
+  demoPc1280: path.join(runDirectory, 'pc-demo-1280x680.png'),
+  demoPc1568: path.join(runDirectory, 'pc-demo-1568x742.png'),
+  demoFicha1280: path.join(runDirectory, 'ficha-demo-1280x680.png'),
+  demoFicha1568: path.join(runDirectory, 'ficha-demo-1568x742.png'),
+  eeveeBranches: path.join(runDirectory, 'ficha-eevee-branches.png'),
+  golpesDemo1280: path.join(runDirectory, 'golpes-demo-1280x680.png'),
+  golpesDemo1568: path.join(runDirectory, 'golpes-demo-1568x742.png'),
+  demoDamage1280: path.join(runDirectory, 'demo-damage-1280x680.png'),
+  demoDamage1568: path.join(runDirectory, 'demo-damage-1568x742.png'),
   demoError: path.join(runDirectory, 'demo-error-shortcut.png'),
 });
 require('../electron/main.cjs');
@@ -1004,6 +1012,31 @@ async function exerciseDemoSource(window) {
     `document.querySelectorAll('[aria-label="Sua equipe"] > li button').length === 6 && Boolean(document.querySelector('ul[aria-label="Golpes do membro"] > li'))`,
     'PvE da demonstração com seis linhas e golpes',
   );
+  await delay(400);
+  const teamArts = await evaluate(
+    contents,
+    `[...document.querySelectorAll('[aria-label="Sua equipe"] figure[data-artwork]')].map((figure) => {
+      const img = figure.querySelector('img');
+      return {
+        art: figure.dataset.artwork,
+        src: img?.getAttribute('src') ?? null,
+        complete: img?.complete ?? null,
+        naturalWidth: img?.naturalWidth ?? null,
+      };
+    })`,
+  );
+  check(
+    teamArts.length === 12 && teamArts.every((art) => art.art !== 'none' && art.complete === true && art.naturalWidth > 0),
+    `As artes da equipe no PvE não carregaram: ${JSON.stringify(teamArts.filter((art) => art.art === 'none' || art.complete !== true))}`,
+  );
+  const pveDock = await evaluate(
+    contents,
+    `[...document.querySelectorAll('[aria-label="Ferramentas do guia"] [data-tool]')].map((tab) => tab.dataset.tool)`,
+  );
+  check(
+    pveDock.length === 3 && !pveDock.includes('moves') && !pveDock.includes('battle'),
+    `O dock do PvE manteve Golpes/Plano de batalha: ${pveDock.join(', ')}`,
+  );
   for (const layout of [
     {width: 1280, height: 680, shot: 'pve-1280x680.png'},
     {width: 1568, height: 742, shot: 'pve-1568x742.png'},
@@ -1168,10 +1201,15 @@ async function exerciseDemoSource(window) {
     `Boolean(document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]'))`,
     'Golpes da demonstração para captura',
   );
-  window.setContentSize(1568, 742);
-  await waitFor(contents, 'window.innerWidth === 1568', 'viewport dos golpes da demonstração');
-  await assertScreenStructure(contents, 'golpes', '1568x742');
-  await capture(window, path.join(runDirectory, 'golpes-demo-1568x742.png'), '[aria-label="Trainer Card"]');
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.golpesDemo1280},
+    {width: 1568, height: 742, shot: screenshotPaths.golpesDemo1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport dos golpes ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'golpes', `${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '[aria-label="Trainer Card"]');
+  }
   console.log('PASS Guia em demonstração: Trainer Card, Golpes e plano/evolução/captura/treino abrem sem erro, com selo');
 
   await navigate(contents, 'Equipe');
@@ -1181,8 +1219,15 @@ async function exerciseDemoSource(window) {
     'equipe da demonstração',
   );
   await assertDemoSeal(contents, 'Equipe');
-  await assertScreenStructure(contents, 'colecao', 'demonstração');
-  await capture(window, screenshotPaths.demoTeam, '[data-testid="collection"]');
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.demoTeam1280},
+    {width: 1568, height: 742, shot: screenshotPaths.demoTeam1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport da equipe ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'colecao', `${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '[data-testid="collection"]');
+  }
 
   await navigate(contents, 'PC');
   await waitFor(contents, "document.querySelectorAll('[data-testid=collection] [data-individual-id]').length > 0", 'PC da demonstração');
@@ -1203,7 +1248,15 @@ async function exerciseDemoSource(window) {
     `O PC da demonstração não mostrou uma caixa com setas (título: ${boxState.title}).`,
   );
   await assertScreenStructure(contents, 'pc', 'demonstração');
-  await capture(window, screenshotPaths.demoPc, '[data-testid="collection"]');
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.demoPc1280},
+    {width: 1568, height: 742, shot: screenshotPaths.demoPc1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport do PC ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'pc', `${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '[data-testid="collection"]');
+  }
 
   const firstUuid = await evaluate(
     contents,
@@ -1211,8 +1264,47 @@ async function exerciseDemoSource(window) {
   );
   await selectIndividual(contents, firstUuid);
   await assertDemoSeal(contents, 'Ficha');
-  await assertScreenStructure(contents, 'ficha', 'demonstração');
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.demoFicha1280},
+    {width: 1568, height: 742, shot: screenshotPaths.demoFicha1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport da ficha ${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '[data-testid="individual-details"]');
+    await assertScreenStructure(contents, 'ficha', `${layout.width}x${layout.height}`);
+  }
   console.log('PASS Equipe, PC (uma caixa com setas) e Ficha em demonstração com selo');
+
+  // Eevee: até três finais empilhados na ficha do PC (Caixa 3).
+  for (let step = 0; step < 2; step += 1) {
+    await evaluate(contents, `document.querySelector('button[aria-label="Caixa seguinte"]')?.click()`);
+    await waitFor(
+      contents,
+      `document.querySelector('[data-testid=collection] header strong')?.textContent.trim() === 'Caixa ${step + 2}'`,
+      `Caixa ${step + 2}`,
+    );
+  }
+  const eeveeUuid = await evaluate(
+    contents,
+    `[...document.querySelectorAll('[data-testid=collection] [data-individual-id]')]
+      .find((node) => (node.getAttribute('aria-label') ?? '').startsWith('Eevee'))?.dataset.individualId ?? null`,
+  );
+  check(eeveeUuid !== null, 'O Eevee da demonstração não apareceu na Caixa 3.');
+  await selectIndividual(contents, eeveeUuid);
+  await waitFor(contents, `document.querySelectorAll('[aria-label="Evoluções possíveis"] > div').length === 3`, 'três finais do Eevee');
+  await assertScreenStructure(contents, 'ficha', 'eevee');
+  await capture(window, screenshotPaths.eeveeBranches, '[data-testid="individual-details"]');
+  console.log('PASS Ficha do Eevee: três finais empilhados com o selo do item');
+
+  // O Dano da demonstração usa um membro da party com quatro golpes (Pikachu), não o Eevee do PC.
+  await navigate(contents, 'Equipe');
+  await waitFor(contents, "document.querySelectorAll('[data-testid=collection] [data-individual-id]').length > 0", 'equipe antes do Dano');
+  const partyUuid = await evaluate(
+    contents,
+    "document.querySelector('[data-testid=collection] [data-individual-id]')?.dataset.individualId ?? null",
+  );
+  check(partyUuid !== null, 'A equipe da demonstração ficou vazia antes do Dano.');
+  await selectIndividual(contents, partyUuid);
 
   await navigate(contents, 'Dano');
   await waitFor(contents, "Boolean(document.querySelector('.real-damage-form'))", 'formulário de dano na demonstração');
@@ -1255,8 +1347,17 @@ async function exerciseDemoSource(window) {
   );
   await assertDemoSeal(contents, 'resultado do Dano');
   await assertScreenStructure(contents, 'dano', 'demonstração');
-  await capture(window, screenshotPaths.demoDamage, '.real-damage-result');
-  console.log('PASS Dano em demonstração: cinco confirmações e cálculo concluído, com selo');
+  // Capturas finais do Dano com a demonstração: dois tamanhos, arte real e as cinco confirmações.
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.demoDamage1280},
+    {width: 1568, height: 742, shot: screenshotPaths.demoDamage1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport do Dano ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'dano', `${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '.real-damage-planner');
+  }
+  console.log('PASS Dano em demonstração: cinco confirmações e cálculo concluído, com capturas em 1280x680 e 1568x742');
 
   // setAutoRefresh em demonstração só guarda a vontade do usuário: o estado do monitor do save fica intocado (no modo de teste não
   // há watcher; o sinal observável é `autoRefresh.enabled`, que o gancho de simulação consulta) e nenhum fs.watch é aberto.
