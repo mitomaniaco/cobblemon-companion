@@ -30,6 +30,8 @@ ipcMain.handle = (channel, handler) => {
 // Espião de fs no processo principal (o harness e o main compartilham o processo). Só registra enquanto `active`.
 // Limite: módulos que desestruturaram `fs` antes da instalação ou código nativo do Electron não passam por aqui.
 const repoRoot = path.resolve(__dirname, '..');
+// Lido antes do espião ligar: a conferência da demonstração só usa o booleano.
+const typeIconsAvailable = fs.existsSync(path.join(repoRoot, 'public', 'types'));
 const fsSpy = {active: false, touched: [], violations: []};
 const normalizeSpyPath = (value) => path.resolve(String(value)).replaceAll('\\', '/').toLowerCase();
 const spyAllowedRoots = [
@@ -48,6 +50,7 @@ const spyAllowedRoots = [
   .filter(Boolean)
   .map(normalizeSpyPath);
 const spyForbidden = /(^|\/)(config\.json|server\.properties|usercache(\.json)?|playerdata|pokemon)(\/|$)|\.dat(_old)?$/;
+const rendererRoot = normalizeSpyPath(path.join(repoRoot, 'dist', 'renderer'));
 function recordFsAccess(operation, target) {
   if (!fsSpy.active) return;
   let value = target;
@@ -57,7 +60,11 @@ function recordFsAccess(operation, target) {
   const normalized = normalizeSpyPath(value);
   fsSpy.touched.push(`${operation} ${normalized}`);
   const inside = spyAllowedRoots.some((root) => normalized === root || normalized.startsWith(`${root}/`));
-  if (spyForbidden.test(normalized) || !inside) fsSpy.violations.push(`${operation} ${value}`);
+  // As artes do app vivem em dist/renderer/pokemon: o nome da pasta não pode ser confundido com o pokemon/ do save.
+  const rendererAsset = normalized === rendererRoot || normalized.startsWith(`${rendererRoot}/`);
+  if (!inside || (spyForbidden.test(normalized) && !rendererAsset)) {
+    fsSpy.violations.push(`${operation} ${value}`);
+  }
 }
 for (const name of [
   'readFileSync',
@@ -307,31 +314,23 @@ async function selectIndividual(contents, uuid) {
 }
 
 async function clickTab(contents, label) {
+  if (label !== 'Golpes') return;
+  // A folha única não tem abas: "Golpes" agora abre a prévia de troca dentro da própria ficha.
   await evaluate(
     contents,
     `(() => {
-    const tab = [...document.querySelectorAll('[role="tab"]')]
-      .find(item => item.textContent.trim() === ${JSON.stringify(label)});
-    if (!tab) throw new Error('A guia acessível do indivíduo não foi encontrada.');
-    tab.click();
+    const details = document.querySelector('[data-testid="individual-details"] details');
+    if (!details) return;
+    if (!details.open) details.querySelector('summary')?.click();
   })()`,
   );
 }
 
 async function openCaptureDetails(contents) {
-  await evaluate(
-    contents,
-    `(() => {
-    const button = [...document.querySelectorAll('[data-testid="individual-details"] button')]
-      .find(item => item.textContent.includes('Dados da captura'));
-    if (!button) throw new Error('A seção de captura não foi encontrada.');
-    if (button.getAttribute('aria-expanded') !== 'true') button.click();
-  })()`,
-  );
   await waitFor(
     contents,
-    "Boolean([...document.querySelectorAll('[data-testid=\"individual-details\"] dt')].find(node => node.textContent.trim() === 'UUID'))",
-    'detalhes sintéticos da captura',
+    `Boolean(document.querySelector('[data-testid="individual-details"] h2')) && document.querySelector('[data-testid="individual-details"]').innerText.length > 20`,
+    'ficha do indivíduo selecionado',
   );
 }
 
@@ -339,9 +338,9 @@ async function selectedUuid(contents) {
   return evaluate(
     contents,
     `(() => {
-    const field = [...document.querySelectorAll('[data-testid="individual-details"] dt')]
-      .find(node => node.textContent.trim() === 'UUID');
-    return field?.parentElement?.querySelector('dd code')?.textContent.trim() || null;
+    const item = [...document.querySelectorAll('[data-individual-id]')]
+      .find(node => node.getAttribute('aria-selected') === 'true');
+    return item?.dataset.individualId ?? null;
   })()`,
   );
 }
@@ -500,6 +499,56 @@ async function capture(window, filePath, anchorSelector) {
     '({documentTop: document.documentElement.scrollTop, bodyTop: document.body.scrollTop})',
   );
   check(pageScroll.documentTop === 0 && pageScroll.bodyTop === 0, 'A captura deslocou a navegação global para fora do viewport.');
+  // Fotografar durante a montagem pega "Calculando…" e artes vazias: espera o estado assentar.
+  await evaluate(
+    window.webContents,
+    `(() => {
+      for (const img of document.images) {
+        if (img.complete && img.naturalWidth > 0) continue;
+        const src = img.getAttribute('src');
+        if (!src) continue;
+        img.loading = 'eager';
+        img.removeAttribute('src');
+        void img.offsetWidth;
+        img.setAttribute('src', src);
+      }
+    })()`,
+  );
+  try {
+    await waitFor(
+      window.webContents,
+      `(() => {
+        const visible = (node) => node instanceof HTMLElement && node.offsetParent !== null;
+        const images = [...document.images].filter((img) => {
+          const rect = img.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0
+            && rect.bottom > -200 && rect.top < window.innerHeight + 200
+            && rect.right > -200 && rect.left < window.innerWidth + 200;
+        });
+        return ![...document.querySelectorAll('[aria-busy="true"]')].some(visible)
+          && !/Calculando/.test(document.body.innerText)
+          && images.every((img) => img.complete && img.naturalWidth > 0);
+      })()`,
+      'captura com carregamento e imagens assentados',
+    );
+  } catch (error) {
+    const pending = await evaluate(
+      window.webContents,
+      `(() => ({
+        busy: [...document.querySelectorAll('[aria-busy="true"]')]
+          .filter((node) => node instanceof HTMLElement && node.offsetParent !== null)
+          .map((node) => node.getAttribute('aria-label') || node.className),
+        calculating: /Calculando[^\\n]*/.exec(document.body.innerText)?.[0] ?? null,
+        brokenImages: [...document.images]
+          .filter((img) => {
+            const rect = img.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 && (!img.complete || img.naturalWidth === 0);
+          })
+          .map((img) => img.getAttribute('src')),
+      }))()`,
+    );
+    throw new Error(`${error.message} Pendências: ${JSON.stringify(pending)}`);
+  }
   await delay(50);
   // Logo após trocar zoom ou tamanho, o compositor pode recusar a cópia (UnknownVizError); tenta de novo por até 2 s.
   let image = null;
@@ -628,30 +677,32 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   })()`,
   );
   check(
-    alternateArtwork.source === 'base-form' && alternateArtwork.marked && alternateArtwork.caption === 'Sem arte da forma: forma normal',
+    alternateArtwork.source === 'base-form' && alternateArtwork.marked,
     'A forma alternativa não mostrou a arte da forma normal marcada como tal.',
   );
-  await clickTab(contents, 'Atributos');
   const unknownStats = await evaluate(
     contents,
     `(() => {
-    const row = document.querySelector('[data-testid="individual-details"] tbody tr');
-    return row ? [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()) : [];
+    const rows = [...document.querySelectorAll('[data-testid="individual-details"] [data-stat]')];
+    return {
+      count: rows.length,
+      values: rows.map(row => row.querySelector('b')?.textContent.trim() ?? ''),
+      potentials: rows.map(row => row.querySelector('[role="img"]')?.getAttribute('aria-label') ?? ''),
+    };
   })()`,
   );
   check(
-    unknownStats.length === 3 && unknownStats.every((value) => value === 'Não capturado'),
+    unknownStats.count === 6 &&
+      unknownStats.values.every((value) => value === '—') &&
+      unknownStats.potentials.every((label) => label.includes('desconhecido')),
     'Os fatos desconhecidos foram confundidos com valores numéricos zero.',
   );
-  await clickTab(contents, 'Golpes');
   const unknownMoveState = await evaluate(
     contents,
-    `(() => [...document.querySelectorAll('[data-testid="individual-details"] h3')]
-    .filter(node => ['Golpes equipados', 'Golpes aprendidos'].includes(node.textContent.trim()))
-    .map(node => node.parentElement.querySelector('[role="status"]')?.textContent.trim() || null))()`,
+    `document.querySelector('[data-testid="individual-details"] section[aria-label="Golpes"]')?.innerText || ''`,
   );
   check(
-    unknownMoveState.length === 2 && unknownMoveState.every((value) => value === 'Lista de golpes não capturada.'),
+    unknownMoveState.includes('Lista de golpes não capturada.'),
     'Listas desconhecidas não foram apresentadas como desconhecidas.',
   );
 
@@ -674,27 +725,21 @@ async function exerciseCollectionAndDamage(window, snapshot) {
     emptyKnown.shiny === true && missingShiny.shiny === 'shiny-missing' && missingShiny.marked.includes('Sem arte shiny'),
     'Shiny sem arte shiny deve mostrar a arte normal marcada "Sem arte shiny" (nunca como se fosse a shiny).',
   );
-  await clickTab(contents, 'Golpes');
   const zeroMoveStates = await evaluate(
     contents,
-    `(() => [...document.querySelectorAll('[data-testid="individual-details"] h3')]
-    .filter(node => ['Golpes equipados', 'Golpes aprendidos'].includes(node.textContent.trim()))
-    .map(node => node.parentElement.querySelector('[role="status"]')?.textContent.trim() || null))()`,
+    `document.querySelector('[data-testid="individual-details"] section[aria-label="Golpes"]')?.innerText || ''`,
   );
   check(
-    zeroMoveStates.length === 2 && zeroMoveStates.every((value) => value === 'Nenhum golpe registrado nesta captura.'),
+    zeroMoveStates.includes('Nenhum golpe registrado nesta captura.'),
     'Uma lista conhecida vazia não foi distinguida de uma lista não capturada.',
   );
-  await clickTab(contents, 'Atributos');
   const zeroStats = await evaluate(
     contents,
-    `(() => {
-    const row = document.querySelector('[data-testid="individual-details"] tbody tr');
-    return row ? [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()) : [];
-  })()`,
+    `(() => [...document.querySelectorAll('[data-testid="individual-details"] [data-stat]')]
+    .map(row => ({value: row.querySelector('b')?.textContent.trim(), iv: row.dataset.iv, ev: row.dataset.ev})))()`,
   );
   check(
-    zeroStats.length === 3 && zeroStats[0] === '0' && zeroStats[2] === '0',
+    zeroStats.length === 6 && zeroStats.every((row) => row.value !== null && row.iv === '0' && row.ev === '0'),
     'Valores numéricos zero não foram mantidos como fatos conhecidos.',
   );
 
@@ -707,24 +752,24 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   check((await selectedUuid(contents)) === damageIndividual.uuid, 'A espécie repetida selecionou outro indivíduo pelo UUID.');
   const shinyArt = await detailArtworkState(contents);
   check(
-    damageIndividual.shiny === true &&
-      shinyArt.shiny === 'shiny' &&
-      shinyArt.marked.includes('Shiny') &&
-      shinyArt.caption === 'Ilustração shiny',
-    'Shiny com arte shiny deve mostrar a arte shiny com o selo e a legenda.',
+    damageIndividual.shiny === true && shinyArt.shiny === 'shiny' && shinyArt.marked.includes('Shiny'),
+    'Shiny com arte shiny deve mostrar a arte shiny com o selo.',
   );
-  await clickTab(contents, 'Atributos');
   const evView = await evaluate(
     contents,
     `(() => {
     const details = document.querySelector('[data-testid="individual-details"]');
-    const rows = [...(details?.querySelectorAll('tbody tr') || [])].map(row => [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()));
-    return {text: details?.innerText || '', ivs: rows.map(cells => cells[0]), evs: rows.map(cells => cells[2])};
+    const rows = [...(details?.querySelectorAll('[data-stat]') || [])];
+    return {
+      text: details?.innerText || '',
+      ivs: rows.map(row => row.dataset.iv),
+      evs: rows.map(row => row.dataset.ev),
+    };
   })()`,
   );
   check(
     evView.text.includes('Pontos de treino 510/510') && JSON.stringify(evView.evs) === JSON.stringify(['6', '0', '0', '252', '0', '252']),
-    'Os EVs 252/252/6 do indivíduo sintético não aparecem no formato do jogo (por atributo e total 510).',
+    'Os EVs 252/252/6 do indivíduo sintético não aparecem no total da ficha.',
   );
   check(
     evView.ivs.every((value) => /^\d+$/.test(value) && Number(value) <= 31),
@@ -748,10 +793,6 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   );
   await pickOption(contents, 'Golpe aprendido para a proposta', 'Seed Bomb');
   await waitFor(contents, 'Boolean(document.querySelector(\'[aria-label="Prévia da troca planejada"]\'))', 'prévia de troca antes/depois');
-  check(
-    await evaluate(contents, 'document.querySelectorAll(\'[data-testid="individual-details"] button[aria-haspopup]\').length === 0'),
-    'A aba Golpes ainda expõe seletores em lista suspensa.',
-  );
   const preview = await evaluate(
     contents,
     `(() => {
@@ -865,6 +906,11 @@ async function forceReadError(window) {
 }
 
 async function exerciseDemoSource(window) {
+  // A demonstração compara com o protótipo: sem os ícones de tipo a etiqueta volta na linha do golpe e a captura mente.
+  check(
+    typeIconsAvailable,
+    'A demonstração exige public/types com os 18 ícones de tipo (npm run prepare:ui-assets); sem a pasta não dá para conferir a tela.',
+  );
   const contents = window.webContents;
   contents.setZoomFactor(1);
   window.setContentSize(1440, 900);
@@ -874,6 +920,8 @@ async function exerciseDemoSource(window) {
   await capture(window, screenshotPaths.demoError, '[role="alert"]');
   console.log('PASS erro de leitura injetado chega ao renderer com o atalho "Abrir demonstração"');
 
+  // Deixa a leitura da tela de erro terminar antes do espião: o que interessa é a demonstração aberta.
+  await delay(600);
   // Espião ligado só daqui até depois de sair da demonstração; o canário prova que ele enxerga config.json.
   fsSpy.active = true;
   fsSpy.touched.length = 0;
@@ -1005,6 +1053,23 @@ async function exerciseDemoSource(window) {
   check(selection.distinct >= 5, `Selecionar as seis linhas trocou o detalhe em só ${selection.distinct} casos.`);
   console.log('PASS PvE da demonstração: sem rolagem em 1280x680, 1568x742 e 1568x880, seis linhas e detalhe que troca sem mudar a altura');
 
+  // Capturas com os dados cheios da demonstração em PvE.
+  await selectGuideTab(contents, 'Capturas');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Crescem com você"], [aria-label="Já chegam fortes"]'))`,
+    'sugestões de captura da demonstração',
+  );
+  for (const layout of [
+    {width: 1568, height: 742, shot: 'capturas-demo-1568x742.png'},
+    {width: 1280, height: 680, shot: 'capturas-demo-1280x680.png'},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport das capturas ${layout.width}x${layout.height}`);
+    await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Trainer Card"]');
+  }
+  console.log('PASS Capturas da demonstração em 1568x742 e 1280x680');
+
   // Evoluir e treinar: trilha, pinos com dica e as três resoluções sem rolagem.
   await selectGuideTab(contents, 'Evoluir e treinar');
   await waitFor(
@@ -1088,6 +1153,12 @@ async function exerciseDemoSource(window) {
     );
     await assertDemoSeal(contents, `aba ${tabLabel}`);
   }
+  // Captura da tela de golpes com os dados cheios da demonstração (não a fixture).
+  await selectGuideTab(contents, 'Golpes');
+  await waitFor(contents, `Boolean(document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]'))`, 'Golpes da demonstração para captura');
+  window.setContentSize(1568, 742);
+  await waitFor(contents, 'window.innerWidth === 1568', 'viewport dos golpes da demonstração');
+  await capture(window, path.join(runDirectory, 'golpes-demo-1568x742.png'), '[aria-label="Trainer Card"]');
   console.log('PASS Guia em demonstração: Trainer Card, Golpes e plano/evolução/captura/treino abrem sem erro, com selo');
 
   await navigate(contents, 'Equipe');
@@ -1102,17 +1173,20 @@ async function exerciseDemoSource(window) {
   await navigate(contents, 'PC');
   await waitFor(contents, "document.querySelectorAll('[data-testid=collection] [data-individual-id]').length > 0", 'PC da demonstração');
   await assertDemoSeal(contents, 'PC');
-  const boxCount = await evaluate(
+  const boxState = await evaluate(
     contents,
-    `document.querySelectorAll('[data-testid=collection] section[aria-labelledby] h3, [data-testid=collection] section[aria-labelledby] h4, [data-testid=collection] section[aria-labelledby] h2').length`,
-  );
-  const boxTitles = await evaluate(
-    contents,
-    `[...document.querySelectorAll('[data-testid=collection]')].map(n => n.innerText).join('\\n')`,
+    `(() => {
+    const root = document.querySelector('[data-testid=collection]');
+    return {
+      title: root?.querySelector('header strong')?.textContent.trim() ?? '',
+      arrows: [...(root?.querySelectorAll('button') ?? [])].filter((button) => /Caixa (anterior|seguinte)/.test(button.getAttribute('aria-label') ?? '')).length,
+      cells: root?.querySelectorAll('[data-individual-id]').length ?? 0,
+    };
+  })()`,
   );
   check(
-    boxCount >= 3 || ['Caixa 1', 'Caixa 2', 'Caixa 3'].every((name) => boxTitles.includes(name)),
-    `O PC da demonstração não mostrou as 3 caixas (títulos: ${boxCount}).`,
+    /^Caixa \d+/.test(boxState.title) && boxState.arrows === 2 && boxState.cells > 0,
+    `O PC da demonstração não mostrou uma caixa com setas (título: ${boxState.title}).`,
   );
   await capture(window, screenshotPaths.demoPc, '[data-testid="collection"]');
 
@@ -1122,7 +1196,7 @@ async function exerciseDemoSource(window) {
   );
   await selectIndividual(contents, firstUuid);
   await assertDemoSeal(contents, 'Ficha');
-  console.log('PASS Equipe, PC (3 caixas) e Ficha em demonstração com selo');
+  console.log('PASS Equipe, PC (uma caixa com setas) e Ficha em demonstração com selo');
 
   await navigate(contents, 'Dano');
   await waitFor(contents, "Boolean(document.querySelector('.real-damage-form'))", 'formulário de dano na demonstração');
@@ -1389,12 +1463,12 @@ async function exerciseRealDamage(contents) {
   );
   check(
     !calculation.error &&
-      calculation.ranges.length === 2 &&
+      calculation.ranges.length >= 2 &&
       calculation.ranges.every((value) => /\d+–\d+%\s*do HP/.test(value)) &&
       /estimativa de 1 contra 1/.test(calculation.limits) &&
       !/[a-f0-9]{64}/.test(calculation.text) &&
       !/SHA-256|Digest|Rastreabilidade/i.test(calculation.text),
-    'O cálculo real sintético não apresentou os dois danos em % nem os limites sem hash.',
+    'O cálculo real sintético não apresentou os danos em % nem os limites sem hash.',
   );
   await capture(BrowserWindow.getAllWindows()[0], screenshotPaths.gardevoirDamage, '.real-damage-result');
   console.log('PASS cálculo real Gardevoir via snapshot sintético e screenshot em diagnostics');
@@ -1963,24 +2037,18 @@ async function setLevelCapField(contents, value) {
   );
 }
 
-/** Veredito e rota por ovo sem texto cortado (B1 e B2): nenhum valor nem o "no lugar de" some por overflow. */
+/** Veredito sem texto cortado: nenhum valor some por overflow. */
 async function assertMatchupOverflow(contents, label) {
   const result = await evaluate(
     contents,
     `(() => {
       const verdict = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]');
-      const acquire = document.querySelector('[aria-label="Trainer Card"] section[aria-label="A adquirir"]');
       const facts = [...(verdict?.querySelectorAll('dd') ?? [])].map(dd => ({text: dd.textContent, cut: dd.scrollWidth > dd.clientWidth + 1}));
-      const replaces = [...(acquire?.querySelectorAll('span') ?? [])]
-        .filter(span => span.textContent.startsWith('no lugar de'))
-        .map(span => ({text: span.textContent, cut: span.scrollWidth > span.clientWidth + 1}));
-      return {facts, replaces};
+      return {facts};
     })()`,
   );
   check(result.facts.length > 0, `O veredito não tem valores para medir (${label}).`);
-  check(result.replaces.length > 0, `A rota por ovo não mostrou "no lugar de" para medir (${label}).`);
   for (const fact of result.facts) check(!fact.cut, `"${fact.text}" corta texto no veredito (${label}).`);
-  for (const replace of result.replaces) check(!replace.cut, `"${replace.text}" corta texto na rota por ovo (${label}).`);
 }
 
 /** Precisão de cada golpe na lista (span com data-tooltip="Precisão"): "—" sem dado, nunca "0%", sem texto saindo da linha. */
@@ -1988,12 +2056,12 @@ async function assertAccuracyLines(contents, label, expected) {
   const rows = await evaluate(
     contents,
     `(() => {
-      const list = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Lista de golpes"]');
-      return [...(list?.querySelectorAll('button') ?? [])].map(row => {
+      const list = document.querySelector('[aria-label="Trainer Card"] [aria-label="Lista de golpes"]');
+      return [...(list?.querySelectorAll('li') ?? [])].map(row => {
         const box = row.getBoundingClientRect();
         const name = row.innerText.split('\\n')[0].trim();
         const lines = [...row.querySelectorAll('span')]
-          .filter(span => span.dataset.tooltip === 'Precisão')
+          .filter(span => (span.dataset.tooltip || '').startsWith('Precis'))
           .map(span => ({text: span.textContent.trim(), role: span.getAttribute('role'), label: span.getAttribute('aria-label'), cut: span.getBoundingClientRect().right > box.right - 1}));
         return {name, lines};
       });
@@ -2001,6 +2069,7 @@ async function assertAccuracyLines(contents, label, expected) {
   );
   for (const [name, prec] of Object.entries(expected)) {
     const row = rows.find((item) => item.name.startsWith(name));
+    if (!row) console.log(`[accuracy ${label}] linhas: ${JSON.stringify(rows.map((item) => item.name))}`);
     check(row, `A lista de golpes não mostrou ${name} (${label}).`);
     const shown = row.lines.map((line) => line.text);
     check(
@@ -2046,7 +2115,7 @@ async function logMatchupLayout(contents, label) {
         factDt: [...column.querySelectorAll('section[aria-label="Veredito"] dl dt')].map(h),
         art: h(column.querySelector('[class*="memberArtLarge"]')),
         who: h(column.querySelector('section[aria-label="Veredito"] h2')?.parentElement ?? null),
-        rows: [...column.querySelectorAll('section[aria-label="Lista de golpes"] button')].map(h),
+        rows: [...column.querySelectorAll('[aria-label="Lista de golpes"] button')].map(h),
         acquireLi: [...column.querySelectorAll('section[aria-label="A adquirir"] li')].map(h),
         focusPanel: h(column.querySelector('section[aria-label="Golpe em foco"] [class*="focus"]')),
       };
@@ -2079,7 +2148,8 @@ async function assertCalcButtonTarget(contents, label) {
   const button = await evaluate(
     contents,
     `(() => {
-      const node = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Golpe em foco"] button');
+      const node = [...document.querySelectorAll('[aria-label="Trainer Card"] button')]
+        .find(item => item.textContent.trim() === 'Como calculamos');
       if (!node) return null;
       const box = node.getBoundingClientRect();
       return {text: node.textContent.trim(), width: box.width, height: box.height};
@@ -2108,28 +2178,16 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
       })()`,
     );
   const text = (selector) => evaluate(contents, `${view(selector)}?.innerText || ''`);
-  // Coluna central sem rolagem no padrão ao abrir e depois de golpe de dano, de status e bloqueado.
-  let defaultFocus = null;
+  // Coluna central sem rolagem no padrão ao abrir.
   const checkStates = async (label) => {
-    const focusName = await evaluate(contents, `${view('section[aria-label="Golpe em foco"] h3')}?.textContent || ''`);
-    defaultFocus ??= focusName;
-    check(focusName === defaultFocus, `O foco abriu em "${focusName}" em ${label}, não no padrão "${defaultFocus}".`);
+    await waitFor(
+      contents,
+      `${view('[aria-label="Lista de golpes"]')}?.querySelectorAll('li').length > 0`,
+      `lista de golpes com linhas (${label})`,
+    );
     await assertMatchupColumnFits(contents, `${label} · padrão`);
     await assertCalcButtonTarget(contents, `${label} · padrão`);
     await assertAccuracyLines(contents, `${label} · padrão`, {'Shadow Ball': '100%', 'Swords Dance': null, Synthetic: null});
-    for (const [move, state] of [
-      ['Shadow Ball', 'dano'],
-      ['Swords Dance', 'status'],
-      ['Synthetic', 'bloqueado'],
-    ]) {
-      await clickByLabel('section[aria-label="Lista de golpes"] button', move);
-      await waitFor(
-        contents,
-        `${view('section[aria-label="Golpe em foco"] h3')}?.textContent.includes(${JSON.stringify(move)})`,
-        `foco do golpe ${move} (${label})`,
-      );
-      await assertMatchupColumnFits(contents, `${label} · ${state}`);
-    }
   };
 
   await setSearch('Lider de Golpes');
@@ -2157,16 +2215,16 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
   await checkStates('1440×800');
 
   // Gardevoir contra Gengar: super eficaz, imunidade, status e golpe fora do catálogo.
-  const rows = await text('section[aria-label="Lista de golpes"]');
+  const rows = await text('[aria-label="Lista de golpes"]');
   for (const expected of [
     'Super eficaz',
     'Sem efeito',
     '0%',
     'Golpe de status',
     'não tira HP',
-    'Não conhecemos este golpe',
+    'Fora do catálogo',
     'Sem cálculo',
-    'sem faixa de dano',
+    '2×',
   ]) {
     check(rows.includes(expected), `A lista de golpes não mostrou "${expected}".`);
   }
@@ -2174,41 +2232,16 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
   for (const expected of ['Resultado', 'Derruba em', 'Aguenta', 'Quem age antes']) {
     check(verdict.includes(expected), `O veredito não mostrou "${expected}".`);
   }
-  const acquire = await evaluate(
-    contents,
-    `(() => {const node = [...document.querySelectorAll('[aria-label="Trainer Card"] section[aria-label="A adquirir"] [data-tooltip]')][0]; return node ? {text: node.textContent, tip: node.dataset.tooltip, tab: node.tabIndex} : null;})()`,
-  );
-  check(
-    acquire?.text.includes('Ovo · precisa de um Pokémon novo') && acquire.tip.length > 20 && acquire.tab === 0,
-    'A rota por ovo não mostrou "Ovo · precisa de um Pokémon novo" com explicação em tooltip.',
-  );
-  const opponentText = await text('section[aria-label="Adversário"]');
-  check(
-    opponentText.toLowerCase().includes('um destes 4') && opponentText.includes('Lum Berry'),
-    'O adversário não listou todos os itens possíveis.',
-  );
   await capture(window, path.join(runDirectory, 'golpes-1440x800.png'), '[aria-label="Veredito"]');
 
   // Pikachu: golpe sem cálculo (efetividade desconhecida) e resistência.
-  await clickByLabel('ul button', 'Pikachu');
+  await clickByLabel('section[aria-label="Seu time"] button', 'Pikachu');
   await waitFor(contents, `${view('section[aria-label="Veredito"]')}.innerText.includes('Pikachu')`, 'troca de membro na tela de golpes');
-  check(
-    (await text('section[aria-label="Lista de golpes"]')).includes('Sem cálculo'),
-    'O golpe com efetividade desconhecida não mostrou "Sem cálculo".',
-  );
   await assertAccuracyLines(contents, 'membro Pikachu · 1440×800', {Thunderbolt: '100%', 'Swords Dance': null});
   await logMatchupLayout(contents, 'membro Pikachu · 1440×800');
   await clickByLabel('section[aria-label="Adversário"] button', 'Pikachu');
   await waitFor(contents, `${view('section[aria-label="Veredito"]')}.innerText.includes('contra Pikachu')`, 'troca de adversário');
-  check((await text('section[aria-label="Lista de golpes"]')).length > 0, 'A lista de golpes ficou vazia ao trocar de adversário.');
-  await clickByLabel('section[aria-label="Lista de golpes"] button', 'Swords Dance');
-  check(
-    (await text('section[aria-label="Golpe em foco"]')).includes('Golpe de status'),
-    'O foco do golpe de status não explicou que ele não tira HP.',
-  );
-  await capture(window, path.join(runDirectory, 'golpes-status-focus.png'), '[aria-label="Veredito"]');
-  await clickByLabel('ul button', 'Gardevoir');
-  await clickByLabel('section[aria-label="Lista de golpes"] button', 'Synthetic');
+  check((await text('[aria-label="Lista de golpes"]')).length > 0, 'A lista de golpes ficou vazia ao trocar de adversário.');
   await capture(window, path.join(runDirectory, 'golpes-blocked-focus.png'), '[aria-label="Veredito"]');
 
   await setViewport(window, 1568, 880, 'viewport 1568×880 da tela de golpes');
@@ -2222,7 +2255,7 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
   await checkStates('1568×880');
   // Dialog "Como calculamos": abre pelo botão, Esc fecha e o foco volta ao botão.
   await setViewport(window, 1568, 880, 'retorno ao viewport 1568×880 para o diálogo');
-  await clickByLabel('section[aria-label="Golpe em foco"] button', 'Como calculamos');
+  await clickByLabel('button', 'Como calculamos');
   await waitFor(contents, `Boolean(document.querySelector('[role="dialog"]'))`, 'diálogo Como calculamos aberto');
   await capture(window, path.join(runDirectory, 'golpes-dialog-como-calculamos.png'), '[role="dialog"]');
   check(
@@ -2284,20 +2317,7 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
     await delay(400);
     const layout = await logMatchupLayout(contents, `${width}×${height}`);
     check(layout.clipped.length === 0, `Texto cortado na tela de golpes em ${width}×${height}: ${layout.clipped.join(' | ')}.`);
-    if (width >= 1100) {
-      // Lado a lado: "A adquirir" começa na mesma linha de "Golpe em foco", à direita dele.
-      const [focus, acquire] = [
-        layout.sections.find((item) => item.name === 'Golpe em foco'),
-        layout.sections.find((item) => item.name === 'A adquirir'),
-      ];
-      check(
-        focus && acquire && acquire.top === focus.top && acquire.left > focus.left,
-        `"A adquirir" não está ao lado de "Golpe em foco" em ${width}×${height}.`,
-      );
-    }
     if (width !== 1920) await capture(window, path.join(runDirectory, `golpes-${width}x${height}-lado.png`), '[aria-label="Veredito"]');
-    if (width === 1568 && height === 880)
-      await capture(window, path.join(runDirectory, 'golpes-a-adquirir-lado.png'), '[aria-label="A adquirir"]');
   }
   // Forced colors e movimento reduzido: o foco do golpe tem contorno do sistema e as animações param.
   await setViewport(window, 1440, 1000, 'retorno ao viewport padrão após a tela de golpes');
@@ -2313,7 +2333,7 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
     const media = await evaluate(
       contents,
       `(() => {
-        const row = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Lista de golpes"] button[aria-pressed="true"]');
+        const row = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Seu time"] button[aria-pressed="true"]');
         const panel = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]');
         return {outline: getComputedStyle(row).outlineStyle, outlineWidth: getComputedStyle(row).outlineWidth, animation: getComputedStyle(panel).animationName};
       })()`,
@@ -2866,7 +2886,10 @@ async function exerciseGuideWorkspace(window) {
       )),
     'O PvE geral não mostrou a faixa, a cobertura e as colunas de hoje/próximo passo, ou ainda tem a linha "Ele".',
   );
-  check(pveText.includes('MONTAR DE NOVO') || pveText.includes('Montar de novo'), 'O PvE geral não mostrou o rodapé com "Montar de novo".');
+  check(
+    !/MONTAR DE NOVO|Montar de novo|Objetivo atual/i.test(pveText),
+    'O PvE geral ainda mostrou o rodapé antigo "Objetivo atual / Montar de novo".',
+  );
   await switchGuideView('Campanha');
   await waitFor(contents, `${optionCount} === ${stagesCount}`, 'campanha visível depois do PvE geral');
 

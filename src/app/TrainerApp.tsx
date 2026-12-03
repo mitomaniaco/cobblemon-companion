@@ -3,7 +3,6 @@ import {Archive, ArrowClockwise, Compass, Flask, Lifebuoy, LockSimple, SignOut, 
 import {useDamagePlanner} from '../features/damage/controller';
 import {CollectionWorkspace} from '../features/collection/CollectionWorkspace';
 import {IndividualWorkspace} from '../features/individual/IndividualWorkspace';
-import type {IndividualWorkspaceTab} from '../features/individual/IndividualWorkspace';
 import {
   getCompanionApi,
   type DataSource,
@@ -28,7 +27,7 @@ import {usePackContext, type PackContextState} from './usePackContext';
 import {useSaveAccounts, type SaveAccountsUiState} from './useSaveAccounts';
 import {useTrainerSession, type TrainerSessionRefreshOptions} from './useTrainerSession';
 import {scrubDiagnosticText} from '../platform/diagnostics';
-import {Button, Dialog, PokeBallMark, setArtworkManifest, StatusMessage, Switch, type ArtworkManifest} from '../ui';
+import {Button, Dialog, PokeBallMark, resetArtworkManifest, setArtworkManifest, StatusMessage, Switch, type ArtworkManifest} from '../ui';
 import styles from './TrainerApp.module.css';
 
 const DamageWorkspace = lazy(() => import('../features/damage/DamageWorkspace').then((module) => ({default: module.DamageWorkspace})));
@@ -40,16 +39,6 @@ type CompactPanel = 'collection' | 'detail';
 type FocusRequest = CompactPanel | 'help';
 
 type CollectionView = 'team' | 'pc';
-
-type CollectionState = {
-  search: string;
-  boxFilter: string | null;
-};
-
-const INITIAL_COLLECTION_STATE: Record<CollectionView, CollectionState> = {
-  team: {search: '', boxFilter: null},
-  pc: {search: '', boxFilter: null},
-};
 
 type NavigationItem = {
   id: Workspace;
@@ -473,10 +462,8 @@ export function TrainerApp() {
   const saveAccounts = useSaveAccounts(api, () => refreshSnapshot({supersedePending: true}), sourceRevision);
   const [workspace, setWorkspace] = useState<Workspace>('guide');
   const [damageReturnWorkspace, setDamageReturnWorkspace] = useState<Exclude<Workspace, 'damage'>>('team');
-  const [detailTab, setDetailTab] = useState<IndividualWorkspaceTab>('summary');
   const [guideTab, setGuideTab] = useState<GuideTab>('team');
   const [compactPanel, setCompactPanel] = useState<CompactPanel>('collection');
-  const [collectionStates, setCollectionStates] = useState(INITIAL_COLLECTION_STATE);
   const [snapshotRevision, setSnapshotRevision] = useState(0);
   const [isWideLayout, setIsWideLayout] = useState(() => window.matchMedia('(min-width: 1100px)').matches);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
@@ -488,7 +475,6 @@ export function TrainerApp() {
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [pendingCalculation, setPendingCalculation] = useState<{uuid: string; candidateMoveId?: string; slotIndex?: number} | null>(null);
   const pushedSnapshotRef = useRef<(snapshot: PlayerSnapshot) => void>(() => undefined);
-  const previousSelectionRef = useRef<string | null>(session.selectedUuid);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1100px)');
@@ -499,23 +485,22 @@ export function TrainerApp() {
   }, []);
 
   useEffect(() => {
-    if (session.phase !== 'loaded' || !session.snapshot) return;
-    const validBoxes = new Set(
-      session.snapshot.individuals.flatMap((individual) =>
-        individual.location.container === 'pc' ? [String(individual.location.box)] : [],
-      ),
-    );
-    setCollectionStates((current) => {
-      if (current.pc.boxFilter === null || validBoxes.has(current.pc.boxFilter)) return current;
-      return {...current, pc: {...current.pc, boxFilter: null}};
-    });
-  }, [session.phase, session.snapshot]);
+    if (!session.snapshot || (workspace !== 'team' && workspace !== 'pc')) return;
+    const target = workspace === 'pc' ? 'pc' : 'party';
+    const selected = session.snapshot.individuals.find((individual) => individual.uuid === session.selectedUuid);
+    if (selected?.location.container === target) return;
+    const first = session.snapshot.individuals
+      .filter((individual) => individual.location.container === target)
+      .sort((left, right) => {
+        if (left.location.container === 'party' && right.location.container === 'party')
+          return left.location.slot - right.location.slot;
+        if (left.location.container === 'pc' && right.location.container === 'pc')
+          return left.location.box - right.location.box || left.location.slot - right.location.slot;
+        return 0;
+      })[0];
+    if (first) session.selectIndividual(first.uuid);
+  }, [workspace, session.snapshot, session.selectedUuid, session.selectIndividual]);
 
-  useEffect(() => {
-    if (previousSelectionRef.current === session.selectedUuid) return;
-    previousSelectionRef.current = session.selectedUuid;
-    setDetailTab('summary');
-  }, [session.selectedUuid]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: dependencies are intentional triggers for focus management on layout/workspace changes
   useEffect(() => {
     if (!focusRequest) return;
@@ -553,11 +538,17 @@ export function TrainerApp() {
   const selectedAccountName = selectedSaveAccount(saveAccounts.state)?.name;
   const playerName = selectedAccountName ? safeAccountName(selectedAccountName) : null;
   // Modo de teste da UI: a ponte de teste entrega um manifesto de artwork sintético (a produção não tem essa ponte).
+  // A demonstração usa o manifesto real empacotado: as capturas precisam das artes de verdade.
+  const demoSource = session.snapshot?.demo === true;
   useEffect(() => {
+    if (demoSource) {
+      resetArtworkManifest();
+      return;
+    }
     const testBridge = (window.cobblemonCompanion as {test?: {getArtworkManifest?: () => Promise<ArtworkManifest>}} | undefined)?.test;
     if (!testBridge?.getArtworkManifest) return;
     void testBridge.getArtworkManifest().then(setArtworkManifest, () => undefined);
-  }, []);
+  }, [demoSource]);
   const battlePlan = useBattlePlan(api, session.snapshot, guide.result, effectiveLevelCap, respectLevelCap);
   const outlook = useTeamOutlook(api, session.snapshot, guide.result, effectiveLevelCap);
   const evolutions = useEvolutionPlan(api, session.snapshot, guide.result, outlook.result, effectiveLevelCap);
@@ -617,7 +608,6 @@ export function TrainerApp() {
     damageController.invalidateCalculation();
     setSnapshotRevision((revision) => revision + 1);
     setCompactPanel('collection');
-    setDetailTab('summary');
     await session.refresh(options);
   }
 
@@ -676,13 +666,11 @@ export function TrainerApp() {
   function openGuideCalculation(uuid: string, move: GuideTeamMember['moves'][number]) {
     const individual = session.snapshot?.individuals.find((candidate) => candidate.uuid === uuid);
     if (!individual) return;
-    setDetailTab('summary');
     session.selectIndividual(uuid);
     setPendingCalculation({uuid, ...guideCalculationTarget(individual, move)});
   }
 
   function selectIndividual(uuid: string) {
-    if (session.selectedUuid !== uuid) setDetailTab('summary');
     session.selectIndividual(uuid);
     setCompactPanel('detail');
     if (!isWideLayout) setFocusRequest('detail');
@@ -899,28 +887,8 @@ export function TrainerApp() {
                 <CollectionWorkspace
                   snapshot={session.snapshot}
                   view={collectionView}
-                  search={collectionStates[collectionView].search}
-                  onSearchChange={(value) =>
-                    setCollectionStates((current) => ({
-                      ...current,
-                      [collectionView]: {...current[collectionView], search: value},
-                    }))
-                  }
-                  boxFilter={collectionStates.pc.boxFilter}
-                  onBoxFilterChange={(value) =>
-                    setCollectionStates((current) => ({
-                      ...current,
-                      pc: {...current.pc, boxFilter: value},
-                    }))
-                  }
                   selectedUuid={session.selectedUuid}
                   onSelect={selectIndividual}
-                  onClearFilters={() =>
-                    setCollectionStates((current) => ({
-                      ...current,
-                      [collectionView]: {search: '', boxFilter: null},
-                    }))
-                  }
                 />
               </section>
 
@@ -930,8 +898,6 @@ export function TrainerApp() {
                     individual={selectedIndividual}
                     snapshot={session.snapshot}
                     packContext={packState.context}
-                    selectedTab={detailTab}
-                    onTabChange={setDetailTab}
                     returnButtonLabel={collectionView === 'team' ? 'Voltar à equipe' : 'Voltar ao PC'}
                     showReturnButton={!isWideLayout}
                     onReturn={returnToCollection}
