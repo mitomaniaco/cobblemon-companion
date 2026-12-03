@@ -23,29 +23,29 @@ function namedFromCatalog(table, id) {
 }
 
 /** `heldItem` é uma lista de alternativas: só com uma alternativa o item é conhecido; com várias, o cálculo não escolhe. */
-function heldItemName(alternatives) {
+function heldItemName(alternatives, compatibility = COMPATIBILITY) {
   const id = Array.isArray(alternatives) ? (alternatives.length === 1 ? alternatives[0] : null) : alternatives;
   if (typeof id !== 'string' || !id.startsWith('cobblemon:')) return '';
-  return lookup(COMPATIBILITY.items, id.slice('cobblemon:'.length).replace(/_/g, ''))?.name ?? '';
+  return lookup(compatibility.items, id.slice('cobblemon:'.length).replace(/_/g, ''))?.name ?? '';
 }
 
 /**
  * Converte um membro de treinador no perfil do cálculo. Espécie ou habilidade fora do catálogo removem o membro
  * (`{removed}`); golpes fora do catálogo (inclui os de status) são ignorados e contados. IV ausente vira 31, EV ausente 0.
  */
-function opponentFromMember(member, id, trainerId) {
-  const resolved = resolveOpponentSpecies(member.speciesId, member.aspects);
+function opponentFromMember(member, id, trainerId, compatibility = COMPATIBILITY) {
+  const resolved = resolveOpponentSpecies(member.speciesId, member.aspects, compatibility);
   if (!resolved.ok) return {removed: `${resolved.reason} de ${member.speciesId}`};
   const species = {name: resolved.name, abilities: resolved.abilities};
-  const ability = namedFromCatalog(COMPATIBILITY.abilities, member.ability);
+  const ability = namedFromCatalog(compatibility.abilities, member.ability);
   if (!ability) return {removed: `habilidade ${member.ability} de ${species.name}`};
-  const nature = namedFromCatalog(COMPATIBILITY.natures, member.nature);
+  const nature = namedFromCatalog(compatibility.natures, member.nature);
   if (!nature) return {removed: `natureza ${member.nature} de ${species.name}`};
   if (!Number.isSafeInteger(member.level) || member.level < 1 || member.level > 100) return {removed: `nível de ${species.name}`};
   const moves = [];
   let ignoredMoves = 0;
   for (const moveId of member.moves ?? []) {
-    const move = lookup(COMPATIBILITY.moves, moveId);
+    const move = lookup(compatibility.moves, moveId);
     if (move) moves.push({id: moveId, name: move.name});
     else ignoredMoves += 1;
   }
@@ -57,7 +57,7 @@ function opponentFromMember(member, id, trainerId) {
       trainerId,
       speciesId: member.speciesId,
       level: member.level,
-      spec: {species, level: member.level, nature, ability, ivs, evs, item: heldItemName(member.heldItem)},
+      spec: {species, level: member.level, nature, ability, ivs, evs, item: heldItemName(member.heldItem, compatibility)},
       moves,
       // Ids do time sem filtrar pelo catálogo: `moves` descarta o que o catálogo não tem (Fake Out, por exemplo).
       rawMoveIds: member.moves ?? [],
@@ -80,7 +80,8 @@ function finishAssumptions(assumptions, removed, ignoredMoves) {
 }
 
 /** Time de um treinador específico. Dupla é recusada, nunca avaliada como singles. */
-function trainerOpponents(trainers, trainerId) {
+function trainerOpponents(trainers, trainerId, options = {}) {
+  const compatibility = options.compatibility ?? COMPATIBILITY;
   const trainer = trainers.find((candidate) => candidate.id === trainerId);
   if (!trainer) throw new Error(`treinador ${trainerId} não encontrado`);
   if (trainer.format !== 'singles') throw new Error('formato duplas não suportado');
@@ -89,7 +90,7 @@ function trainerOpponents(trainers, trainerId) {
   const removed = [];
   let ignoredMoves = 0;
   trainer.team.forEach((member, index) => {
-    const built = opponentFromMember(member, `${trainer.id}#${index}`, trainer.id);
+    const built = opponentFromMember(member, `${trainer.id}#${index}`, trainer.id, compatibility);
     if (built.removed) removed.push(built.removed);
     else {
       opponents.push(built.opponent);
@@ -102,10 +103,12 @@ function trainerOpponents(trainers, trainerId) {
 
 /**
  * PvE geral: membros de treinadores singles com nível entre ref-10 e ref+5, sem repetir espécie, os 30 mais próximos
- * do nível de referência (empate: série radicalred primeiro, depois id e posição).
+ * do nível de referência (empate: série principal primeiro quando existir, depois id e posição).
  */
-function pveOpponents(trainers, series, referenceLevel) {
-  const preferred = new Set(series[PREFERRED_SERIES]?.trainerIds ?? []);
+function pveOpponents(trainers, series, referenceLevel, options = {}) {
+  const compatibility = options.compatibility ?? COMPATIBILITY;
+  const preferredSeries = Object.hasOwn(options, 'primarySeries') ? options.primarySeries : PREFERRED_SERIES;
+  const preferred = new Set(preferredSeries ? (series[preferredSeries]?.trainerIds ?? []) : []);
   const pool = [];
   for (const trainer of trainers) {
     if (trainer.format !== 'singles') continue;
@@ -128,7 +131,7 @@ function pveOpponents(trainers, series, referenceLevel) {
   for (const {trainer, member, index} of pool) {
     if (opponents.length >= PVE_MAX_OPPONENTS) break;
     if (seen.has(member.speciesId)) continue;
-    const built = opponentFromMember(member, `${trainer.id}#${index}`, trainer.id);
+    const built = opponentFromMember(member, `${trainer.id}#${index}`, trainer.id, compatibility);
     if (built.removed) {
       removed.push(built.removed);
       continue;

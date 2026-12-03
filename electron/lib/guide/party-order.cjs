@@ -62,9 +62,9 @@ function planPartySlots({team, individuals, entryOrder, roles, basis, basisReaso
   return {basis, basisReason, slots, toPc};
 }
 
-function fallbackPlan(result, snapshot, basisReason, byMatchup = false) {
+function fallbackPlan(result, snapshot, basisReason, byMatchup = false, compatibility = COMPATIBILITY) {
   const opener = byMatchup ? openerByMatchup(result) : null;
-  const nameOf = (speciesId) => lookup(COMPATIBILITY.species, speciesId)?.name ?? speciesId;
+  const nameOf = (speciesId) => lookup(compatibility.species, speciesId)?.name ?? speciesId;
   return planPartySlots({
     team: result.team,
     individuals: snapshot.individuals,
@@ -106,8 +106,8 @@ function openerByMatchup(result) {
   return {member: pool[0].member, opponentSpeciesId: first.speciesId};
 }
 
-function rolesOf(steps, team) {
-  const nameOf = (speciesId) => lookup(COMPATIBILITY.species, speciesId)?.name ?? speciesId;
+function rolesOf(steps, team, compatibility = COMPATIBILITY) {
+  const nameOf = (speciesId) => lookup(compatibility.species, speciesId)?.name ?? speciesId;
   const template = {
     lead: (name) => `Abre a batalha contra ${name}`,
     troca: (name) => `Entra na troca contra ${name}`,
@@ -124,12 +124,13 @@ function rolesOf(steps, team) {
 }
 
 async function withPartyPlan({result, snapshot, data, levelCap, respectLevelCap, checkpoint}) {
+  const compatibility = data?.compatibility ?? COMPATIBILITY;
   const finish = (partyPlan) => {
     const index = new Map(partyPlan.slots.map((slot, position) => [slot.uuid, position]));
     return {...result, team: [...result.team].sort((a, b) => index.get(a.uuid) - index.get(b.uuid)), partyPlan};
   };
-  if (result.team.length === 0) return finish(fallbackPlan(result, snapshot, null));
-  if (result.goal.kind !== 'trainer') return finish(fallbackPlan(result, snapshot, PVE_REASON));
+  if (result.team.length === 0) return finish(fallbackPlan(result, snapshot, null, false, compatibility));
+  if (result.goal.kind !== 'trainer') return finish(fallbackPlan(result, snapshot, PVE_REASON, false, compatibility));
 
   const request = {
     sources: [],
@@ -147,19 +148,22 @@ async function withPartyPlan({result, snapshot, data, levelCap, respectLevelCap,
     plan = await buildBattlePlan({snapshot, data, request, checkpoint});
   } catch (error) {
     if (error?.code === 'CANCELLED') throw error;
-    return finish(fallbackPlan(result, snapshot, `O plano de batalha não pôde ser montado (${error?.message ?? error}).`, true));
+    return finish(
+      fallbackPlan(result, snapshot, `O plano de batalha não pôde ser montado (${error?.message ?? error}).`, true, compatibility),
+    );
   }
-  if (plan.status === 'fora-do-escopo') return finish(fallbackPlan(result, snapshot, 'Batalha em dupla: a ordem mantém a sua party.'));
+  if (plan.status === 'fora-do-escopo')
+    return finish(fallbackPlan(result, snapshot, 'Batalha em dupla: a ordem mantém a sua party.', false, compatibility));
   const steps = plan.simulation?.steps ?? [];
   if (steps.length === 0) {
-    return finish(fallbackPlan(result, snapshot, `Simulação interrompida (${plan.simulation?.stopReason}).`, true));
+    return finish(fallbackPlan(result, snapshot, `Simulação interrompida (${plan.simulation?.stopReason}).`, true, compatibility));
   }
   return finish(
     planPartySlots({
       team: result.team,
       individuals: snapshot.individuals,
       entryOrder: steps.map((step) => step.memberUuid),
-      roles: rolesOf(steps, result.team),
+      roles: rolesOf(steps, result.team, compatibility),
       basis: 'simulação',
       basisReason: null,
     }),

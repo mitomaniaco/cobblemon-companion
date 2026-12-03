@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "all-the-mons",
+  "name": "All the Mons",
+  "minecraftVersion": "1.21.1",
+  "loader": "neoforge",
+  "cobblemonVersion": "1.7.3+1.21.1",
+  "showdownVersion": "16",
+  "rulesetId": "cobblemon-1.7.3-showdown-16-smogon-calc-0.11.0-v15",
+  "primarySeries": "radicalred",
+  "capabilities": {
+    "campaign": true,
+    "levelCap": true,
+    "pikaStar": true,
+    "catchLevelRule": true
+  },
+  "paths": {
+    "catalog": "../../../electron/lib/combat-compatibility.json",
+    "compatDir": "../../compat",
+    "guideDir": "../../guide",
+    "spawnsDir": "../../spawns"
+  }
+}

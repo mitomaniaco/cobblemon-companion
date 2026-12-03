@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import type {Plugin} from 'vite';
 
-const MANIFEST_PATH = new URL('./data/compat/manifest.json', import.meta.url);
+const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PACKS_DIR = path.join(ROOT_DIR, 'data', 'packs');
+const FALLBACK_MANIFEST_PATH = path.join(ROOT_DIR, 'data', 'compat', 'manifest.json');
 const VIRTUAL_ID = 'virtual:display-dex';
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
 const TYPES = new Set([
@@ -36,6 +40,28 @@ type CalcGeneration = {
   natures: Iterable<Named & {plus?: string; minus?: string}>;
 };
 
+function collectCobblemonSpeciesSlugs(): Set<string> {
+  const slugs = new Set<string>();
+  const addManifest = (manifestPath: string) => {
+    if (!fs.existsSync(manifestPath)) return;
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {species?: Record<string, unknown>};
+    for (const slug of Object.keys(manifest.species ?? {})) slugs.add(slug);
+  };
+  if (fs.existsSync(PACKS_DIR)) {
+    for (const entry of fs.readdirSync(PACKS_DIR, {withFileTypes: true})) {
+      if (!entry.isDirectory()) continue;
+      const packDir = path.join(PACKS_DIR, entry.name);
+      const packJsonPath = path.join(packDir, 'pack.json');
+      if (!fs.existsSync(packJsonPath)) continue;
+      const descriptor = JSON.parse(fs.readFileSync(packJsonPath, 'utf8')) as {paths?: {compatDir?: string}};
+      const compatDir = path.resolve(packDir, descriptor.paths?.compatDir ?? 'compat');
+      addManifest(path.join(compatDir, 'manifest.json'));
+    }
+  }
+  if (slugs.size === 0) addManifest(FALLBACK_MANIFEST_PATH);
+  return slugs;
+}
+
 function buildDisplayDex() {
   const require = createRequire(import.meta.url);
   const generation = require('@smogon/calc').Generations.get(9) as CalcGeneration;
@@ -45,8 +71,8 @@ function buildDisplayDex() {
   const abilities: Record<string, string> = {};
   const natures: Record<string, {name: string; plus: string | null; minus: string | null}> = {};
 
-  // Espécies do Cobblemon (chaves do manifesto) e suas formas alternativas do calc (`<Espécie>-<Forma>`), sem Mega, Gmax, Primal nem Totem.
-  const cobblemonSpecies = new Set(Object.keys(JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')).species));
+  // União das espécies de todos os modpacks registrados (manifestos em data/packs/*) e suas formas alternativas no calc, sem Mega, Gmax, Primal nem Totem.
+  const cobblemonSpecies = collectCobblemonSpeciesSlugs();
   const calcSpecies = [...generation.species];
   const baseNames = calcSpecies.filter((entry) => cobblemonSpecies.has(dexId(entry.name))).map((entry) => entry.name);
   const excludedToken = (name: string) => name.split('-').some((token) => ['Mega', 'Gmax', 'Primal', 'Totem'].includes(token));

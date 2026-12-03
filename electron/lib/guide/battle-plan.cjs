@@ -80,20 +80,20 @@ function titleCase(id) {
     .replace(/[_-]+/g, ' ')
     .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
-const speciesName = (speciesId) => lookup(COMPATIBILITY.species, speciesId)?.name ?? titleCase(speciesId);
+const speciesName = (speciesId, compatibility = COMPATIBILITY) => lookup(compatibility.species, speciesId)?.name ?? titleCase(speciesId);
 
-function itemKey(itemId) {
+function itemKey(itemId, compatibility = COMPATIBILITY) {
   if (typeof itemId !== 'string' || !itemId.startsWith('cobblemon:')) return null;
   const key = itemId.slice('cobblemon:'.length).replace(/_/g, '');
-  return Object.hasOwn(COMPATIBILITY.items, key) ? key : null;
+  return Object.hasOwn(compatibility.items, key) ? key : null;
 }
-const itemLabel = (itemId) => {
-  const key = itemKey(itemId);
-  return key ? COMPATIBILITY.items[key].name : titleCase(itemId);
+const itemLabel = (itemId, compatibility = COMPATIBILITY) => {
+  const key = itemKey(itemId, compatibility);
+  return key ? compatibility.items[key].name : titleCase(itemId);
 };
-const itemCalcName = (itemId) => {
-  const key = itemKey(itemId);
-  return key ? COMPATIBILITY.items[key].name : '';
+const itemCalcName = (itemId, compatibility = COMPATIBILITY) => {
+  const key = itemKey(itemId, compatibility);
+  return key ? compatibility.items[key].name : '';
 };
 const joinOr = (items) => (items.length <= 2 ? items.join(' ou ') : `${items.slice(0, -1).join(', ')} ou ${items.at(-1)}`);
 
@@ -104,14 +104,14 @@ const priorityOf = (moveId) => calcMove(moveId)?.priority ?? 0;
 
 // --- Time do jogador ---------------------------------------------------------------------------------------------
 
-function buildTeam(request, individuals, assumptions) {
+function buildTeam(request, individuals, assumptions, compatibility = COMPATIBILITY, hasLevelCap = true) {
   const members = request.team;
   if (!Array.isArray(members) || members.length < 1 || members.length > MAX_TEAM) {
     throw new Error(`o time precisa ter de 1 a ${MAX_TEAM} membros`);
   }
   const seen = new Set();
-  const levelCap = Number.isSafeInteger(request.levelCap) ? request.levelCap : null;
-  if (levelCap === null) {
+  const levelCap = hasLevelCap && Number.isSafeInteger(request.levelCap) ? request.levelCap : null;
+  if (hasLevelCap && levelCap === null) {
     assumptions.push(
       'O level cap não foi informado e não foi considerado: o time pode conter Pokémon acima do cap, que o treinador do RCT não aceita enfrentar.',
     );
@@ -123,13 +123,13 @@ function buildTeam(request, individuals, assumptions) {
     if (!individual) throw new Error(`membro ${member.uuid} não está no snapshot atual`);
     let profile;
     try {
-      profile = baseActorProfile(individual);
+      profile = baseActorProfile(individual, compatibility);
     } catch (error) {
       throw new Error(`membro ${member.uuid} não é elegível: ${error.message.replace(/^Cálculo real: /, '')}`);
     }
-    const moveIds = [...new Set(member.moveIds ?? [])].filter((id) => Object.hasOwn(COMPATIBILITY.moves, id)).slice(0, MAX_MOVES);
+    const moveIds = [...new Set(member.moveIds ?? [])].filter((id) => Object.hasOwn(compatibility.moves, id)).slice(0, MAX_MOVES);
     if (moveIds.length === 0) throw new Error(`membro ${member.uuid} não tem golpes do catálogo compatível`);
-    const pokemon = pokemonFromSpec({...profile, item: itemCalcName(member.itemId)});
+    const pokemon = pokemonFromSpec({...profile, item: itemCalcName(member.itemId, compatibility)});
     return {uuid: member.uuid, speciesId: individual.speciesId, level: individual.level, pokemon, moveIds};
   });
   // Contra treinador do RCT o cap proíbe a luta com qualquer Pokémon acima dele na party (Issue #142).
@@ -145,7 +145,7 @@ function buildTeam(request, individuals, assumptions) {
   const team = levelCap === null ? built : built.filter((member) => member.level <= levelCap);
   for (const member of over) {
     assumptions.push(
-      `${speciesName(member.speciesId)} (nível ${member.level}) ficou fora do plano por estar acima do level cap (${levelCap}); guarde-o no PC antes da batalha.`,
+      `${speciesName(member.speciesId, compatibility)} (nível ${member.level}) ficou fora do plano por estar acima do level cap (${levelCap}); guarde-o no PC antes da batalha.`,
     );
   }
   if (team.length === 0) throw new Error(`nenhum membro do time está dentro do level cap (${levelCap})`);
@@ -159,30 +159,32 @@ function buildTeam(request, individuals, assumptions) {
  * Tudo vem do catálogo versionado: espécie/forma, habilidade, natureza e golpes de dano. Fora dele o confronto bloqueia.
  * `variants` são os Pokémon por item alternativo catalogado (o RCT sorteia um deles).
  */
-function buildOpponent(member, index, trainerId) {
+function buildOpponent(member, index, trainerId, compatibility = COMPATIBILITY) {
   const blockers = [];
-  const resolved = resolveOpponentSpecies(member.speciesId, member.aspects);
-  const label = resolved.ok ? resolved.name : speciesName(member.speciesId);
+  const resolved = resolveOpponentSpecies(member.speciesId, member.aspects, compatibility);
+  const label = resolved.ok ? resolved.name : speciesName(member.speciesId, compatibility);
   if (!resolved.ok) blockers.push(`${resolved.reason} de ${label}`);
 
-  const abilityName = namedFromCatalog(COMPATIBILITY.abilities, member.ability);
+  const abilityName = namedFromCatalog(compatibility.abilities, member.ability);
   const abilityKey = abilityName ? calc.toID(abilityName) : '';
   if (!abilityName) blockers.push(`habilidade ${member.ability} fora do catálogo compatível`);
   else if (Object.hasOwn(UNMODELED_ENTRY_ABILITIES, abilityKey)) {
     blockers.push(`habilidade ${abilityName}: ${UNMODELED_ENTRY_ABILITIES[abilityKey]}, fora do adaptador`);
   }
 
-  const nature = namedFromCatalog(COMPATIBILITY.natures, member.nature);
+  const nature = namedFromCatalog(compatibility.natures, member.nature);
   if (!nature) blockers.push(`natureza ${member.nature} fora do catálogo compatível`);
 
   const alternatives = Array.isArray(member.heldItem) ? member.heldItem : member.heldItem ? [member.heldItem] : [];
-  const modeled = alternatives.filter((id) => itemKey(id) !== null);
-  const unmodeled = alternatives.filter((id) => itemKey(id) === null);
+  const modeled = alternatives.filter((id) => itemKey(id, compatibility) !== null);
+  const unmodeled = alternatives.filter((id) => itemKey(id, compatibility) === null);
   let partial = null;
   if (alternatives.length > 0 && modeled.length === 0) {
-    blockers.push(`${joinOr(unmodeled.map(itemLabel))}: item fora do adaptador (Mega Evolução, Cristal Z ou item não catalogado)`);
+    blockers.push(
+      `${joinOr(unmodeled.map((id) => itemLabel(id, compatibility)))}: item fora do adaptador (Mega Evolução, Cristal Z ou item não catalogado)`,
+    );
   } else if (unmodeled.length > 0) {
-    partial = `Se segurar ${joinOr(unmodeled.map(itemLabel))}, os números não valem (fora do adaptador).`;
+    partial = `Se segurar ${joinOr(unmodeled.map((id) => itemLabel(id, compatibility)))}, os números não valem (fora do adaptador).`;
   }
 
   const moves = [];
@@ -190,7 +192,7 @@ function buildOpponent(member, index, trainerId) {
   const selfDestructMoves = [];
   const statusMoves = [];
   for (const moveId of member.moves ?? []) {
-    const cataloged = lookup(COMPATIBILITY.moves, moveId);
+    const cataloged = lookup(compatibility.moves, moveId);
     if (cataloged) {
       const bucket = cataloged.selfDestruct ? selfDestructMoves : cataloged.firstTurnOnly ? firstTurnMoves : moves;
       bucket.push({id: moveId, name: cataloged.name});
@@ -222,7 +224,7 @@ function buildOpponent(member, index, trainerId) {
   const ivs = Object.fromEntries(STATS.map((stat) => [stat, member.ivs?.[stat] ?? 31]));
   const evs = Object.fromEntries(STATS.map((stat) => [stat, member.evs?.[stat] ?? 0]));
   try {
-    const items = modeled.length > 0 ? modeled.map(itemCalcName) : [''];
+    const items = modeled.length > 0 ? modeled.map((id) => itemCalcName(id, compatibility)) : [''];
     opponent.variants = items.map((item) =>
       pokemonFromSpec({species: {name: resolved.name}, level: member.level, nature, ability: abilityName, ivs, evs, item}),
     );
@@ -232,11 +234,11 @@ function buildOpponent(member, index, trainerId) {
   return opponent;
 }
 
-function opponentRisks(opponent, dealt, firstToAct) {
+function opponentRisks(opponent, dealt, firstToAct, compatibility = COMPATIBILITY) {
   const risks = [];
   const {alternatives, label} = opponent;
   const multi = alternatives.length > 1;
-  const hedge = (id) => (multi ? ` (se segurar ${itemLabel(id)})` : '');
+  const hedge = (id) => (multi ? ` (se segurar ${itemLabel(id, compatibility)})` : '');
   const [, weatherLabel] = WEATHER_ABILITIES[opponent.abilityKey] ?? [];
   const [, terrainLabel] = TERRAIN_ABILITIES[opponent.abilityKey] ?? [];
   for (const effect of [weatherLabel, terrainLabel]) {
@@ -273,13 +275,13 @@ function opponentRisks(opponent, dealt, firstToAct) {
     if (effect)
       risks.push({
         kind: 'item',
-        text: `${label} pode curar com ${itemLabel(id)}${hedge(id)}: ${effect}. A cura não entra nos números do plano.`,
+        text: `${label} pode curar com ${itemLabel(id, compatibility)}${hedge(id)}: ${effect}. A cura não entra nos números do plano.`,
       });
   }
   if (multi) {
     risks.push({
       kind: 'item',
-      text: `${label} pode segurar ${joinOr(alternatives.map(itemLabel))}: o plano usa o pior caso entre os itens catalogados.`,
+      text: `${label} pode segurar ${joinOr(alternatives.map((id) => itemLabel(id, compatibility)))}: o plano usa o pior caso entre os itens catalogados.`,
     });
   }
   const immunity = lookup(IMMUNITY_ABILITIES, opponent.abilityKey);
@@ -342,12 +344,12 @@ function bestDamaging(attacker, defender, moves, field) {
  * Confronto de um membro contra o adversário, na pior variante de item para o jogador (menor pontuação; empate: maior
  * dano recebido). Devolve `{conflict}` quando clima ou terreno de entrada estão em disputa.
  */
-function evaluateMember(member, opponent) {
+function evaluateMember(member, opponent, compatibility = COMPATIBILITY) {
   const memberKey = calc.toID(member.pokemon.ability ?? '');
   const fieldResult = fieldFor(opponent.abilityKey, opponent.abilityName, memberKey, member.pokemon.ability);
   if (fieldResult.conflict) return {member, conflict: fieldResult.conflict};
   const {field} = fieldResult;
-  const ourMoves = member.moveIds.map((id) => ({id, name: COMPATIBILITY.moves[id].name}));
+  const ourMoves = member.moveIds.map((id) => ({id, name: compatibility.moves[id].name}));
   let worst = null;
   for (const variant of opponent.variants) {
     let attacker = member.pokemon;
@@ -383,13 +385,13 @@ function compareEvaluations(left, right) {
   );
 }
 
-function actOrder(evaluation, opponent) {
+function actOrder(evaluation, opponent, compatibility = COMPATIBILITY) {
   const {member, ours, theirs, attacker, defender} = evaluation;
   const ourPriority = priorityOf(ours.id);
   const theirPriority = theirs ? priorityOf(theirs.id) : 0;
   const ourSpeed = effectiveSpeed(attacker);
   const theirSpeed = effectiveSpeed(defender);
-  const ourName = speciesName(member.speciesId);
+  const ourName = speciesName(member.speciesId, compatibility);
   let first;
   let reason;
   if (ourPriority !== theirPriority) {
@@ -409,12 +411,12 @@ function actOrder(evaluation, opponent) {
   const speedItems = scarfAlone ? [] : opponent.alternatives.filter((id) => SPEED_ITEMS.includes(id));
   if (first === 'jogador' && speedItems.length > 0) {
     first = 'incerto';
-    reason += ` ${opponent.label} pode agir antes com ${joinOr(speedItems.map(itemLabel))}.`;
+    reason += ` ${opponent.label} pode agir antes com ${joinOr(speedItems.map((id) => itemLabel(id, compatibility)))}.`;
   }
   return {first, reason};
 }
 
-function planEntry(opponent, team, trainerId) {
+function planEntry(opponent, team, trainerId, compatibility = COMPATIBILITY) {
   const header = {
     opponentId: opponent.id,
     speciesId: opponent.speciesId,
@@ -436,25 +438,25 @@ function planEntry(opponent, team, trainerId) {
     evaluation: null,
     trainerId,
   });
-  if (opponent.blockers.length > 0) return blocked(opponent.blockers.join('; '), opponentRisks(opponent, null, null));
+  if (opponent.blockers.length > 0) return blocked(opponent.blockers.join('; '), opponentRisks(opponent, null, null, compatibility));
 
-  const evaluated = team.map((member) => evaluateMember(member, opponent));
+  const evaluated = team.map((member) => evaluateMember(member, opponent, compatibility));
   const conflicts = evaluated.filter((evaluation) => evaluation.conflict);
   const evaluations = evaluated.filter((evaluation) => !evaluation.conflict).sort(compareEvaluations);
   const conflictRisks = conflicts.map((evaluation) => ({
     kind: 'habilidade',
-    text: `${speciesName(evaluation.member.speciesId)} não foi avaliado contra ${opponent.label}: ${evaluation.conflict}.`,
+    text: `${speciesName(evaluation.member.speciesId, compatibility)} não foi avaliado contra ${opponent.label}: ${evaluation.conflict}.`,
   }));
   if (evaluations.length === 0) {
     const reasons = [...new Set(conflicts.map((evaluation) => evaluation.conflict))];
-    return blocked(reasons.join('; '), [...opponentRisks(opponent, null, null), ...conflictRisks]);
+    return blocked(reasons.join('; '), [...opponentRisks(opponent, null, null, compatibility), ...conflictRisks]);
   }
   const best = evaluations[0];
   const dealt = {moveId: best.ours.id, ...damageRange(best.attacker, best.defender, best.ours.name, best.field)};
   const received = best.theirs
     ? {moveId: best.theirs.id, ...damageRange(best.defender, best.attacker, best.theirs.name, best.field)}
     : null;
-  const order = actOrder(best, opponent);
+  const order = actOrder(best, opponent, compatibility);
   return {
     ...header,
     status: opponent.partial ? 'parcial' : 'planejado',
@@ -465,19 +467,19 @@ function planEntry(opponent, team, trainerId) {
     received,
     firstToAct: order.first,
     actReason: order.reason,
-    risks: [...opponentRisks(opponent, dealt, order.first), ...conflictRisks],
+    risks: [...opponentRisks(opponent, dealt, order.first, compatibility), ...conflictRisks],
     evaluation: best,
     opponent,
     trainerId,
   };
 }
 
-function trainerRisks(trainer) {
+function trainerRisks(trainer, compatibility = COMPATIBILITY) {
   const risks = [];
   const bag = (trainer.bag ?? []).map((entry) => ({itemId: entry.item, quantity: entry.quantity}));
   const maxItemUses = trainer.battleRules?.maxItemUses ?? null;
   if (bag.length > 0) {
-    const list = bag.map((entry) => `${entry.quantity} ${itemLabel(entry.itemId)}`).join(', ');
+    const list = bag.map((entry) => `${entry.quantity} ${itemLabel(entry.itemId, compatibility)}`).join(', ');
     const limit = maxItemUses === null ? 'sem limite de usos declarado' : `até ${maxItemUses} usos de item na luta (maxItemUses)`;
     risks.push({kind: 'bolsa', text: `A bolsa do treinador tem ${list}, ${limit}. A cura não entra nos números do plano.`});
   }
@@ -490,7 +492,7 @@ function trainerRisks(trainer) {
 }
 
 /** O lead é o respondedor do primeiro adversário (o RCT abre com o slot 0); com ele bloqueado não há sugestão. */
-function pickLead(entries, team) {
+function pickLead(entries, team, compatibility = COMPATIBILITY) {
   const first = entries[0];
   if (!first || first.status === 'bloqueado' || !first.responder) return null;
   const member = team.find((candidate) => candidate.uuid === first.responder.uuid);
@@ -500,7 +502,7 @@ function pickLead(entries, team) {
   return {
     uuid: member.uuid,
     speciesId: member.speciesId,
-    reason: `${speciesName(member.speciesId)} abre contra o primeiro adversário (${speciesName(first.speciesId)}) e responde com vantagem de turnos a ${wins} de ${planned.length} adversários planejados.`,
+    reason: `${speciesName(member.speciesId, compatibility)} abre contra o primeiro adversário (${speciesName(first.speciesId, compatibility)}) e responde com vantagem de turnos a ${wins} de ${planned.length} adversários planejados.`,
   };
 }
 
@@ -509,8 +511,8 @@ function pickLead(entries, team) {
 const MAX_TURNS = 100;
 
 /** Números do confronto de um membro contra o adversário, em HP absoluto (dano por acerto = média dos 16 rolls). Nulo se o campo está em disputa. */
-function pairContext(member, opponent) {
-  const evaluation = evaluateMember(member, opponent);
+function pairContext(member, opponent, compatibility = COMPATIBILITY) {
+  const evaluation = evaluateMember(member, opponent, compatibility);
   if (evaluation.conflict) return null;
   const {attacker, defender, field, ours, theirs} = evaluation;
   const average = (from, to, move) => {
@@ -603,7 +605,7 @@ function runFight(ctx, state, {freeHit}) {
  * Simula, adversário a adversário e na ordem do time do treinador, a batalha inteira com HP carregado entre os
  * confrontos. Determinística; troca o membro só quando o ativo não derruba o adversário e outro derruba, ou após KO.
  */
-async function simulateBattle(team, entries, lead, checkpoint) {
+async function simulateBattle(team, entries, lead, checkpoint, compatibility = COMPATIBILITY) {
   const memberHp = new Map(team.map((member) => [member.uuid, member.pokemon.stats.hp]));
   const steps = [];
   let defeated = 0;
@@ -625,12 +627,12 @@ async function simulateBattle(team, entries, lead, checkpoint) {
   let active = null;
   for (const [index, entry] of entries.entries()) {
     await checkpoint();
-    const name = speciesName(entry.speciesId);
+    const name = speciesName(entry.speciesId, compatibility);
     if (entry.status === 'bloqueado') return finish('interrompida', `adversário ${index + 1} (${name}) bloqueado: ${entry.blockedReason}`);
     const {opponent} = entry;
     const contexts = new Map();
     const contextOf = (member) => {
-      if (!contexts.has(member.uuid)) contexts.set(member.uuid, pairContext(member, opponent));
+      if (!contexts.has(member.uuid)) contexts.set(member.uuid, pairContext(member, opponent, compatibility));
       return contexts.get(member.uuid);
     };
     const oppMaxHp = opponent.variants[0].stats.hp;
@@ -736,9 +738,11 @@ async function simulateBattle(team, entries, lead, checkpoint) {
  * declarados por adversário. Não estima chance de resultado.
  */
 async function buildBattlePlan({snapshot, request, data, checkpoint = async () => {}}) {
+  const compatibility = data?.compatibility ?? COMPATIBILITY;
+  const hasLevelCap = data?.pack?.capabilities?.levelCap !== false;
   const trainer = data.trainers.find((candidate) => candidate.id === request.trainerId);
   if (!trainer) throw new Error(`treinador ${request.trainerId} não encontrado`);
-  const {bag, maxItemUses, risks} = trainerRisks(trainer);
+  const {bag, maxItemUses, risks} = trainerRisks(trainer, compatibility);
   const header = {trainer: {id: trainer.id, name: trainer.name, maxItemUses, bag}, trainerRisks: risks, limits: [...LIMITS]};
   if (trainer.format !== 'singles') {
     return {
@@ -759,7 +763,7 @@ async function buildBattlePlan({snapshot, request, data, checkpoint = async () =
     'Golpes de vários acertos usam o número de acertos padrão do cálculo (3; 5 com Skill Link).',
     'Simulação: os adversários entram na ordem do time do treinador; empate de Speed favorece o adversário; Focus Sash só vale quando é a única alternativa de item.',
   ];
-  const {team, over} = buildTeam(request, snapshot.individuals, assumptions);
+  const {team, over} = buildTeam(request, snapshot.individuals, assumptions, compatibility, hasLevelCap);
   const overCap = over.map((member) => ({
     uuid: member.uuid,
     speciesId: member.speciesId,
@@ -770,10 +774,10 @@ async function buildBattlePlan({snapshot, request, data, checkpoint = async () =
   const entries = [];
   for (const [index, member] of trainer.team.entries()) {
     await checkpoint();
-    entries.push(planEntry(buildOpponent(member, index, trainer.id), team, trainer.id));
+    entries.push(planEntry(buildOpponent(member, index, trainer.id, compatibility), team, trainer.id, compatibility));
   }
-  const lead = pickLead(entries, team);
-  const simulation = await simulateBattle(team, entries, lead, checkpoint);
+  const lead = pickLead(entries, team, compatibility);
+  const simulation = await simulateBattle(team, entries, lead, checkpoint, compatibility);
   const blocked = entries.filter((entry) => entry.status === 'bloqueado').length;
   if (blocked > 0)
     assumptions.push(`${blocked} de ${entries.length} adversário(s) ficaram sem plano por mecânica fora do catálogo ou do adaptador.`);

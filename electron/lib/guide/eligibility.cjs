@@ -29,18 +29,18 @@ function reasonOf(error) {
  * O save grava golpes sem namespace (`bravebird`) e os learnsets usam `cobblemon:bravebird`. O catálogo lista as duas
  * chaves para o mesmo golpe; qualquer outro id fica como está.
  */
-function canonicalMoveId(id) {
+function canonicalMoveId(id, compatibility = COMPATIBILITY) {
   if (typeof id !== 'string' || id.includes(':')) return id;
-  return Object.hasOwn(COMPATIBILITY.moves, `cobblemon:${id}`) ? `cobblemon:${id}` : id;
+  return Object.hasOwn(compatibility.moves, `cobblemon:${id}`) ? `cobblemon:${id}` : id;
 }
 
 /** Golpes que o app sabe que o indivíduo conhece: MoveSet (equipados) e BenchedMoves (aprendidos), se capturados. */
-function knownMoves(individual) {
+function knownMoves(individual, compatibility = COMPATIBILITY) {
   const equipped = individual.equippedMovesKnown === true && Array.isArray(individual.equippedMoves) ? individual.equippedMoves : [];
   const learned = individual.learnedMovesKnown === true && Array.isArray(individual.learnedMoves) ? individual.learnedMoves : [];
   return {
-    equipped: equipped.map((move) => canonicalMoveId(move.id)),
-    learned: learned.map((move) => canonicalMoveId(move.id)),
+    equipped: equipped.map((move) => canonicalMoveId(move.id, compatibility)),
+    learned: learned.map((move) => canonicalMoveId(move.id, compatibility)),
   };
 }
 
@@ -49,19 +49,19 @@ function knownMoves(individual) {
  * (espécie no catálogo, forma normal, nível, natureza, habilidade e IVs/EVs efetivos conhecidos), sem exigir item:
  * o item é decisão do guia. Além disso, sem nenhum golpe conhecido no catálogo não há o que avaliar.
  */
-function assessEligibility(individuals) {
+function assessEligibility(individuals, compatibility = COMPATIBILITY) {
   const eligible = [];
   const excluded = [];
   for (const individual of individuals) {
     let profile;
     try {
-      profile = baseActorProfile(individual);
+      profile = baseActorProfile(individual, compatibility);
     } catch (error) {
       excluded.push({uuid: individual.uuid, reason: reasonOf(error)});
       continue;
     }
-    const known = knownMoves(individual);
-    const usable = [...known.equipped, ...known.learned].some((id) => Object.hasOwn(COMPATIBILITY.moves, id));
+    const known = knownMoves(individual, compatibility);
+    const usable = [...known.equipped, ...known.learned].some((id) => Object.hasOwn(compatibility.moves, id));
     if (!usable) {
       excluded.push({uuid: individual.uuid, reason: 'nenhum golpe conhecido pertence ao subconjunto compatível'});
       continue;

@@ -18,10 +18,17 @@ const ASSUMPTION_KEYS = Object.freeze([
   'fieldBaselineConfirmed',
 ]);
 
-if (calcPackage.version !== CALC_VERSION || compatibility.ruleset.calcVersion !== CALC_VERSION) {
-  throw new Error(`Real damage requires @smogon/calc ${CALC_VERSION} and its matching compatibility catalog`);
+function assertCompatibilityCatalog(catalog) {
+  if (calcPackage.version !== CALC_VERSION || catalog?.ruleset?.calcVersion !== CALC_VERSION) {
+    throw new Error(`Real damage requires @smogon/calc ${CALC_VERSION} and its matching compatibility catalog`);
+  }
+  if (catalog.schemaVersion !== 2 || typeof catalog.ruleset?.id !== 'string' || catalog.ruleset.id.trim().length === 0) {
+    throw new Error('Real damage compatibility catalog is not a reviewed version');
+  }
 }
-if (compatibility.schemaVersion !== 2 || compatibility.ruleset.id !== 'cobblemon-1.7.3-showdown-16-smogon-calc-0.11.0-v15') {
+
+assertCompatibilityCatalog(compatibility);
+if (compatibility.ruleset.id !== 'cobblemon-1.7.3-showdown-16-smogon-calc-0.11.0-v15') {
   throw new Error('Real damage compatibility catalog is not a reviewed version');
 }
 
@@ -95,9 +102,9 @@ function mappedName(table, id, pathName) {
   return name;
 }
 
-function mappedMoveName(id, pathName) {
+function mappedMoveName(id, pathName, catalog = compatibility) {
   text(id, pathName);
-  const move = Object.hasOwn(compatibility.moves, id) ? compatibility.moves[id] : undefined;
+  const move = Object.hasOwn(catalog.moves, id) ? catalog.moves[id] : undefined;
   if (!move || typeof move.name !== 'string' || move.name.length === 0) {
     fail(pathName, 'está fora do subconjunto compatível versionado');
   }
@@ -131,21 +138,21 @@ function effectiveIvs(battleStats) {
   return ivs;
 }
 
-function supportedSpecies(speciesId, pathName) {
+function supportedSpecies(speciesId, pathName, catalog = compatibility) {
   text(speciesId, pathName);
-  if (!Object.hasOwn(compatibility.species, speciesId)) fail(pathName, 'está fora do subconjunto compatível versionado');
-  return compatibility.species[speciesId];
+  if (!Object.hasOwn(catalog.species, speciesId)) fail(pathName, 'está fora do subconjunto compatível versionado');
+  return catalog.species[speciesId];
 }
 
-function supportedAbility(species, abilityId, pathName) {
+function supportedAbility(species, abilityId, pathName, catalog = compatibility) {
   const canonical = gameId(abilityId, pathName);
   if (!species.abilities.includes(canonical)) fail(pathName, 'não está mapeada para esta espécie');
-  return mappedName(compatibility.abilities, abilityId, pathName);
+  return mappedName(catalog.abilities, abilityId, pathName);
 }
 
-function supportedNature(natureId, pathName) {
+function supportedNature(natureId, pathName, catalog = compatibility) {
   const canonical = gameId(natureId, pathName);
-  const name = compatibility.natures[natureId] || compatibility.natures[canonical];
+  const name = catalog.natures[natureId] || catalog.natures[canonical];
   if (typeof name !== 'string' || name.length === 0) fail(pathName, 'está fora do subconjunto compatível versionado');
   return name;
 }
@@ -164,13 +171,13 @@ function validateStats(raw, pathName) {
   return {ivs, evs};
 }
 
-function validateTarget(raw) {
+function validateTarget(raw, catalog = compatibility) {
   exactKeys(raw, ['speciesId', 'formId', 'level', 'nature', 'ability', 'ivs', 'evs'], 'request.target');
-  const species = supportedSpecies(raw.speciesId, 'request.target.speciesId');
+  const species = supportedSpecies(raw.speciesId, 'request.target.speciesId', catalog);
   if (raw.formId !== 'normal') fail('request.target.formId', 'somente forma normal é compatível');
   const level = integer(raw.level, 'request.target.level', 1, 100);
-  const nature = supportedNature(raw.nature, 'request.target.nature');
-  const ability = supportedAbility(species, raw.ability, 'request.target.ability');
+  const nature = supportedNature(raw.nature, 'request.target.nature', catalog);
+  const ability = supportedAbility(species, raw.ability, 'request.target.ability', catalog);
   const stats = validateStats({ivs: raw.ivs, evs: raw.evs}, 'request.target');
   return {...raw, species, level, nature, ability, ...stats};
 }
@@ -191,27 +198,27 @@ function validateAssumptions(raw) {
 
 // O id do Cobblemon (`cobblemon:focus_sash`) vira o id do Showdown (`focussash`) sem namespace nem `_`.
 // Ids que não mapeiam dessa forma ficam bloqueados: falha segura, sem tabela manual de exceções.
-function heldItemName(id, pathName) {
+function heldItemName(id, pathName, catalog = compatibility) {
   text(id, pathName);
   if (!id.startsWith('cobblemon:')) fail(pathName, 'usa um namespace sem mapeamento');
   const key = id.slice('cobblemon:'.length).replace(/_/g, '');
-  const name = compatibility.items && Object.hasOwn(compatibility.items, key) ? compatibility.items[key].name : undefined;
+  const name = catalog.items && Object.hasOwn(catalog.items, key) ? catalog.items[key].name : undefined;
   if (typeof name !== 'string' || name.length === 0) fail(pathName, 'está fora do subconjunto compatível versionado');
   return name;
 }
 
 /** Perfil do indivíduo sem a exigência de item (usado pelo guia, que decide o item por conta própria). */
-function baseActorProfile(actor) {
-  supportedSpecies(actor?.speciesId, 'actor.speciesId');
-  const resolved = resolvePlayerSpecies(actor.speciesId, actor.formId);
+function baseActorProfile(actor, catalog = compatibility) {
+  supportedSpecies(actor?.speciesId, 'actor.speciesId', catalog);
+  const resolved = resolvePlayerSpecies(actor.speciesId, actor.formId, catalog);
   if (!resolved.ok) fail('actor.formId', resolved.reason);
   if (!Number.isSafeInteger(actor.level)) fail('actor.level', 'não foi capturado');
   integer(actor.level, 'actor.level', 1, 100);
   if (!actor.observed) fail('actor.observed', 'não foi capturado');
   const natureId = text(actor.observed.nature, 'actor.observed.nature');
   const abilityId = text(actor.observed.ability, 'actor.observed.ability');
-  const nature = supportedNature(natureId, 'actor.observed.nature');
-  const ability = supportedAbility(resolved, abilityId, 'actor.observed.ability');
+  const nature = supportedNature(natureId, 'actor.observed.nature', catalog);
+  const ability = supportedAbility(resolved, abilityId, 'actor.observed.ability', catalog);
   // Snapshot v2 null is unknown; the required manual baseline attestation supplies this scenario fact.
   const ivs = effectiveIvs(actor.battleStats);
   const evs = statValues(actor.battleStats.evs, 'actor.battleStats.evs', 0, 252);
@@ -219,10 +226,10 @@ function baseActorProfile(actor) {
   return {species: {name: resolved.name, abilities: resolved.abilities}, level: actor.level, nature, ability, ivs, evs};
 }
 
-function actorProfile(actor) {
-  const profile = baseActorProfile(actor);
+function actorProfile(actor, catalog = compatibility) {
+  const profile = baseActorProfile(actor, catalog);
   // O estado de batalha do item (gema consumida, Berry, etc.) fica coberto pela confirmação de cenário do usuário.
-  const item = actor.observed.heldItem === null ? null : heldItemName(actor.observed.heldItem, 'actor.observed.heldItem');
+  const item = actor.observed.heldItem === null ? null : heldItemName(actor.observed.heldItem, 'actor.observed.heldItem', catalog);
   return {...profile, item};
 }
 
@@ -236,8 +243,8 @@ function pokemon(spec, pathName) {
   }
 }
 
-function damage(attacker, defender, moveId, pathName) {
-  const moveName = mappedMoveName(moveId, pathName);
+function damage(attacker, defender, moveId, pathName, catalog = compatibility) {
+  const moveName = mappedMoveName(moveId, pathName, catalog);
   try {
     const {min, max, targetHP} = damageRange(attacker, defender, moveName);
     return {moveId, min, max, targetHP, rollCount: 16};
@@ -260,7 +267,9 @@ function stable(value) {
   return value;
 }
 
-function calculateRealDamage(snapshot, rawRequest) {
+function calculateRealDamage(snapshot, rawRequest, options = {}) {
+  const catalog = options.compatibility ?? compatibility;
+  assertCompatibilityCatalog(catalog);
   exactKeys(rawRequest, ['sources', 'individualUuid', 'currentSlotIndex', 'candidateMoveId', 'target', 'assumptions'], 'request');
   if (snapshot?.schemaVersion !== 2 || snapshot?.consistency !== 'best-effort' || !Array.isArray(snapshot?.individuals)) {
     fail('snapshot', 'não corresponde ao snapshot local v2');
@@ -271,7 +280,7 @@ function calculateRealDamage(snapshot, rawRequest) {
   const actors = snapshot.individuals.filter((individual) => individual.uuid === individualUuid);
   if (actors.length !== 1) fail('request.individualUuid', 'não identifica exatamente um indivíduo no snapshot atual');
   const actor = actors[0];
-  const profile = actorProfile(actor);
+  const profile = actorProfile(actor, catalog);
   if (actor.equippedMovesKnown !== true || actor.learnedMovesKnown !== true)
     fail('actor.moves', 'as listas equipadas e aprendidas precisam ser conhecidas');
   if (!Array.isArray(actor.equippedMoves) || actor.equippedMoves.length === 0) fail('actor.equippedMoves', 'não há golpe equipado');
@@ -285,19 +294,20 @@ function calculateRealDamage(snapshot, rawRequest) {
   }
   if (!actor.learnedMoves.some((move) => move.id === candidateMoveId))
     fail('request.candidateMoveId', 'não foi observado como aprendido neste indivíduo');
-  mappedMoveName(currentMoveId, currentPath);
-  mappedMoveName(candidateMoveId, 'request.candidateMoveId');
-  const target = validateTarget(rawRequest.target);
-  const current = damage(pokemon(profile, 'actor.current'), pokemon(target, 'target.current'), currentMoveId, currentPath);
+  mappedMoveName(currentMoveId, currentPath, catalog);
+  mappedMoveName(candidateMoveId, 'request.candidateMoveId', catalog);
+  const target = validateTarget(rawRequest.target, catalog);
+  const current = damage(pokemon(profile, 'actor.current'), pokemon(target, 'target.current'), currentMoveId, currentPath, catalog);
   const candidate = damage(
     pokemon(profile, 'actor.candidate'),
     pokemon(target, 'target.candidate'),
     candidateMoveId,
     'request.candidateMoveId',
+    catalog,
   );
   const input = {
     adapterVersion: ADAPTER_VERSION,
-    rulesetId: compatibility.ruleset.id,
+    rulesetId: catalog.ruleset.id,
     sourceHashes: sources,
     individualUuid,
     actor: {
@@ -317,12 +327,12 @@ function calculateRealDamage(snapshot, rawRequest) {
   };
   return {
     ruleset: {
-      id: compatibility.ruleset.id,
-      cobblemonVersion: compatibility.ruleset.cobblemonVersion,
-      showdownVersion: compatibility.ruleset.showdownVersion,
+      id: catalog.ruleset.id,
+      cobblemonVersion: catalog.ruleset.cobblemonVersion,
+      showdownVersion: catalog.ruleset.showdownVersion,
       calcVersion: CALC_VERSION,
       adapterVersion: ADAPTER_VERSION,
-      sourceSha256: {...compatibility.ruleset.sourceSha256},
+      sourceSha256: {...catalog.ruleset.sourceSha256},
     },
     snapshot: {
       capturedAt: snapshot.capturedAt,
