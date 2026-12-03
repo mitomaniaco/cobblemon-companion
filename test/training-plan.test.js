@@ -100,6 +100,14 @@ describe('plano de treino até o level cap', () => {
     expect(gardevoir.evs.stats?.spa.max).toBeGreaterThan(gardevoir.evs.stats?.spa.now ?? 0);
   });
 
+  it('golpes ideais entram no papel quando a perspectiva existe', async () => {
+    // Pikachu tem ideais físicos e especiais; o golpe do próprio tipo (Elétrico) desempata para o lado especial.
+    const mon = individual('pikachu', 24, ['thundershock', 'electroball', 'quickattack', 'slam']);
+    const [member] = (await run([mon], {useful: ['cobblemon:irontail', 'cobblemon:thunderbolt']})).members;
+    expect(member.evs.role).toBe('atacante-especial');
+    expect(member.evs.suggestedEvs.spa).toBe(252);
+  });
+
   it('fontes de EV excluem o próprio membro, raro, nível alto e condição especial; sem evYields, lista vazia', async () => {
     const [member] = (await run([individual('gardevoir', 20, ['psychic'])])).members;
     const slugs = member.evs.sources.map((source) => source.speciesId);

@@ -148,8 +148,17 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
             const species = speciesOf(individual, member.speciesId);
             const currentX = scale.x(member.level);
             const hasNext = member.next.kind !== 'mantém';
-            const nextX = scale.x(member.next.level);
-            const pins = placePins(memberPins(member, scale));
+            const evolvedNow = member.next.kind === 'item' || (member.next.kind === 'evolui' && member.next.level <= member.level);
+            const nextX = hasNext ? (evolvedNow ? Math.min(97, currentX + 9) : scale.x(member.next.level)) : currentX;
+            const pins = placePins(
+              memberPins(member, scale),
+              hasNext
+                ? [
+                    {x: currentX, halfWidth: 5},
+                    {x: nextX, halfWidth: 6},
+                  ]
+                : [{x: currentX, halfWidth: 5}],
+            );
             const rowTint = {
               '--c1': typeColorVar(species.types[0] ?? null),
               '--c2': typeColorVar(species.types[1] ?? species.types[0] ?? null),
@@ -190,11 +199,24 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                         <span className={styles.art}>
                           <PokemonArtwork speciesId={member.next.speciesId} formId={member.next.formId} variant="fill" />
                         </span>
-                        <b data-overlap="ok">{member.next.level}</b>
+                        <b data-overlap="ok">
+                          {member.next.kind === 'item' ? (
+                            <span data-tooltip={itemLabel(member.next.itemId)}>
+                              <ItemIcon itemDexId={dexId(member.next.itemId)} />
+                            </span>
+                          ) : (
+                            member.next.level
+                          )}
+                        </b>
                       </span>
                     )}
                     {pins.map((pin) => (
-                      <span key={pin.id} className={styles.pin} style={{left: `${pin.x}%`, top: `${50 + pin.row * 42}%`}} data-overlap="ok">
+                      <span
+                        key={pin.id}
+                        className={styles.pin}
+                        style={{left: `${pin.x}%`, top: `${pin.row === 0 ? 50 : pin.row === -1 ? -10 : 110}%`}}
+                        data-overlap="ok"
+                      >
                         <MoveTag moveId={pin.ideal.moveId} />
                       </span>
                     ))}
@@ -283,7 +305,7 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                     <span>{STAT_LABEL[key]}</span>
                     <span className={styles.statBar}>
                       {value !== null && <i style={{width: `${Math.min(100, (value / scaleMax) * 100)}%`}} />}
-                      {value !== null && max !== null && max > value && (
+                      {isRecommended && value !== null && max !== null && max > value && (
                         <em
                           style={{
                             left: `${Math.min(100, (value / scaleMax) * 100)}%`,
@@ -302,7 +324,7 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
               <header>
                 <h4>Como treinar {stat === null ? 'o atributo' : STAT_LABEL[stat]}</h4>
                 <span>
-                  {currentEv ?? '—'}
+                  {stat !== null && stats !== null ? stats[stat].now : '—'}
                   <ArrowRight aria-hidden="true" />
                   <b>{stat !== null && stats !== null ? stats[stat].max : '—'}</b>
                 </span>

@@ -24,18 +24,26 @@ const LIMITS = Object.freeze([
   'As fontes de EV são espécies comuns com spawn natural conhecido até o nível de referência; encontros raros, eventos e condições especiais ficam de fora.',
 ]);
 
-/** Papel do membro: ataque pelo lado em que seus golpes e atributos mais pesam, velocidade ou resistência. */
-function roleOf(individual, known, compatibility = COMPATIBILITY) {
+/** Papel do membro: ataque pelo lado em que os golpes equipados e os ideais do guia mais pesam (físicos contra especiais), com os aprendidos só quando não há ideais; velocidade ou resistência pelos atributos base. */
+function roleOf(individual, known, compatibility = COMPATIBILITY, useful = null) {
   const species = generation.species.get(calc.toID(lookup(compatibility.species, individual.speciesId)?.name ?? ''));
   if (!species) return null;
   const base = species.baseStats;
   let physical = 0;
   let special = 0;
-  for (const id of [...known.equipped, ...known.learned]) {
-    if (!Object.hasOwn(compatibility.moves, id)) continue;
-    const category = generation.moves.get(calc.toID(compatibility.moves[id].name))?.category;
-    if (category === 'Physical') physical += 1;
-    else if (category === 'Special') special += 1;
+  const counts = new Set();
+  const ideals = useful === null ? [] : [...useful];
+  const moves = [...known.equipped, ...(ideals.length > 0 ? ideals : known.learned)];
+  const types = species.types ?? [];
+  for (const id of moves) {
+    if (counts.has(id) || !Object.hasOwn(compatibility.moves, id)) continue;
+    counts.add(id);
+    const move = generation.moves.get(calc.toID(compatibility.moves[id].name));
+    if (!move) continue;
+    // Golpe do próprio tipo pesa mais: Pikachu tem ideais físicos e especiais, mas os elétricos são especiais.
+    const weight = types.includes(move.type) ? 1.5 : 1;
+    if (move.category === 'Physical') physical += weight;
+    else if (move.category === 'Special') special += weight;
   }
   const side = physical !== special ? (physical > special ? 'atk' : 'spa') : base.atk >= base.spa ? 'atk' : 'spa';
   const offense = base[side];
@@ -130,9 +138,9 @@ function evSources(individual, suggested, context) {
   return sources;
 }
 
-function evPlanOf(individual, known, context) {
+function evPlanOf(individual, known, context, useful = null) {
   const compatibility = context.compatibility ?? COMPATIBILITY;
-  const profile = roleOf(individual, known, compatibility);
+  const profile = roleOf(individual, known, compatibility, useful);
   const {current, unknown} = currentEvsOf(individual);
   if (!profile) {
     return {
@@ -195,7 +203,7 @@ function memberPlan(individual, useful, levelCap, capOrigin, data, context) {
   const compatibility = context.compatibility ?? COMPATIBILITY;
   const known = knownMoves(individual, compatibility);
   const base = {uuid: individual.uuid, speciesId: individual.speciesId, level: individual.level, levelCap, capOrigin};
-  const evs = evPlanOf(individual, known, context);
+  const evs = evPlanOf(individual, known, context, useful);
   if (!Number.isSafeInteger(individual.level)) {
     return {...base, targetLevel: null, targetNote: 'nível não capturado', moves: [], evs};
   }
@@ -246,7 +254,7 @@ async function buildTrainingPlan({snapshot, request, data, checkpoint = async ()
   return {
     members,
     assumptions: [
-      'O papel de cada membro vem dos atributos base e dos golpes que ele conhece (físicos contra especiais).',
+      'O papel de cada membro vem dos atributos base e dos golpes equipados mais os ideais do guia (físicos contra especiais); os aprendidos só entram sem ideais.',
       'EVs sugeridos são o total desejado por atributo (252 por atributo, 510 no total), não o que falta somar.',
       'Os golpes marcados como úteis são os que o guia recomendou para o objetivo.',
       'As fontes de EV são as espécies comuns do modpack que rendem o atributo; o app não sabe quais você já derrotou.',

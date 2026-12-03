@@ -38,13 +38,22 @@ export function trailScale(levels: readonly number[], horizon: number): TrailSca
 }
 
 export type PinPlacement = {id: string; x: number; row: -1 | 0 | 1};
+export type PinObstacle = {x: number; halfWidth: number};
 
-/** Distribui os pinos em até três alturas: dois pinos a menos de 6% um do outro nunca ficam na mesma linha. */
-export function placePins<T extends {id: string; x: number}>(pins: readonly T[]): Array<T & {row: -1 | 0 | 1}> {
+/**
+ * Distribui os pinos em até três alturas: dois pinos a menos de 6% um do outro nunca ficam na mesma linha.
+ * Pino cuja coluna cruza a caixa de uma arte (por exemplo o anel do membro atual ou da evolução) sobe ou desce.
+ */
+export function placePins<T extends {id: string; x: number}>(
+  pins: readonly T[],
+  obstacles: readonly PinObstacle[] = [],
+): Array<T & {row: -1 | 0 | 1}> {
   const placed: Array<T & {row: -1 | 0 | 1}> = [];
+  const coversArt = (x: number) => obstacles.some((obstacle) => Math.abs(obstacle.x - x) < obstacle.halfWidth);
   for (const pin of [...pins].sort((left, right) => left.x - right.x)) {
-    const free = ([0, -1, 1] as const).find((row) => placed.every((other) => other.row !== row || Math.abs(other.x - pin.x) >= PIN_GAP));
-    placed.push({...pin, row: free ?? 0});
+    const rows = coversArt(pin.x) ? ([-1, 1] as const) : ([0, -1, 1] as const);
+    const free = rows.find((row) => placed.every((other) => other.row !== row || Math.abs(other.x - pin.x) >= PIN_GAP));
+    placed.push({...pin, row: free ?? rows[0] ?? 0});
   }
   return placed;
 }
@@ -100,6 +109,7 @@ export function recommendedStats(evs: TrainingEvPlan | null): TrainingStatKey[] 
   return (Object.entries(evs.suggestedEvs) as Array<[TrainingStatKey, number]>)
     .filter(([, value]) => value >= 100)
     .sort((left, right) => right[1] - left[1])
+    .slice(0, 2)
     .map(([stat]) => stat);
 }
 

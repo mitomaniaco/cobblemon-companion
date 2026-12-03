@@ -43,6 +43,20 @@ describe('placePins', () => {
   });
 });
 
+describe('placePins com artes', () => {
+  it('pino na coluna de uma arte sobe ou desce e dois pinos não usam a mesma linha', () => {
+    const placed = placePins(
+      [
+        {id: 'a', x: 48},
+        {id: 'b', x: 51},
+      ],
+      [{x: 50, halfWidth: 5}],
+    );
+    expect(placed.every((pin) => pin.row !== 0)).toBe(true);
+    expect(placed[0].row).not.toBe(placed[1].row);
+  });
+});
+
 describe('growthMoveChanges', () => {
   const evolution = {
     uuid: 'a',
