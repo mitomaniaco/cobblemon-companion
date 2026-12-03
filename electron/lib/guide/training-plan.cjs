@@ -19,15 +19,15 @@ const LIMITS = Object.freeze([
 const NO_YIELD_REASON = 'o rendimento de EV por espécie (evYield) ainda não está nos dados do jogo, então não há espécies para treinar EVs';
 
 /** Papel do membro: ataque pelo lado em que seus golpes e atributos mais pesam, velocidade ou resistência. */
-function roleOf(individual, known) {
-  const species = generation.species.get(calc.toID(lookup(COMPATIBILITY.species, individual.speciesId)?.name ?? ''));
+function roleOf(individual, known, compatibility = COMPATIBILITY) {
+  const species = generation.species.get(calc.toID(lookup(compatibility.species, individual.speciesId)?.name ?? ''));
   if (!species) return null;
   const base = species.baseStats;
   let physical = 0;
   let special = 0;
   for (const id of [...known.equipped, ...known.learned]) {
-    if (!Object.hasOwn(COMPATIBILITY.moves, id)) continue;
-    const category = generation.moves.get(calc.toID(COMPATIBILITY.moves[id].name))?.category;
+    if (!Object.hasOwn(compatibility.moves, id)) continue;
+    const category = generation.moves.get(calc.toID(compatibility.moves[id].name))?.category;
     if (category === 'Physical') physical += 1;
     else if (category === 'Special') special += 1;
   }
@@ -62,8 +62,8 @@ function currentEvsOf(individual) {
   return {current, unknown};
 }
 
-function evPlanOf(individual, known) {
-  const profile = roleOf(individual, known);
+function evPlanOf(individual, known, compatibility = COMPATIBILITY) {
+  const profile = roleOf(individual, known, compatibility);
   const {current, unknown} = currentEvsOf(individual);
   if (!profile) {
     return {
@@ -106,23 +106,23 @@ function evPlanOf(individual, known) {
   };
 }
 
-function movesOnTheWay(data, individual, target, useful) {
+function movesOnTheWay(data, individual, target, useful, compatibility = COMPATIBILITY) {
   const output = [];
   const seen = new Set();
   for (const move of learnsetOf(data, individual.speciesId, individual.formId)?.levelUp ?? []) {
     if (move.level <= individual.level || move.level > target || seen.has(move.moveId)) continue;
     const isUseful = useful.has(move.moveId);
-    if (!isUseful && !Object.hasOwn(COMPATIBILITY.moves, move.moveId)) continue;
+    if (!isUseful && !Object.hasOwn(compatibility.moves, move.moveId)) continue;
     seen.add(move.moveId);
     output.push({moveId: move.moveId, level: move.level, useful: isUseful});
   }
   return output.sort((left, right) => left.level - right.level || (left.moveId < right.moveId ? -1 : 1));
 }
 
-function memberPlan(individual, useful, levelCap, capOrigin, data) {
-  const known = knownMoves(individual);
+function memberPlan(individual, useful, levelCap, capOrigin, data, compatibility = COMPATIBILITY) {
+  const known = knownMoves(individual, compatibility);
   const base = {uuid: individual.uuid, speciesId: individual.speciesId, level: individual.level, levelCap, capOrigin};
-  const evs = evPlanOf(individual, known);
+  const evs = evPlanOf(individual, known, compatibility);
   if (!Number.isSafeInteger(individual.level)) {
     return {...base, targetLevel: null, targetNote: 'nível não capturado', moves: [], evs};
   }
@@ -134,7 +134,7 @@ function memberPlan(individual, useful, levelCap, capOrigin, data) {
     ...base,
     targetLevel: levelCap,
     targetNote: `subir do nível ${individual.level} até o cap ${levelCap} (informado)`,
-    moves: movesOnTheWay(data, individual, levelCap, useful),
+    moves: movesOnTheWay(data, individual, levelCap, useful, compatibility),
     evs,
   };
 }
@@ -144,6 +144,7 @@ function memberPlan(individual, useful, levelCap, capOrigin, data) {
  * Cap desconhecido não gera alvo; EV desconhecido não vira zero.
  */
 async function buildTrainingPlan({snapshot, request, data, checkpoint = async () => {}}) {
+  const compatibility = data?.compatibility ?? COMPATIBILITY;
   const team = request.team;
   if (!Array.isArray(team) || team.length < 1 || team.length > MAX_TEAM) throw new Error(`o time precisa ter de 1 a ${MAX_TEAM} membros`);
   const levelCap = request.levelCap ?? null;
@@ -160,7 +161,7 @@ async function buildTrainingPlan({snapshot, request, data, checkpoint = async ()
     seen.add(member.uuid);
     const individual = snapshot.individuals.find((candidate) => candidate.uuid === member.uuid);
     if (!individual) throw new Error(`membro ${member.uuid} não está no snapshot atual`);
-    members.push(memberPlan(individual, new Set(member.usefulMoveIds ?? []), levelCap, capOrigin, data));
+    members.push(memberPlan(individual, new Set(member.usefulMoveIds ?? []), levelCap, capOrigin, data, compatibility));
   }
   return {
     members,

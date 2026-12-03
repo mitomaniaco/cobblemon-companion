@@ -333,15 +333,93 @@ function readConfiguredPlayerUuid(configPath = DEFAULT_CONFIG_PATH) {
   }
 }
 
+/** Lê o `packId` do perfil ativo em `config.json`. Retorna `DEFAULT_PACK_ID` quando o arquivo não existe ou omite `packId`. */
+function readConfiguredPackId(configPath = DEFAULT_CONFIG_PATH) {
+  let raw;
+  try {
+    const stat = fs.statSync(configPath);
+    if (!stat.isFile() || stat.size > MAX_CONFIG_BYTES) return DEFAULT_PACK_ID;
+    raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  } catch {
+    return DEFAULT_PACK_ID;
+  }
+  try {
+    const {profile} = extractActiveProfile(raw);
+    return profile.packId;
+  } catch {
+    if (isRecord(raw) && typeof raw.packId === 'string' && PACK_ID_PATTERN.test(raw.packId)) return raw.packId;
+    return DEFAULT_PACK_ID;
+  }
+}
+
+/** Lista perfis declarados em `config.json` sem expor caminhos, nomes de mundo ou UUIDs. */
+function listConfiguredProfiles(configPath = DEFAULT_CONFIG_PATH) {
+  let raw;
+  try {
+    const stat = fs.statSync(configPath);
+    if (!stat.isFile() || stat.size > MAX_CONFIG_BYTES) return {activeProfileId: null, profiles: []};
+    raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  } catch {
+    return {activeProfileId: null, profiles: []};
+  }
+  if (!isRecord(raw) || !isRecord(raw.profiles)) return {activeProfileId: null, profiles: []};
+  try {
+    const {activeProfileId} = extractActiveProfile(raw);
+    const profiles = Object.entries(raw.profiles).map(([id, entry]) => {
+      const checked = assertProfileConfig(entry);
+      const label = typeof entry.label === 'string' && entry.label.trim().length > 0 ? entry.label.trim() : id;
+      return {id, label, packId: checked.packId, isActive: id === activeProfileId};
+    });
+    return {activeProfileId, profiles};
+  } catch {
+    return {activeProfileId: null, profiles: []};
+  }
+}
+
+/** Alterna o `activeProfileId` em `config.json` de forma atômica, sem tocar em nenhum save. */
+function selectConfiguredProfile(configPath = DEFAULT_CONFIG_PATH, profileId = '') {
+  if (typeof profileId !== 'string' || !PROFILE_ID_PATTERN.test(profileId)) {
+    fail('ERR_IMPORT_CONFIG', 'O perfil escolhido é inválido.');
+  }
+  let raw;
+  try {
+    const stat = fs.statSync(configPath);
+    if (!stat.isFile() || stat.size > MAX_CONFIG_BYTES) throw new Error();
+    raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  } catch {
+    fail('ERR_IMPORT_CONFIG', 'Não foi possível ler o config.json para trocar de perfil.');
+  }
+  if (!isRecord(raw) || !isRecord(raw.profiles) || !Object.hasOwn(raw.profiles, profileId)) {
+    fail('ERR_IMPORT_CONFIG', 'O perfil escolhido não existe no config.json.');
+  }
+  assertProfileConfig(raw.profiles[profileId]);
+  const nextConfig = {...raw, activeProfileId: profileId};
+  const tempPath = `${configPath}.${crypto.randomBytes(8).toString('hex')}.tmp`;
+  try {
+    fs.writeFileSync(tempPath, `${JSON.stringify(nextConfig, null, 2)}\n`, {flag: 'wx', mode: 0o600});
+    fs.renameSync(tempPath, configPath);
+  } catch {
+    try {
+      fs.rmSync(tempPath, {force: true});
+    } catch {}
+    fail('ERR_IMPORT_CONFIG', 'Não foi possível salvar o perfil escolhido na configuração local.');
+  }
+  return {activeProfileId: profileId, packId: assertProfileConfig(raw.profiles[profileId]).packId};
+}
+
 module.exports = {
   DEFAULT_CONFIG_PATH,
+  DEFAULT_PACK_ID,
   MAX_CONFIG_BYTES,
   MAX_PROPERTIES_BYTES,
   UUID_PATTERN,
   PlayerImportError,
   extractActiveProfile,
+  listConfiguredProfiles,
   locateSaveSource,
+  readConfiguredPackId,
   readConfiguredPlayerUuid,
   readStableSource,
   sameObservation,
+  selectConfiguredProfile,
 };

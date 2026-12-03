@@ -143,10 +143,10 @@ function resolveProgressSourcePaths(options = {}) {
  * arquivo de advancements registram as derrotas de verdade. Cada conquista concluída vale pelo menos uma vitória contra
  * cada treinador que ela lista (derrotar qualquer um deles a concluiu). Sem o arquivo de conquistas versionado, nada muda.
  */
-function mergeAdvancementDefeats(result, parsed) {
+function mergeAdvancementDefeats(result, parsed, loadAdvancements = loadDefeatAdvancements) {
   let known;
   try {
-    known = loadDefeatAdvancements();
+    known = loadAdvancements();
   } catch {
     return;
   }
@@ -176,6 +176,9 @@ function readGuideProgressFromConfig(options = {}) {
     pikaStar: Object.fromEntries(REGIONS.map((region) => [region, null])),
     sources: [],
   };
+  const hasCampaign = options.pack?.meta?.capabilities?.campaign !== false;
+  const hasPikaStar = options.pack?.meta?.capabilities?.pikaStar !== false;
+  if (!hasCampaign && !hasPikaStar) return result;
   let paths;
   try {
     paths = resolveProgressSourcePaths(options);
@@ -184,52 +187,54 @@ function readGuideProgressFromConfig(options = {}) {
     return result;
   }
 
-  try {
-    const source = readStable(containedSource(paths.worldRoot, paths.statsPath), MAX_SOURCE_BYTES, paths.worldRoot);
-    result.sources.push({kind: 'rct-stats', sha256: source.sha256});
+  if (hasCampaign) {
     try {
-      const raw =
-        source.bytes[0] === 0x1f && source.bytes[1] === 0x8b
-          ? zlib.gunzipSync(source.bytes, {maxOutputLength: MAX_NBT_BYTES})
-          : source.bytes;
-      if (raw.length > MAX_NBT_BYTES) throw new Error();
-      const data = parseNbt(raw)?.data;
-      if (!isRecord(data)) throw new Error();
-      if (safeDataId(data.currentSeries)) result.currentSeries = data.currentSeries;
-      if (data.currentSeriesCompleted === 0 || data.currentSeriesCompleted === 1)
-        result.currentSeriesCompleted = data.currentSeriesCompleted === 1;
-      if (isRecord(data.completedSeries)) {
-        const ids = Object.keys(data.completedSeries);
-        if (ids.every(safeDataId)) result.completedSeries = ids;
-      }
-      if (isRecord(data.progressDefeats)) {
-        // O jogo grava a chave sem namespace (`leader_brock_019e`); o id canônico do guia é `rctmod:<chave>`.
-        // Uma entrada inválida torna o progresso inteiro desconhecido: contagem parcial poderia marcar etapa vencida errada.
-        const counts = {};
-        const defeated = [];
-        let valid = true;
-        for (const [key, raw] of Object.entries(data.progressDefeats)) {
-          const count = typeof raw === 'string' ? (/^\d{1,15}$/.test(raw) ? Number(raw) : Number.NaN) : raw;
-          if (!safeDataId(key) || !Number.isSafeInteger(count) || count < 0) {
-            valid = false;
-            break;
+      const source = readStable(containedSource(paths.worldRoot, paths.statsPath), MAX_SOURCE_BYTES, paths.worldRoot);
+      result.sources.push({kind: 'rct-stats', sha256: source.sha256});
+      try {
+        const raw =
+          source.bytes[0] === 0x1f && source.bytes[1] === 0x8b
+            ? zlib.gunzipSync(source.bytes, {maxOutputLength: MAX_NBT_BYTES})
+            : source.bytes;
+        if (raw.length > MAX_NBT_BYTES) throw new Error();
+        const data = parseNbt(raw)?.data;
+        if (!isRecord(data)) throw new Error();
+        if (safeDataId(data.currentSeries)) result.currentSeries = data.currentSeries;
+        if (data.currentSeriesCompleted === 0 || data.currentSeriesCompleted === 1)
+          result.currentSeriesCompleted = data.currentSeriesCompleted === 1;
+        if (isRecord(data.completedSeries)) {
+          const ids = Object.keys(data.completedSeries);
+          if (ids.every(safeDataId)) result.completedSeries = ids;
+        }
+        if (isRecord(data.progressDefeats)) {
+          // O jogo grava a chave sem namespace (`leader_brock_019e`); o id canônico do guia é `rctmod:<chave>`.
+          // Uma entrada inválida torna o progresso inteiro desconhecido: contagem parcial poderia marcar etapa vencida errada.
+          const counts = {};
+          const defeated = [];
+          let valid = true;
+          for (const [key, raw] of Object.entries(data.progressDefeats)) {
+            const count = typeof raw === 'string' ? (/^\d{1,15}$/.test(raw) ? Number(raw) : Number.NaN) : raw;
+            if (!safeDataId(key) || !Number.isSafeInteger(count) || count < 0) {
+              valid = false;
+              break;
+            }
+            const id = key.includes(':') ? key : `rctmod:${key}`;
+            Object.defineProperty(counts, id, {value: count, enumerable: true, writable: true, configurable: true});
+            if (count > 0) defeated.push(id);
           }
-          const id = key.includes(':') ? key : `rctmod:${key}`;
-          Object.defineProperty(counts, id, {value: count, enumerable: true, writable: true, configurable: true});
-          if (count > 0) defeated.push(id);
+          if (valid) {
+            result.victoryCounts = counts;
+            result.defeated = defeated;
+          }
         }
-        if (valid) {
-          result.victoryCounts = counts;
-          result.defeated = defeated;
-        }
+      } catch (error) {
+        if (error?.code === 'ERR_IMPORT_CHANGED') throw error;
+        /* The source hash remains available so the watcher can observe recovery. */
       }
     } catch (error) {
       if (error?.code === 'ERR_IMPORT_CHANGED') throw error;
-      /* The source hash remains available so the watcher can observe recovery. */
+      /* Missing or unreadable source leaves its fields unknown. */
     }
-  } catch (error) {
-    if (error?.code === 'ERR_IMPORT_CHANGED') throw error;
-    /* Missing or unreadable source leaves its fields unknown. */
   }
 
   try {
@@ -237,13 +242,15 @@ function readGuideProgressFromConfig(options = {}) {
     result.sources.push({kind: 'pika-advancements', sha256: source.sha256});
     const parsed = JSON.parse(source.bytes.toString('utf8'));
     if (!isRecord(parsed)) throw new Error();
-    for (const region of REGIONS) {
-      const advancement = parsed[`allthemons:${region}_pika_star`];
-      if (advancement === undefined) result.pikaStar[region] = false;
-      else if (isRecord(advancement) && isRecord(advancement.criteria) && typeof advancement.done === 'boolean')
-        result.pikaStar[region] = advancement.done;
+    if (hasPikaStar) {
+      for (const region of REGIONS) {
+        const advancement = parsed[`allthemons:${region}_pika_star`];
+        if (advancement === undefined) result.pikaStar[region] = false;
+        else if (isRecord(advancement) && isRecord(advancement.criteria) && typeof advancement.done === 'boolean')
+          result.pikaStar[region] = advancement.done;
+      }
     }
-    mergeAdvancementDefeats(result, parsed);
+    if (hasCampaign) mergeAdvancementDefeats(result, parsed, options.pack?.loadDefeatAdvancements);
   } catch (error) {
     if (error?.code === 'ERR_IMPORT_CHANGED') throw error;
     /* Invalid or unreadable source leaves its fields unknown. */

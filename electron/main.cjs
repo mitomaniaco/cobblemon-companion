@@ -80,7 +80,8 @@ const {readPlayerSnapshotFromConfig, resolvePlayerSourcePaths, publicPlayerImpor
 const {createAutoRefresh} = require('./lib/auto-refresh.cjs');
 const {createSaveWatcher} = require('./lib/save-watcher.cjs');
 const {assertFreshSources, calculateRealDamage} = require('./lib/real-damage.cjs');
-const {loadGuideData} = require('./lib/guide/data.cjs');
+const {buildPackContext, getPack, resolveActivePackId} = require('./lib/pack-registry.cjs');
+const {listConfiguredProfiles, selectConfiguredProfile} = require('./lib/save-source.cjs');
 const {planPartySlots} = require('./lib/guide/party-order.cjs');
 const {readGuideProgressFromConfig, resolveProgressSourcePaths, publicProgressError} = require('./lib/progress.cjs');
 const {deriveProgressLevelCap} = require('./lib/guide/trainers.cjs');
@@ -92,6 +93,9 @@ const ORIGIN = `${PROTOCOL}://app`;
 const IPC_CALCULATE = 'companion:calculate';
 const IPC_REAL_DAMAGE = 'companion:calculate-real-damage';
 const IPC_CANCEL = 'companion:cancel';
+const IPC_READ_PACK_CONTEXT = 'companion:read-pack-context';
+const IPC_LIST_SAVE_PROFILES = 'companion:list-save-profiles';
+const IPC_SELECT_SAVE_PROFILE = 'companion:select-save-profile';
 const IPC_LIST_SAVE_ACCOUNTS = 'companion:list-save-accounts';
 const IPC_SELECT_SAVE_ACCOUNT = 'companion:select-save-account';
 const IPC_READ_PLAYER_SNAPSHOT = 'companion:read-player-snapshot';
@@ -406,6 +410,36 @@ function settleGuide(job, failure, result) {
   if (failure) job.reject(failure);
   else job.resolve(result);
 }
+function activePack() {
+  return getPack(resolveActivePackId({dataSource}));
+}
+function handleReadPackContext(event, ...args) {
+  requireSender(event);
+  if (args.length !== 0) throw new TypeError('A leitura do perfil ativo não aceita argumentos');
+  return buildPackContext(activePack().meta.id);
+}
+function handleListSaveProfiles(event, ...args) {
+  requireSender(event);
+  if (args.length !== 0) throw new TypeError('A lista de perfis não aceita argumentos');
+  if (dataSource === 'demo' || TRAINER_UI_TEST_MODE) return {activeProfileId: null, profiles: []};
+  return listConfiguredProfiles();
+}
+function handleSelectSaveProfile(event, id) {
+  requireSender(event);
+  if (dataSource === 'demo') throw new Error('Indisponível na demonstração');
+  if (TRAINER_UI_TEST_MODE) throw new Error('Troca de perfil indisponível no modo sintético');
+  const listed = listConfiguredProfiles();
+  const target = listed.profiles.find((profile) => profile.id === id);
+  if (!target) throw new TypeError('O perfil escolhido não existe no config.json.');
+  // Valida o pack antes de persistir a troca no config.json (fail-closed).
+  getPack(target.packId);
+  const selected = selectConfiguredProfile(undefined, id);
+  for (const job of [...guideJobs.values()]) settleGuide(job, new Error('O perfil de modpack foi trocado durante a montagem do guia'));
+  saveWatcher.stop();
+  progressWatcher.stop();
+  if (autoRefresh.enabled) autoRefresh.start();
+  return selected;
+}
 function handleGuideBuild(event, request) {
   requireSender(event);
   const {jobId, goal, levelCap, respectLevelCap, previousTeamUuids} = validateGuideRequest(request);
@@ -418,7 +452,8 @@ function handleGuideBuild(event, request) {
       throw new Error('Treinador sintético não encontrado');
     return applyLevelCapToFixture(structuredClone({...TRAINER_UI_GUIDE.result, goal}), goal, levelCap, respectLevelCap);
   }
-  return runGuideJob(jobId, {type: 'run', jobId, snapshot, goal, levelCap, respectLevelCap, previousTeamUuids});
+  const packId = activePack().meta.id;
+  return runGuideJob(jobId, {type: 'run', jobId, packId, snapshot, goal, levelCap, respectLevelCap, previousTeamUuids});
 }
 function validateBattlePlanRequest(request) {
   exactKeys(request, ['sources', 'trainerId', 'team', 'levelCap', 'respectLevelCap', 'jobId'], 'request');
@@ -458,7 +493,8 @@ function handleBattlePlanBuild(event, request) {
     if (plan.trainerId !== TRAINER_UI_GUIDE.battlePlan.trainer.id) throw new Error('Treinador sintético não encontrado');
     return structuredClone(TRAINER_UI_GUIDE.battlePlan);
   }
-  return runGuideJob(jobId, {type: 'run', task: 'battle-plan', jobId, snapshot, request: {sources: request.sources, ...plan}});
+  const packId = activePack().meta.id;
+  return runGuideJob(jobId, {type: 'run', task: 'battle-plan', jobId, packId, snapshot, request: {sources: request.sources, ...plan}});
 }
 function validateEvolutionPlanRequest(request) {
   exactKeys(request, ['sources', 'team', 'levelCap', 'jobId'], 'request');
@@ -488,9 +524,10 @@ function handleEvolutionPlanBuild(event, request) {
   const snapshot = readSnapshotForRenderer();
   assertFreshSources(request.sources, snapshot.sources);
   if (TRAINER_UI_TEST_MODE) return structuredClone({...TRAINER_UI_GUIDE.evolutionPlan, levelCap: plan.levelCap});
-  return runGuideJob(jobId, {type: 'run', task: 'evolution-plan', jobId, snapshot, request: {sources: request.sources, ...plan}});
+  const packId = activePack().meta.id;
+  return runGuideJob(jobId, {type: 'run', task: 'evolution-plan', jobId, packId, snapshot, request: {sources: request.sources, ...plan}});
 }
-function validateCapturePlanRequest(request) {
+function validateCapturePlanRequest(request, pack = null) {
   exactKeys(request, ['sources', 'goal', 'teamUuids', 'gapOpponentIds', 'pikaStar', 'jobId'], 'request');
   const {goal} = validateGuideRequest({sources: request.sources, goal: request.goal, jobId: request.jobId});
   const uuids = (value, name, max) => {
@@ -505,10 +542,12 @@ function validateCapturePlanRequest(request) {
   const teamUuids = uuids(request.teamUuids, 'teamUuids', 6);
   const gapOpponentIds = uuids(request.gapOpponentIds, 'gapOpponentIds', 30);
   const regions = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea'];
-  exactKeys(request.pikaStar, regions, 'request.pikaStar');
+  const hasPikaStar = pack?.meta?.capabilities?.pikaStar !== false;
+  const rawPika = request.pikaStar ?? (hasPikaStar ? undefined : {});
+  exactKeys(rawPika, regions, 'request.pikaStar');
   const pikaStar = Object.fromEntries(
     regions.map((region) => {
-      const status = request.pikaStar[region];
+      const status = Object.hasOwn(rawPika, region) ? rawPika[region] : hasPikaStar ? undefined : null;
       if (status !== true && status !== false && status !== null)
         throw new TypeError(`request.pikaStar.${region} precisa ser verdadeiro, falso ou null`);
       return [region, status];
@@ -519,11 +558,19 @@ function validateCapturePlanRequest(request) {
 }
 function handleCapturePlanBuild(event, request) {
   requireSender(event);
-  const {jobId, plan} = validateCapturePlanRequest(request);
+  const pack = activePack();
+  const {jobId, plan} = validateCapturePlanRequest(request, pack);
   const snapshot = readSnapshotForRenderer();
   assertFreshSources(request.sources, snapshot.sources);
   if (TRAINER_UI_TEST_MODE) return structuredClone(TRAINER_UI_GUIDE.capturePlan);
-  return runGuideJob(jobId, {type: 'run', task: 'capture-plan', jobId, snapshot, request: {sources: request.sources, ...plan}});
+  return runGuideJob(jobId, {
+    type: 'run',
+    task: 'capture-plan',
+    jobId,
+    packId: pack.meta.id,
+    snapshot,
+    request: {sources: request.sources, ...plan},
+  });
 }
 function validateTrainingPlanRequest(request) {
   exactKeys(request, ['sources', 'team', 'levelCap', 'capOrigin', 'jobId'], 'request');
@@ -569,7 +616,8 @@ function handleTrainingPlanBuild(event, request) {
     }
     return result;
   }
-  return runGuideJob(jobId, {type: 'run', task: 'training-plan', jobId, snapshot, request: {sources: request.sources, ...plan}});
+  const packId = activePack().meta.id;
+  return runGuideJob(jobId, {type: 'run', task: 'training-plan', jobId, packId, snapshot, request: {sources: request.sources, ...plan}});
 }
 function runGuideJob(jobId, message) {
   return new Promise((resolve, reject) => {
@@ -601,7 +649,7 @@ function handleGuideTrainers(event, ...args) {
   requireSender(event);
   if (args.length !== 0) throw new TypeError('A lista de treinadores não aceita argumentos');
   if (TRAINER_UI_TEST_MODE) return structuredClone(TRAINER_UI_GUIDE.trainers);
-  return listGuideTrainers(loadGuideData());
+  return listGuideTrainers(activePack().loadGuideData());
 }
 function handleGuideTrainerDetail(event, ...args) {
   requireSender(event);
@@ -610,7 +658,7 @@ function handleGuideTrainerDetail(event, ...args) {
   const trainerId = args[0];
   if (TRAINER_UI_TEST_MODE && trainerId === TRAINER_UI_GUIDE.trainers[0].id) return structuredClone(TRAINER_UI_GUIDE.trainerDetail);
   if (TRAINER_UI_TEST_MODE && trainerId === TRAINER_UI_MATCHUPS.trainer.id) return structuredClone(TRAINER_UI_MATCHUPS.trainerDetail);
-  return guideTrainerDetail(loadGuideData(), trainerId);
+  return guideTrainerDetail(activePack().loadGuideData(), trainerId);
 }
 function handlePlayerAvatar(event, ...args) {
   requireSender(event);
@@ -622,13 +670,16 @@ function handlePlayerAvatar(event, ...args) {
   });
 }
 function guideDataForRenderer() {
-  return TRAINER_UI_TEST_MODE ? {trainers: TRAINER_UI_GUIDE.trainers, series: {}, campaign: TRAINER_UI_CAMPAIGN} : loadGuideData();
+  return TRAINER_UI_TEST_MODE
+    ? {trainers: TRAINER_UI_GUIDE.trainers, series: {}, campaign: TRAINER_UI_CAMPAIGN}
+    : activePack().loadGuideData();
 }
 function readProgressForRenderer() {
+  const pack = activePack();
   let progress;
   if (dataSource === 'demo') progress = loadDemoProgress();
-  else progress = TRAINER_UI_TEST_MODE ? structuredClone(TRAINER_UI_PROGRESS) : readGuideProgressFromConfig();
-  progress.levelCap = deriveProgressLevelCap(guideDataForRenderer().campaign, progress);
+  else progress = TRAINER_UI_TEST_MODE ? structuredClone(TRAINER_UI_PROGRESS) : readGuideProgressFromConfig({pack});
+  progress.levelCap = deriveProgressLevelCap(guideDataForRenderer().campaign, progress, pack.meta);
   return progress;
 }
 // Só a fonte real reatribui e reativa o monitor de progresso; na demonstração o watcher fica intocado.
@@ -670,7 +721,7 @@ function handleGuideNextGoal(event, ...args) {
 function handleRealDamageCalculation(event, request) {
   requireSender(event);
   const snapshot = readSnapshotForRenderer();
-  return {status: 'calculated', result: calculateRealDamage(snapshot, request)};
+  return {status: 'calculated', result: calculateRealDamage(snapshot, request, {compatibility: activePack().catalog})};
 }
 
 function notifySnapshotChanged(snapshot) {
@@ -686,6 +737,8 @@ const progressWatcher = TRAINER_UI_TEST_MODE
       watch: (file, listener) => fs.watch(file, listener),
       resolvePaths: () => {
         const paths = resolveProgressSourcePaths();
+        const {campaign, pikaStar} = activePack().meta.capabilities;
+        if (!campaign && !pikaStar) return {source0: paths.configPath};
         const insideWorld = (candidate) => {
           try {
             const real = fs.realpathSync(candidate);
@@ -941,6 +994,9 @@ function createWindow() {
   });
 }
 function installIpc() {
+  ipcMain.handle(IPC_READ_PACK_CONTEXT, handleReadPackContext);
+  ipcMain.handle(IPC_LIST_SAVE_PROFILES, handleListSaveProfiles);
+  ipcMain.handle(IPC_SELECT_SAVE_PROFILE, handleSelectSaveProfile);
   ipcMain.handle(IPC_LIST_SAVE_ACCOUNTS, handleListSaveAccounts);
   ipcMain.handle(IPC_SELECT_SAVE_ACCOUNT, handleSelectSaveAccount);
   ipcMain.handle(IPC_CALCULATE, handleCalculate);

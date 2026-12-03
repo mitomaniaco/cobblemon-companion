@@ -7,6 +7,7 @@ const {buildGuide} = require('./lib/guide/engine.cjs');
 const {withPartyPlan} = require('./lib/guide/party-order.cjs');
 const {buildTrainingPlan} = require('./lib/guide/training-plan.cjs');
 const {loadGuideData, loadSpawnData} = require('./lib/guide/data.cjs');
+const {getPack} = require('./lib/pack-registry.cjs');
 
 const cancelled = new Set();
 let running = null;
@@ -26,16 +27,20 @@ async function checkpoint(jobId) {
 }
 
 async function run(message) {
-  const {jobId, snapshot, goal, levelCap, respectLevelCap, previousTeamUuids, request, task} = message;
+  const {jobId, snapshot, goal, levelCap, respectLevelCap, previousTeamUuids, request, task, packId} = message;
   running = jobId;
   try {
-    const input = {snapshot, data: loadGuideData(), checkpoint: () => checkpoint(jobId)};
+    const pack = typeof packId === 'string' ? getPack(packId) : null;
+    const data = pack ? pack.loadGuideData() : loadGuideData();
+    const input = {snapshot, data, checkpoint: () => checkpoint(jobId)};
     let result;
     if (task === 'battle-plan') result = await buildBattlePlan({...input, request});
     else if (task === 'evolution-plan') result = await buildEvolutionPlan({...input, request});
     else if (task === 'training-plan') result = await buildTrainingPlan({...input, request});
-    else if (task === 'capture-plan') result = await buildCapturePlan({...input, data: {...input.data, spawns: loadSpawnData()}, request});
-    else {
+    else if (task === 'capture-plan') {
+      const spawns = pack ? pack.loadSpawnData() : loadSpawnData();
+      result = await buildCapturePlan({...input, data: {...data, spawns}, request});
+    } else {
       const guide = await buildGuide({
         ...input,
         goal,

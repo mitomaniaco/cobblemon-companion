@@ -20,7 +20,7 @@ function titleCase(id) {
     .replace(/[_#:-]+/g, ' ')
     .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
-const moveLabel = (moveId) => lookup(COMPATIBILITY.moves, moveId)?.name ?? titleCase(moveId);
+const moveLabel = (moveId, compatibility = COMPATIBILITY) => lookup(compatibility.moves, moveId)?.name ?? titleCase(moveId);
 const slugOf = (speciesId) => speciesId.replace(/^[^:]+:/, '');
 
 /** `nome(chave=valor chave2=valor2)` em partes. Sem parênteses, `nome=valor` (requiredContext). */
@@ -67,7 +67,7 @@ function requirementOf(part, ctx) {
     case 'has_move': {
       const moveId = `cobblemon:${calc.toID(args.move ?? '')}`;
       const status = !ctx.movesKnown ? 'não verificado' : ctx.known.includes(moveId) ? 'cumprido' : 'pendente';
-      return {requirement: {kind: 'golpe', text: `conhecer ${moveLabel(moveId)}`, status}};
+      return {requirement: {kind: 'golpe', text: `conhecer ${moveLabel(moveId, ctx.compatibility)}`, status}};
     }
     case 'has_move_type': {
       const type = args.type ?? '';
@@ -119,9 +119,12 @@ function parseVariant(evolution, ctx) {
   return {requirements, minLevel, droppable};
 }
 
-function reachOf(minLevel, levelCap, level) {
+function reachOf(minLevel, levelCap, level, hasLevelCap = true) {
   if (minLevel === null) return {withinCap: null, reachText: 'sem exigência de nível; depende dos requisitos não verificados'};
-  if (levelCap === null) return {withinCap: null, reachText: 'o app não conhece o level cap; alcance não verificado'};
+  if (levelCap === null) {
+    if (!hasLevelCap) return {withinCap: null, reachText: level >= minLevel ? `nível ${minLevel} já atingido` : `exige nível ${minLevel}`};
+    return {withinCap: null, reachText: 'o app não conhece o level cap; alcance não verificado'};
+  }
   if (minLevel <= levelCap) {
     return {
       withinCap: true,
@@ -143,16 +146,16 @@ function levelMap(learnset, aboveLevel) {
 }
 
 /** Golpes que a forma atual aprende adiante por nível e que mudam, somem ou chegam antes se evoluir. */
-function moveChangesOf(data, individual, evolution, useful) {
+function moveChangesOf(data, individual, evolution, useful, compatibility = COMPATIBILITY) {
   const {level} = individual;
   const current = levelMap(learnsetOf(data, individual.speciesId, individual.formId), level);
   const evolved = levelMap(learnsetOf(data, evolution.to, evolution.toFormId), level);
   const changes = [];
   for (const [moveId, before] of current) {
     const isUseful = useful.has(moveId);
-    if (!isUseful && !Object.hasOwn(COMPATIBILITY.moves, moveId)) continue;
+    if (!isUseful && !Object.hasOwn(compatibility.moves, moveId)) continue;
     const after = evolved.get(moveId) ?? null;
-    const name = moveLabel(moveId);
+    const name = moveLabel(moveId, compatibility);
     let kind = null;
     let note = null;
     if (after === null) {
@@ -176,6 +179,8 @@ function moveChangesOf(data, individual, evolution, useful) {
 }
 
 function memberPlan(individual, useful, levelCap, data) {
+  const compatibility = data?.compatibility ?? COMPATIBILITY;
+  const hasLevelCap = data?.pack?.capabilities?.levelCap !== false;
   const base = {uuid: individual.uuid, speciesId: individual.speciesId, formId: individual.formId, level: individual.level};
   const blocked = (reason) => ({...base, status: 'bloqueado', blockedReason: reason, options: []});
   if (individual.formId === 'unknown') return blocked('forma desconhecida: não dá para saber quais evoluções valem');
@@ -183,12 +188,13 @@ function memberPlan(individual, useful, levelCap, data) {
   const evolutions = evolutionsOf(data, individual.speciesId, individual.formId);
   if (!evolutions)
     return blocked(individual.formId === 'normal' ? 'espécie sem dados de evolução' : `forma ${individual.formId} sem dados de evolução`);
-  const known = knownMoves(individual);
+  const known = knownMoves(individual, compatibility);
   const ctx = {
     level: individual.level,
     nature: individual.observed?.nature ?? null,
     known: [...known.equipped, ...known.learned],
     movesKnown: individual.equippedMovesKnown === true && individual.learnedMovesKnown === true,
+    compatibility,
   };
   const options = [];
   const seen = new Set();
@@ -203,8 +209,8 @@ function memberPlan(individual, useful, levelCap, data) {
       toFormId: evolution.toFormId,
       method: evolution.method,
       requirements: variant.requirements,
-      ...reachOf(variant.minLevel, levelCap, individual.level),
-      moveChanges: moveChangesOf(data, individual, evolution, useful),
+      ...reachOf(variant.minLevel, levelCap, individual.level, hasLevelCap),
+      moveChanges: moveChangesOf(data, individual, evolution, useful, compatibility),
     });
   }
   return {...base, status: options.length > 0 ? 'evolui' : 'sem-evolução', blockedReason: null, options};

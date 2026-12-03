@@ -1,0 +1,193 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const calcPackage = require('@smogon/calc/package.json');
+const {DEFAULT_CONFIG_PATH, DEFAULT_PACK_ID, readConfiguredPackId} = require('./save-source.cjs');
+
+const CALC_VERSION = '0.11.0';
+const PACKS_ROOT = path.resolve(__dirname, '../../data/packs');
+const CAPABILITY_KEYS = Object.freeze(['campaign', 'levelCap', 'pikaStar', 'catchLevelRule']);
+const VALID_LOADERS = new Set(['neoforge', 'forge', 'fabric']);
+
+/** Allowlist explícita de perfis revisados e versionados. Perfil fora desta lista é recusado (fail-closed). */
+const REGISTERED_PACK_IDS = Object.freeze(['all-the-mons']);
+
+const packCache = new Map();
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readJson(filePath, label) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    throw new Error(`Perfil de modpack: não foi possível ler ${label}`);
+  }
+}
+
+function validatePackDescriptor(raw, expectedId, packDir) {
+  if (!isRecord(raw) || raw.schemaVersion !== 1) throw new Error(`Perfil ${expectedId}: schemaVersion inválido`);
+  if (raw.id !== expectedId) throw new Error(`Perfil ${expectedId}: id divergente no pack.json`);
+  for (const field of ['name', 'minecraftVersion', 'cobblemonVersion', 'showdownVersion', 'rulesetId']) {
+    if (typeof raw[field] !== 'string' || raw[field].trim().length === 0) {
+      throw new Error(`Perfil ${expectedId}: campo ${field} ausente ou inválido`);
+    }
+  }
+  if (!VALID_LOADERS.has(raw.loader)) throw new Error(`Perfil ${expectedId}: loader não suportado`);
+  if (raw.primarySeries !== null && (typeof raw.primarySeries !== 'string' || raw.primarySeries.trim().length === 0)) {
+    throw new Error(`Perfil ${expectedId}: primarySeries inválido`);
+  }
+  if (!isRecord(raw.capabilities)) throw new Error(`Perfil ${expectedId}: capabilities ausente`);
+  for (const key of CAPABILITY_KEYS) {
+    if (typeof raw.capabilities[key] !== 'boolean') throw new Error(`Perfil ${expectedId}: capabilities.${key} precisa ser booleano`);
+  }
+  for (const key of Object.keys(raw.capabilities)) {
+    if (!CAPABILITY_KEYS.includes(key)) throw new Error(`Perfil ${expectedId}: capability não suportada (${key})`);
+  }
+  const pathsRaw = isRecord(raw.paths) ? raw.paths : {};
+  const resolveRel = (rel, fallback) => path.resolve(packDir, typeof rel === 'string' && rel.length > 0 ? rel : fallback);
+  const paths = Object.freeze({
+    catalog: resolveRel(pathsRaw.catalog, 'combat-compatibility.json'),
+    compatDir: resolveRel(pathsRaw.compatDir, 'compat'),
+    guideDir: resolveRel(pathsRaw.guideDir, 'guide'),
+    spawnsDir: resolveRel(pathsRaw.spawnsDir, 'spawns'),
+  });
+  const meta = Object.freeze({
+    id: raw.id,
+    name: raw.name,
+    minecraftVersion: raw.minecraftVersion,
+    loader: raw.loader,
+    cobblemonVersion: raw.cobblemonVersion,
+    showdownVersion: raw.showdownVersion,
+    rulesetId: raw.rulesetId,
+    primarySeries: raw.primarySeries,
+    capabilities: Object.freeze({...raw.capabilities}),
+  });
+  return {meta, paths};
+}
+
+function validateCatalog(catalog, meta) {
+  if (calcPackage.version !== CALC_VERSION) {
+    throw new Error(`Real damage requires @smogon/calc ${CALC_VERSION}`);
+  }
+  if (
+    !isRecord(catalog) ||
+    catalog.schemaVersion !== 2 ||
+    !isRecord(catalog.ruleset) ||
+    catalog.ruleset.calcVersion !== CALC_VERSION ||
+    catalog.ruleset.id !== meta.rulesetId
+  ) {
+    throw new Error(`Catálogo de compatibilidade do perfil ${meta.id} não corresponde ao ruleset revisado`);
+  }
+  return catalog;
+}
+
+function loadPackFromDisk(packId, packsRoot = PACKS_ROOT, allowedIds = REGISTERED_PACK_IDS) {
+  if (typeof packId !== 'string' || !allowedIds.includes(packId)) {
+    throw new Error(`Perfil de modpack não suportado ou não revisado: ${String(packId)}`);
+  }
+  const packDir = path.join(packsRoot, packId);
+  const raw = readJson(path.join(packDir, 'pack.json'), `pack.json (${packId})`);
+  const {meta, paths} = validatePackDescriptor(raw, packId, packDir);
+  const catalog = validateCatalog(readJson(paths.catalog, `catálogo (${packId})`), meta);
+
+  let guideCache = null;
+  let spawnCache = null;
+  let advancementsCache = null;
+  let textsCache = null;
+
+  const loadGuideData = () => {
+    if (guideCache) return guideCache;
+    const read = (name) => readJson(path.join(paths.guideDir, `${name}.json`), `${name}.json (${packId})`);
+    guideCache = {
+      trainers: read('trainers'),
+      series: read('series'),
+      campaign: read('campaign'),
+      learnsets: read('learnsets'),
+      evolutions: read('evolutions'),
+      forms: read('forms'),
+      compatibility: catalog,
+      pack: meta,
+    };
+    return guideCache;
+  };
+  const loadSpawnData = () => {
+    if (spawnCache) return spawnCache;
+    const read = (name) => readJson(path.join(paths.spawnsDir, `${name}.json`), `${name}.json (${packId})`);
+    spawnCache = {pools: read('spawn-pools'), biomes: read('biomes'), rules: read('capture-rules')};
+    return spawnCache;
+  };
+  const loadDefeatAdvancements = () => {
+    if (advancementsCache) return advancementsCache;
+    advancementsCache = readJson(path.join(paths.guideDir, 'advancements.json'), `advancements.json (${packId})`);
+    return advancementsCache;
+  };
+  const loadTexts = () => {
+    if (textsCache) return textsCache;
+    textsCache = readJson(path.join(paths.guideDir, 'texts.json'), `texts.json (${packId})`);
+    return textsCache;
+  };
+
+  return {meta, paths, catalog, loadGuideData, loadSpawnData, loadDefeatAdvancements, loadTexts};
+}
+
+function getPack(packId = DEFAULT_PACK_ID, options = {}) {
+  const packsRoot = options.packsRoot || PACKS_ROOT;
+  const allowedIds = options.allowedIds || REGISTERED_PACK_IDS;
+  if (packsRoot === PACKS_ROOT && allowedIds === REGISTERED_PACK_IDS) {
+    const cached = packCache.get(packId);
+    if (cached) return cached;
+    const loaded = loadPackFromDisk(packId, packsRoot, allowedIds);
+    packCache.set(packId, loaded);
+    return loaded;
+  }
+  return loadPackFromDisk(packId, packsRoot, allowedIds);
+}
+
+function listAvailablePacks(options = {}) {
+  const allowedIds = options.allowedIds || REGISTERED_PACK_IDS;
+  return allowedIds.map((id) => {
+    const {meta} = getPack(id, options);
+    return {id: meta.id, name: meta.name};
+  });
+}
+
+function resolveActivePackId({configPath = DEFAULT_CONFIG_PATH, dataSource = 'save'} = {}) {
+  if (dataSource === 'demo') return DEFAULT_PACK_ID;
+  return readConfiguredPackId(configPath);
+}
+
+/** Contexto público do perfil ativo para o renderer (metadados, capacidades, catálogo, campanha e textos). */
+function buildPackContext(packId = DEFAULT_PACK_ID, options = {}) {
+  const pack = getPack(packId, options);
+  const guide = pack.loadGuideData();
+  const texts = pack.loadTexts();
+  return {
+    pack: pack.meta,
+    availablePacks: listAvailablePacks(options),
+    catalog: {
+      ruleset: {
+        id: pack.catalog.ruleset.id,
+        cobblemonVersion: pack.catalog.ruleset.cobblemonVersion,
+        showdownVersion: pack.catalog.ruleset.showdownVersion,
+        calcVersion: pack.catalog.ruleset.calcVersion,
+      },
+      species: pack.catalog.species,
+      moves: pack.catalog.moves,
+      items: pack.catalog.items,
+      abilities: pack.catalog.abilities,
+      natures: pack.catalog.natures,
+    },
+    campaign: guide.campaign,
+    texts,
+  };
+}
+
+module.exports = {
+  buildPackContext,
+  getPack,
+  listAvailablePacks,
+  resolveActivePackId,
+};

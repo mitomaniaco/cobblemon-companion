@@ -70,14 +70,14 @@ function cobblemonItemId(showdownId, name) {
   return `cobblemon:${slug}`;
 }
 
-function heldItemKey(heldItem) {
+function heldItemKey(heldItem, compatibility = COMPATIBILITY) {
   if (typeof heldItem !== 'string' || !heldItem.startsWith('cobblemon:')) return null;
   const key = heldItem.slice('cobblemon:'.length).replace(/_/g, '');
-  return Object.hasOwn(COMPATIBILITY.items, key) ? key : null;
+  return Object.hasOwn(compatibility.items, key) ? key : null;
 }
 
-function itemName(key) {
-  return key === null ? '' : COMPATIBILITY.items[key].name;
+function itemName(key, compatibility = COMPATIBILITY) {
+  return key === null ? '' : compatibility.items[key].name;
 }
 
 // --- Matchup ---------------------------------------------------------------------------------------------------
@@ -146,9 +146,9 @@ const EFFECTIVENESS_STEPS = new Set([0, 0.25, 0.5, 1, 2, 4]);
  * do golpe; null quando a tabela não explica o resultado (golpe de dano fixo ou de tabela própria, ou tabela dizendo ×0
  * com dano — Scrappy contra Ghost).
  */
-function effectivenessOf(detail, moveId, defender) {
+function effectivenessOf(detail, moveId, defender, compatibility = COMPATIBILITY) {
   if (detail.moveCategory === 'Status') return null;
-  const name = toId(COMPATIBILITY.moves[moveId].name);
+  const name = toId(compatibility.moves[moveId].name);
   if (detail.max === 0 && !ZERO_DAMAGE_NOT_IMMUNITY.has(name)) return 0;
   if (TYPE_CHART_OVERRIDE_MOVES.has(name)) return null;
   const chart = generation.types.get(toId(detail.moveType));
@@ -159,14 +159,14 @@ function effectivenessOf(detail, moveId, defender) {
 }
 
 /** Faixa de dano (% do HP do alvo, HP cheio, sem crítico) e eficácia de cada golpe contra um adversário. */
-function damagePercents(pokemon, opponentPokemon, moveIds) {
+function damagePercents(pokemon, opponentPokemon, moveIds, compatibility = COMPATIBILITY) {
   return moveIds.map((moveId) => {
-    const detail = damageDetail(pokemon, opponentPokemon, COMPATIBILITY.moves[moveId].name);
+    const detail = damageDetail(pokemon, opponentPokemon, compatibility.moves[moveId].name);
     return {
       moveId,
       minPercent: roundOne((detail.min / detail.targetHP) * 100),
       maxPercent: roundOne((detail.max / detail.targetHP) * 100),
-      effectiveness: effectivenessOf(detail, moveId, opponentPokemon),
+      effectiveness: effectivenessOf(detail, moveId, opponentPokemon, compatibility),
     };
   });
 }
@@ -180,10 +180,10 @@ function theirBestPercents(opponents, pokemon) {
   });
 }
 
-function ourPercentTable(opponents, pokemon, moveIds) {
+function ourPercentTable(opponents, pokemon, moveIds, compatibility = COMPATIBILITY) {
   const table = new Map();
   for (const moveId of moveIds) {
-    const name = COMPATIBILITY.moves[moveId].name;
+    const name = compatibility.moves[moveId].name;
     table.set(
       moveId,
       opponents.map((opponent) => averagePercent(pokemon, opponent.pokemon, name)),
@@ -232,12 +232,12 @@ function combinations(items, size) {
 
 // --- Item e golpes de um indivíduo -----------------------------------------------------------------------------
 
-function stabItemKey(profile, moveIds, table) {
+function stabItemKey(profile, moveIds, table, compatibility = COMPATIBILITY) {
   const speciesTypes = generation.species.get(toId(profile.species.name))?.types ?? [];
   let bestType = null;
   let bestTotal = -1;
   for (const moveId of moveIds) {
-    const type = generation.moves.get(toId(COMPATIBILITY.moves[moveId].name))?.type;
+    const type = generation.moves.get(toId(compatibility.moves[moveId].name))?.type;
     if (!type || !speciesTypes.includes(type)) continue;
     const total = table.get(moveId).reduce((sum, value) => sum + value, 0);
     if (total > bestTotal) {
@@ -248,24 +248,24 @@ function stabItemKey(profile, moveIds, table) {
   return bestType ? (TYPE_ITEMS[bestType] ?? null) : null;
 }
 
-function itemCandidates(profile, currentKey, moveIds, table) {
+function itemCandidates(profile, currentKey, moveIds, table, compatibility = COMPATIBILITY) {
   const keys = new Set(FIXED_ITEMS);
   if (generation.species.get(toId(profile.species.name))?.nfe) keys.add('eviolite');
-  const stab = stabItemKey(profile, moveIds, table);
+  const stab = stabItemKey(profile, moveIds, table, compatibility);
   if (stab) keys.add(stab);
   if (currentKey) keys.add(currentKey);
-  return [...keys].filter((key) => Object.hasOwn(COMPATIBILITY.items, key) && key !== currentKey);
+  return [...keys].filter((key) => Object.hasOwn(compatibility.items, key) && key !== currentKey);
 }
 
 /** Melhor conjunto de golpes e item para um indivíduo contra os adversários. */
-function optimizeMember(entry, opponents) {
+function optimizeMember(entry, opponents, compatibility = COMPATIBILITY) {
   const {individual, profile, known} = entry;
-  const currentKey = heldItemKey(individual.observed.heldItem);
-  const base = pokemonFromSpec({...profile, item: itemName(currentKey)});
+  const currentKey = heldItemKey(individual.observed.heldItem, compatibility);
+  const base = pokemonFromSpec({...profile, item: itemName(currentKey, compatibility)});
 
   const knownIds = [...new Set([...known.equipped, ...known.learned])];
-  const candidateIds = knownIds.filter((id) => Object.hasOwn(COMPATIBILITY.moves, id));
-  const baseTable = ourPercentTable(opponents, base, candidateIds);
+  const candidateIds = knownIds.filter((id) => Object.hasOwn(compatibility.moves, id));
+  const baseTable = ourPercentTable(opponents, base, candidateIds, compatibility);
   const total = (id) => baseTable.get(id).reduce((sum, value) => sum + value, 0);
   const pool = [...candidateIds].sort((left, right) => total(right) - total(left) || (left < right ? -1 : 1)).slice(0, CANDIDATE_POOL);
   const baseTheirs = theirBestPercents(opponents, base);
@@ -284,9 +284,9 @@ function optimizeMember(entry, opponents) {
   let pokemon = base;
   let table = baseTable;
   let theirs = baseTheirs;
-  for (const key of itemCandidates(profile, currentKey, chosen, baseTable)) {
-    const withItem = pokemonFromSpec({...profile, item: itemName(key)});
-    const itemTable = ourPercentTable(opponents, withItem, chosen);
+  for (const key of itemCandidates(profile, currentKey, chosen, baseTable, compatibility)) {
+    const withItem = pokemonFromSpec({...profile, item: itemName(key, compatibility)});
+    const itemTable = ourPercentTable(opponents, withItem, chosen, compatibility);
     const itemTheirs = theirBestPercents(opponents, withItem);
     const result = evaluateSet(itemTable, chosen, itemTheirs, opponents, withItem);
     if (result.score > evaluated.score + 1e-9) {
@@ -324,15 +324,15 @@ function routeLabel(route) {
 function roundOne(value) {
   return Math.round(value * 10) / 10;
 }
-function acquireSuggestions(result, opponents, data) {
+function acquireSuggestions(result, opponents, data, compatibility = COMPATIBILITY) {
   const {entry, chosen, pokemon, theirs, table} = result;
   const learnset = learnsetOf(data, entry.individual.speciesId, entry.individual.formId);
   if (!learnset) return [];
   const routes = learnsetRoutes(learnset, entry.individual.level);
   const knownIds = new Set([...result.known.equipped, ...result.known.learned]);
-  const candidates = [...routes.keys()].filter((id) => Object.hasOwn(COMPATIBILITY.moves, id) && !knownIds.has(id));
+  const candidates = [...routes.keys()].filter((id) => Object.hasOwn(compatibility.moves, id) && !knownIds.has(id));
   if (candidates.length === 0) return [];
-  const extra = ourPercentTable(opponents, pokemon, candidates);
+  const extra = ourPercentTable(opponents, pokemon, candidates, compatibility);
   const all = new Map([...table, ...extra]);
   const baseScore = result.evaluated.score;
   let keep = chosen;
@@ -358,8 +358,8 @@ function acquireSuggestions(result, opponents, data) {
   }
   suggestions.sort((left, right) => right.gainPercent - left.gainPercent || (left.moveId < right.moveId ? -1 : 1));
   return suggestions.slice(0, MAX_ACQUIRE).map((suggestion) => {
-    const name = COMPATIBILITY.moves[suggestion.moveId].name;
-    const replaced = suggestion.replacesMoveId ? COMPATIBILITY.moves[suggestion.replacesMoveId]?.name : null;
+    const name = compatibility.moves[suggestion.moveId].name;
+    const replaced = suggestion.replacesMoveId ? compatibility.moves[suggestion.replacesMoveId]?.name : null;
     const label = routeLabel(suggestion.route);
     const where = replaced ? `${name} (${label}) no lugar de ${replaced}` : `${name} (${label})`;
     return {...suggestion, reason: `${where} melhora o time em ${suggestion.gainPercent}%.`};
@@ -370,12 +370,12 @@ function acquireSuggestions(result, opponents, data) {
  * Pior caso de cada confronto: nosso menor dano contra o maior dano do adversário (o melhor golpe dele). "Segura" = entra na troca,
  * leva esse acerto e ainda vence; "age primeiro" = Speed efetiva maior.
  */
-function worstCase(result, opponents) {
+function worstCase(result, opponents, compatibility = COMPATIBILITY) {
   const ourSpeed = effectiveSpeed(result.pokemon);
   return opponents.map((opponent, index) => {
     let ourMin = 0;
     for (const moveId of result.chosen) {
-      ourMin = Math.max(ourMin, percentRange(result.pokemon, opponent.pokemon, COMPATIBILITY.moves[moveId].name).min);
+      ourMin = Math.max(ourMin, percentRange(result.pokemon, opponent.pokemon, compatibility.moves[moveId].name).min);
     }
     let theirMax = 0;
     let theirMove = null;
@@ -406,13 +406,13 @@ function threatsOf(results, opponentCount) {
 const stripNamespace = (id) => id.replace(/^[^:]+:/, '');
 
 /** Dicas de golpes de status que o membro já conhece, para adversários que ele não segura (no máximo `TIP_LIMIT`). */
-function tacticTips(result, opponents) {
+function tacticTips(result, opponents, compatibility = COMPATIBILITY) {
   const known = new Set([...result.known.equipped, ...result.known.learned].map(stripNamespace));
   const tips = [];
   for (let index = 0; index < opponents.length && tips.length < TIP_LIMIT; index += 1) {
     if (result.worst[index].holds) continue;
     const opponent = opponents[index];
-    const name = speciesName(opponent.speciesId);
+    const name = speciesName(opponent.speciesId, compatibility);
     const {types} = opponent.pokemon;
     const ability = toId(opponent.pokemon.ability ?? '');
     const {theirMove, faster} = result.worst[index];
@@ -515,32 +515,32 @@ function pickTeam(results, threats, previousTeamUuids = []) {
 
 // --- Saída -----------------------------------------------------------------------------------------------------
 
-function speciesName(speciesId) {
-  return lookup(COMPATIBILITY.species, speciesId)?.name ?? speciesId;
+function speciesName(speciesId, compatibility = COMPATIBILITY) {
+  return lookup(compatibility.species, speciesId)?.name ?? speciesId;
 }
 
-function memberReason(result, opponents) {
+function memberReason(result, opponents, compatibility = COMPATIBILITY) {
   const outcomes = result.evaluated.outcomes;
   const best = outcomes
     .map((outcome, index) => ({outcome, index}))
     .filter(({outcome}) => outcome.wins)
     .sort((left, right) => right.outcome.score - left.outcome.score || left.index - right.index)
-    .map(({index}) => speciesName(opponents[index].speciesId));
+    .map(({index}) => speciesName(opponents[index].speciesId, compatibility));
   const names = [...new Set(best)].slice(0, 2);
   const detail = names.length > 0 ? ` (melhor contra ${names.join(', ')})` : '';
   const holds = result.worst.filter((w) => w.holds).length;
   const fasterWins = result.worst.filter((w, index) => w.faster && outcomes[index].wins).length;
   const holdsText = holds > 0 ? ` e segura ${holds} na troca` : '';
   const fasterText = fasterWins > 0 ? ` Age primeiro em ${fasterWins} desses confrontos.` : '';
-  return `${speciesName(result.entry.individual.speciesId)} entra porque vence ${result.evaluated.wins} de ${opponents.length} adversários${holdsText}${detail}.${fasterText}`;
+  return `${speciesName(result.entry.individual.speciesId, compatibility)} entra porque vence ${result.evaluated.wins} de ${opponents.length} adversários${holdsText}${detail}.${fasterText}`;
 }
 
-function itemSummary(result) {
+function itemSummary(result, compatibility = COMPATIBILITY) {
   const heldItem = result.entry.individual.observed.heldItem;
   if (result.chosenItem === result.currentKey) {
     return {id: heldItem, status: heldItem === null ? 'nenhum' : 'tem', reason: 'Mantém o item atual.'};
   }
-  const name = itemName(result.chosenItem);
+  const name = itemName(result.chosenItem, compatibility);
   const id = cobblemonItemId(result.chosenItem, name);
   return {
     id,
@@ -552,13 +552,13 @@ function itemSummary(result) {
   };
 }
 
-function memberMoves(result) {
+function memberMoves(result, compatibility = COMPATIBILITY) {
   const equipped = new Set(result.known.equipped);
   const moves = result.chosen.map((id) => ({id, evaluated: true, source: equipped.has(id) ? 'equipado' : 'aprendido'}));
   // Slots que sobram mantêm os golpes equipados que o catálogo não cobre; eles não entram no cálculo.
   for (const id of result.known.equipped) {
     if (moves.length >= MAX_MOVES) break;
-    if (!Object.hasOwn(COMPATIBILITY.moves, id) && !moves.some((move) => move.id === id)) {
+    if (!Object.hasOwn(compatibility.moves, id) && !moves.some((move) => move.id === id)) {
       moves.push({id, evaluated: false, source: 'equipado'});
     }
   }
@@ -595,8 +595,8 @@ function prepareOpponents(plan, assumptions) {
  * Level cap do RCT contra treinador: o treinador só luta se NENHUM Pokémon da party passa do cap (`TrainerMob#canBattleAgainst`;
  * Issue #142). Por isso, em objetivo de treinador com cap conhecido, quem passa do cap sai do time. PvE geral não aplica o cap.
  */
-function applyLevelCap({eligible, excluded}, goal, levelCap, individuals, assumptions, respectLevelCap = true) {
-  if (goal.kind !== 'trainer') return {eligible, excluded, overCapEntries: []};
+function applyLevelCap({eligible, excluded}, goal, levelCap, individuals, assumptions, respectLevelCap = true, hasLevelCap = true) {
+  if (goal.kind !== 'trainer' || !hasLevelCap) return {eligible, excluded, overCapEntries: []};
   if (!Number.isSafeInteger(levelCap)) {
     assumptions.push(
       'O level cap não foi informado e não foi considerado: o time pode conter Pokémon acima do cap, que o treinador do RCT não aceita enfrentar.',
@@ -651,20 +651,36 @@ async function buildGuide({
   previousTeamUuids = [],
   checkpoint = async () => {},
 }) {
+  const compatibility = data?.compatibility ?? COMPATIBILITY;
+  const hasLevelCap = data?.pack?.capabilities?.levelCap !== false;
+  const primarySeries = data?.pack && Object.hasOwn(data.pack, 'primarySeries') ? data.pack.primarySeries : undefined;
   const assumptions = [];
   const individuals = snapshot.individuals;
   const referenceLevel = referenceLevelOf(individuals, assumptions);
   const plan =
-    goal.kind === 'trainer' ? trainerOpponents(data.trainers, goal.trainerId) : pveOpponents(data.trainers, data.series, referenceLevel);
+    goal.kind === 'trainer'
+      ? trainerOpponents(data.trainers, goal.trainerId, {compatibility})
+      : pveOpponents(data.trainers, data.series, referenceLevel, {
+          compatibility,
+          ...(primarySeries !== undefined ? {primarySeries} : {}),
+        });
   const opponents = prepareOpponents(plan, assumptions);
 
-  const assessed = assessEligibility(individuals);
-  const {eligible, excluded, overCapEntries} = applyLevelCap(assessed, goal, levelCap, individuals, assumptions, respectLevelCap);
+  const assessed = assessEligibility(individuals, compatibility);
+  const {eligible, excluded, overCapEntries} = applyLevelCap(
+    assessed,
+    goal,
+    levelCap,
+    individuals,
+    assumptions,
+    respectLevelCap,
+    hasLevelCap,
+  );
   const results = [];
   for (const entry of eligible) {
     await checkpoint();
-    const optimized = optimizeMember(entry, opponents);
-    optimized.worst = worstCase(optimized, opponents);
+    const optimized = optimizeMember(entry, opponents, compatibility);
+    optimized.worst = worstCase(optimized, opponents, compatibility);
     results.push(optimized);
   }
   const threats = threatsOf(results, opponents.length);
@@ -682,9 +698,9 @@ async function buildGuide({
       uuid: individual.uuid,
       speciesId: individual.speciesId,
       level: individual.level,
-      reason: memberReason(result, opponents),
-      moves: memberMoves(result),
-      item: itemSummary(result),
+      reason: memberReason(result, opponents, compatibility),
+      moves: memberMoves(result, compatibility),
+      item: itemSummary(result, compatibility),
       matchups: result.evaluated.outcomes.map((outcome, index) => ({
         opponentId: opponents[index].id,
         outcome: outcome.wins ? 'vence' : 'perde',
@@ -693,10 +709,10 @@ async function buildGuide({
         ourTurns: outcome.ourTurns,
         theirTurns: outcome.theirTurns,
         moveId: outcome.moveId,
-        damage: damagePercents(result.pokemon, opponents[index].pokemon, result.chosen),
+        damage: damagePercents(result.pokemon, opponents[index].pokemon, result.chosen, compatibility),
       })),
-      acquire: acquireSuggestions(result, opponents, data),
-      tips: tacticTips(result, opponents),
+      acquire: acquireSuggestions(result, opponents, data, compatibility),
+      tips: tacticTips(result, opponents, compatibility),
     });
   }
 

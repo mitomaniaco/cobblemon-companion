@@ -7,6 +7,15 @@ const bridge = {
   calculate: (request) => ipcRenderer.invoke('companion:calculate', request),
   calculateRealDamage: (request) => ipcRenderer.invoke('companion:calculate-real-damage', request),
   cancel: (jobId) => ipcRenderer.invoke('companion:cancel', {jobId}),
+  readPackContext: (...args) => {
+    if (args.length !== 0) return Promise.reject(new TypeError('A leitura do perfil ativo não aceita argumentos'));
+    return ipcRenderer.invoke('companion:read-pack-context');
+  },
+  listSaveProfiles: (...args) => {
+    if (args.length !== 0) return Promise.reject(new TypeError('A lista de perfis não aceita argumentos'));
+    return ipcRenderer.invoke('companion:list-save-profiles');
+  },
+  selectSaveProfile: (id) => ipcRenderer.invoke('companion:select-save-profile', id),
   readPlayerSnapshot: (...args) => {
     if (args.length !== 0) return Promise.reject(new TypeError('A leitura do snapshot não aceita argumentos'));
     return ipcRenderer.invoke('companion:read-player-snapshot');

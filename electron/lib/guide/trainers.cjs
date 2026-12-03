@@ -3,32 +3,49 @@
 const PRIMARY_SERIES = 'radicalred';
 const NEXT_GOAL_REASON = 'Sem progresso legível; sugestão pelo nível da sua party.';
 
-function seriesOf(seriesData, trainerId) {
-  if (seriesData[PRIMARY_SERIES]?.trainerIds.includes(trainerId)) return PRIMARY_SERIES;
+function primarySeriesOf(pack) {
+  return pack && Object.hasOwn(pack, 'primarySeries') ? pack.primarySeries : PRIMARY_SERIES;
+}
+
+function seriesOf(seriesData, trainerId, primarySeries = PRIMARY_SERIES) {
+  if (primarySeries && seriesData[primarySeries]?.trainerIds.includes(trainerId)) return primarySeries;
   for (const [name, series] of Object.entries(seriesData)) if (series.trainerIds.includes(trainerId)) return name;
   return null;
 }
 
-function summary(trainer, seriesData) {
+function trainerMaxLevel(trainer) {
+  return Math.max(0, ...trainer.team.map((member) => member.level));
+}
+
+function summary(trainer, seriesData, primarySeries = PRIMARY_SERIES) {
   return {
     id: trainer.id,
     name: trainer.name,
     format: trainer.format,
     teamSize: trainer.team.length,
-    maxLevel: Math.max(0, ...trainer.team.map((member) => member.level)),
-    series: seriesOf(seriesData, trainer.id),
+    maxLevel: trainerMaxLevel(trainer),
+    series: seriesOf(seriesData, trainer.id, primarySeries),
   };
 }
 
-/** Treinadores como objetivo: radicalred primeiro, na ordem da campanha; os demais depois, por nome e id. */
-function listGuideTrainers({trainers, series}) {
+/** Treinadores como objetivo: série principal primeiro na ordem da campanha; sem série principal, ordena por nível, nome e id. */
+function listGuideTrainers({trainers, series, pack}) {
+  const primarySeries = primarySeriesOf(pack);
+  if (!primarySeries) {
+    return [...trainers]
+      .sort(
+        (left, right) =>
+          trainerMaxLevel(left) - trainerMaxLevel(right) || left.name.localeCompare(right.name) || (left.id < right.id ? -1 : 1),
+      )
+      .map((trainer) => summary(trainer, series, null));
+  }
   const byId = new Map(trainers.map((trainer) => [trainer.id, trainer]));
-  const campaign = (series[PRIMARY_SERIES]?.order ?? []).map((id) => byId.get(id)).filter(Boolean);
+  const campaign = (series[primarySeries]?.order ?? []).map((id) => byId.get(id)).filter(Boolean);
   const inCampaign = new Set(campaign.map((trainer) => trainer.id));
   const rest = trainers
     .filter((trainer) => !inCampaign.has(trainer.id))
     .sort((left, right) => left.name.localeCompare(right.name) || (left.id < right.id ? -1 : 1));
-  return [...campaign, ...rest].map((trainer) => summary(trainer, series));
+  return [...campaign, ...rest].map((trainer) => summary(trainer, series, primarySeries));
 }
 
 function stageIsDefeated(stage, victoryCounts) {
@@ -123,28 +140,55 @@ function isRecord(value) {
 
 /**
  * Próximo objetivo usa campaign.json quando a série e progressDefeats estão disponíveis; caso contrário mantém
- * a sugestão pelo nível da party para compatibilidade com mundos sem progresso legível.
+ * a sugestão pelo nível da party para compatibilidade com mundos sem progresso legível ou sem campanha ativa.
  */
-function guideNextGoal({trainers, series, campaign = {}}, partyMaxLevel, progress = null) {
-  const byProgress = progressGoal(campaign, progress);
-  if (byProgress) return byProgress.goal;
+function guideNextGoal({trainers, series, campaign = {}, pack}, partyMaxLevel, progress = null) {
+  const hasCampaign = pack?.capabilities?.campaign !== false;
+  const primarySeries = primarySeriesOf(pack);
+  if (hasCampaign) {
+    const byProgress = progressGoal(campaign, progress);
+    if (byProgress) return byProgress.goal;
+  }
   if (!Number.isSafeInteger(partyMaxLevel)) {
     return {trainerId: null, basis: 'nível', reason: 'Sem indivíduo na party para sugerir um objetivo pelo nível.'};
   }
-  const byId = new Map(trainers.map((trainer) => [trainer.id, trainer]));
-  for (const id of series[PRIMARY_SERIES]?.order ?? []) {
-    const trainer = byId.get(id);
-    if (trainer?.format !== 'singles') continue;
-    if (summary(trainer, series).maxLevel >= partyMaxLevel) return {trainerId: id, basis: 'nível', reason: NEXT_GOAL_REASON};
+  if (primarySeries) {
+    const byId = new Map(trainers.map((trainer) => [trainer.id, trainer]));
+    for (const id of series[primarySeries]?.order ?? []) {
+      const trainer = byId.get(id);
+      if (trainer?.format !== 'singles') continue;
+      if (summary(trainer, series, primarySeries).maxLevel >= partyMaxLevel)
+        return {trainerId: id, basis: 'nível', reason: NEXT_GOAL_REASON};
+    }
+    return {
+      trainerId: null,
+      basis: 'nível',
+      reason: `Nenhum treinador singles da campanha ${primarySeries} alcança o nível da sua party.`,
+    };
+  }
+  const singles = trainers
+    .filter((trainer) => trainer.format === 'singles')
+    .sort(
+      (left, right) =>
+        trainerMaxLevel(left) - trainerMaxLevel(right) || left.name.localeCompare(right.name) || (left.id < right.id ? -1 : 1),
+    );
+  const match = singles.find((trainer) => trainerMaxLevel(trainer) >= partyMaxLevel);
+  if (match) {
+    return {
+      trainerId: match.id,
+      basis: 'nível',
+      reason: hasCampaign ? NEXT_GOAL_REASON : 'Sugestão pelo nível da sua party.',
+    };
   }
   return {
     trainerId: null,
     basis: 'nível',
-    reason: 'Nenhum treinador singles da campanha radicalred alcança o nível da sua party.',
+    reason: 'Nenhum treinador singles alcança o nível da sua party.',
   };
 }
 
-function deriveProgressLevelCap(campaign, progress) {
+function deriveProgressLevelCap(campaign, progress, pack = null) {
+  if (pack?.capabilities?.levelCap === false) return null;
   const result = progressGoal(campaign, progress);
   return result?.progress.levelCap ?? null;
 }

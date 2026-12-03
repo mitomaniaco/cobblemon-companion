@@ -420,11 +420,11 @@ export type CapturePlanRequest = {
   goal: GuideGoal;
   /** Uuids do time de 6 do guia; indivíduos fora dele podem aparecer como cobertura já possuída. */
   teamUuids: string[];
-  /** `GuideProgress.pikaStar`, com valor desconhecido representado por `null`. */
-  pikaStar: Record<GuideProgressRegion, boolean | null>;
+  /** `GuideProgress.pikaStar`, com valor desconhecido representado por `null`; pode ser `{}` quando o modpack não usa Pika Star. */
+  pikaStar: Partial<Record<GuideProgressRegion, boolean | null>>;
   /** `GuideResult.opponents[].id` dos adversários que nenhum membro do time vence. */
   gapOpponentIds: string[];
-  /** Identificador opcional para cancelar com `cancel(jobId)`. */
+  /** Identificador opcional para cancelar a construção com `cancel(jobId)`. */
   jobId?: string;
 };
 
@@ -622,12 +622,102 @@ export type SaveAccountList = {
   mostRecentlyWrittenAccountId: string | null;
 };
 
+export type PackCapabilities = {
+  campaign: boolean;
+  levelCap: boolean;
+  pikaStar: boolean;
+  catchLevelRule: boolean;
+};
+
+export type PackMeta = {
+  id: string;
+  name: string;
+  minecraftVersion: string;
+  loader: 'neoforge' | 'forge' | 'fabric';
+  cobblemonVersion: string;
+  showdownVersion: string;
+  rulesetId: string;
+  primarySeries: string | null;
+  capabilities: PackCapabilities;
+};
+
+export type PackCatalogSummary = {
+  ruleset: {id: string; cobblemonVersion: string; showdownVersion: string; calcVersion: string};
+  species: Record<
+    string,
+    {name: string; abilities: string[]; forms?: Record<string, {name: string; aspects: string[]; abilities: string[]}>}
+  >;
+  moves: Record<string, {name: string; firstTurnOnly?: boolean; selfDestruct?: boolean}>;
+  items: Record<string, {name: string}>;
+  abilities: Record<string, string>;
+  natures: Record<string, string>;
+};
+
+export type PackCampaignVariant = {
+  id: string;
+  format: 'singles' | 'doubles';
+  maxLevel: number;
+  teamSize: number;
+  optional: boolean;
+};
+
+export type PackCampaignStage = {
+  stageId: string;
+  name: string;
+  type: string;
+  order: number;
+  requires: string[];
+  capBefore?: number | null;
+  capAfter?: number | null;
+  capUnknownReason?: string | null;
+  ambiguous: boolean;
+  ambiguousReason: string | null;
+  variants: PackCampaignVariant[];
+};
+
+export type PackCampaignSeries = {
+  levelCapRule?: {initialLevelCap?: number | null};
+  stages: PackCampaignStage[];
+  optionalTrainerIds: string[];
+};
+
+export type PackTexts = {
+  moves: Record<string, {pp: number | null; accuracy: number | null; description: string | null}>;
+  abilities: Record<string, string>;
+};
+
+export type PackContext = {
+  pack: PackMeta;
+  availablePacks: Array<{id: string; name: string}>;
+  catalog: PackCatalogSummary;
+  campaign: Record<string, PackCampaignSeries>;
+  texts: PackTexts;
+};
+
+export type SaveProfile = {
+  id: string;
+  label: string;
+  packId: string;
+  isActive: boolean;
+};
+
+export type SaveProfileList = {
+  activeProfileId: string | null;
+  profiles: SaveProfile[];
+};
+
 type RealDamageResponse = {status: 'calculated'; result: RealDamageResult};
 
 export type CompanionApi = {
   calculate(request: ComparisonRequest): Promise<FlowResponse>;
   calculateRealDamage(request: RealDamageRequest): Promise<RealDamageResponse>;
   cancel(jobId: string): Promise<{status: string; jobId: string}>;
+  /** Contexto do modpack ativo (metadados, capacidades, catálogo compatível, campanha e textos). */
+  readPackContext(): Promise<PackContext>;
+  /** Perfis configurados em `config.json` (sem caminhos locais, nomes de mundo ou UUIDs). */
+  listSaveProfiles(): Promise<SaveProfileList>;
+  /** Troca o perfil ativo em `config.json`, reinicia observadores e invalida cálculos do perfil anterior. */
+  selectSaveProfile(id: string): Promise<{activeProfileId: string; packId: string}>;
   /** Lista a conta selecionada e entradas do usercache com o mesmo nome; duplicadas sem saves aparecem selectable=false. */
   listSaveAccounts(): Promise<SaveAccountList>;
   /** Persiste a escolha explícita; depois chame readPlayerSnapshot() para atualizar o snapshot. */
