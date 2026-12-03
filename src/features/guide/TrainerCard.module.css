@@ -1989,6 +1989,30 @@ button.answerRow:hover {
   --badge: var(--color-error);
 }
 
+.dockFaces {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.dockFace {
+  display: grid;
+  width: calc(2.2 * var(--u));
+  height: calc(2.2 * var(--u));
+  margin-left: calc(-0.45 * var(--u));
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-sunken);
+  box-shadow: 0 0 0 calc(0.12 * var(--u)) var(--color-surface);
+  overflow: hidden;
+}
+
+.dockFace figure,
+.dockFace img {
+  width: 100%;
+  height: 100%;
+}
+
 @media (forced-colors: active) {
   .dockRoot .dockTab {
     border: 1px solid ButtonText;

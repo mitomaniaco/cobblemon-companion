@@ -1,6 +1,6 @@
 ﻿import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
-import {ArrowFatLinesUp, Barbell, CaretDown, Crosshair, Sword, Target, UsersThree, type Icon} from '@phosphor-icons/react';
+import {CaretDown, Crosshair, Sword, Target, TrendUp, UsersThree, type Icon} from '@phosphor-icons/react';
 import {ListBox, ListBoxItem, type Key, type Selection} from 'react-aria-components';
 import {itemLabel} from '../../domain/catalog-labels';
 import {dexId, moveDisplay, speciesDisplay} from '../../domain/dex';
@@ -635,8 +635,7 @@ const DOCK_TABS: ReadonlyArray<{key: GuideTab; label: string; Icon: Icon}> = [
   {key: 'team', label: 'Equipe', Icon: UsersThree},
   {key: 'moves', label: 'Golpes', Icon: Crosshair},
   {key: 'battle', label: 'Plano de batalha', Icon: Sword},
-  {key: 'evolutions', label: 'Evoluções', Icon: ArrowFatLinesUp},
-  {key: 'training', label: 'Treino até o cap', Icon: Barbell},
+  {key: 'growth', label: 'Evoluir e treinar', Icon: TrendUp},
   {key: 'captures', label: 'Capturas', Icon: Target},
 ];
 
@@ -644,12 +643,10 @@ function ToolDock({
   tool,
   onToolChange,
   status,
-  hasLevelCap,
 }: {
   tool: GuideTab;
   onToolChange(tab: GuideTab): void;
   status: Record<GuideTab, GuideToolStatus>;
-  hasLevelCap: boolean;
 }) {
   const disabledKeys = DOCK_TABS.filter((entry) => status[entry.key].disabledReason !== undefined).map((entry) => entry.key);
   return (
@@ -662,22 +659,34 @@ function ToolDock({
       <TabList className={styles.dock} aria-label="Ferramentas do guia">
         {DOCK_TABS.map(({key, label, Icon: TabIcon}) => {
           const entry = status[key];
-          const tabLabel = key === 'training' && !hasLevelCap ? 'Treino e EVs' : label;
           return (
-            <Tab key={key} id={key} className={styles.dockTab} aria-label={tabLabel} data-tool={key}>
+            <Tab key={key} id={key} className={styles.dockTab} aria-label={label} data-tool={key}>
               <span className={styles.dockIcon}>
                 <TabIcon aria-hidden="true" weight="bold" />
               </span>
               <span className={styles.dockText}>
-                <strong className={styles.dockTitle}>{tabLabel}</strong>
-                <span className={styles.dockSub} data-tooltip={entry.disabledReason}>
-                  {entry.disabledReason ?? entry.subtitle}
-                </span>
+                <strong className={styles.dockTitle}>{label}</strong>
+                {entry.subtitle !== '' && (
+                  <span className={styles.dockSub} data-tooltip={entry.disabledReason}>
+                    {entry.disabledReason ?? entry.subtitle}
+                  </span>
+                )}
               </span>
-              {entry.badge && !entry.disabledReason && (
-                <span className={styles.dockBadge} data-tone={entry.badge.tone}>
-                  {entry.badge.text}
+              {entry.artwork && !entry.disabledReason ? (
+                <span className={styles.dockFaces} aria-hidden="true">
+                  {entry.artwork.map((artwork) => (
+                    <span key={`${artwork.speciesId}-${artwork.formId}`} className={styles.dockFace}>
+                      <PokemonArtwork speciesId={artwork.speciesId} formId={artwork.formId} variant="fill" />
+                    </span>
+                  ))}
                 </span>
+              ) : (
+                entry.badge &&
+                !entry.disabledReason && (
+                  <span className={styles.dockBadge} data-tone={entry.badge.tone}>
+                    {entry.badge.text}
+                  </span>
+                )
               )}
             </Tab>
           );
@@ -716,7 +725,6 @@ export function TrainerCard({
   demoWorldName,
 }: TrainerCardProps) {
   const hasCampaign = pack.capabilities.campaign && Object.keys(campaign).length > 0;
-  const hasLevelCap = pack.capabilities.levelCap;
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [progressOpen, setProgressOpen] = useState(false);
   const [view, setView] = useState<CardView>(() => (hasCampaign ? 'campaign' : 'search'));
@@ -1510,7 +1518,7 @@ export function TrainerCard({
         </section>
       )}
 
-      <ToolDock tool={tool} onToolChange={onToolChange} status={toolStatus} hasLevelCap={hasLevelCap} />
+      <ToolDock tool={tool} onToolChange={onToolChange} status={toolStatus} />
       <Dialog isOpen={noticesOpen} onOpenChange={setNoticesOpen} title="Avisos do guia">
         {notices.body}
       </Dialog>

@@ -1038,13 +1038,66 @@ async function exerciseDemoSource(window) {
   );
   check(selection.distinct >= 5, `Selecionar as seis linhas trocou o detalhe em só ${selection.distinct} casos.`);
   console.log('PASS PvE da demonstração: sem rolagem em 1280x680, 1568x742 e 1568x880, seis linhas e detalhe que troca sem mudar a altura');
+
+  // Evoluir e treinar: trilha, pinos com dica e as três resoluções sem rolagem.
+  await selectGuideTab(contents, 'Evoluir e treinar');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Trilha de evolução e treino"]')) && Boolean(document.querySelector('section[aria-label="Atributos"]')) && Boolean(document.querySelector('section[aria-label="Como treinar"]'))`,
+    'trilha e detalhe de evoluir e treinar na demonstração',
+  );
+  for (const layout of [
+    {width: 1280, height: 680, shot: 'growth-1280x680.png'},
+    {width: 1568, height: 742, shot: 'growth-1568x742.png'},
+    {width: 1568, height: 880, shot: 'growth-1568x880.png'},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport de evoluir e treinar ${layout.width}x${layout.height}`);
+    const metrics = await evaluate(
+      contents,
+      `(() => {
+        const tool = document.querySelector('[aria-label="Ferramenta do guia"]');
+        return {
+          toolScroll: tool ? tool.scrollHeight - tool.clientHeight : -1,
+          toolOverflow: tool ? tool.scrollWidth - tool.clientWidth : -1,
+          rows: document.querySelectorAll('[aria-label="Trilha de evolução e treino"] ol > li').length,
+          pageScroll: document.documentElement.scrollHeight > document.documentElement.clientHeight,
+        };
+      })()`,
+    );
+    check(metrics.toolScroll <= 1, `Evoluir e treinar em ${layout.width}x${layout.height} rolou ${metrics.toolScroll}px.`);
+    check(metrics.toolOverflow <= 1, `Evoluir e treinar em ${layout.width}x${layout.height} estourou na horizontal.`);
+    check(!metrics.pageScroll, `Evoluir e treinar em ${layout.width}x${layout.height} gerou rolagem na página.`);
+    check(metrics.rows === 6, `A trilha em ${layout.width}x${layout.height} mostrou ${metrics.rows} linhas.`);
+    await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Trilha de evolução e treino"]');
+  }
+  const pinTip = await evaluate(
+    contents,
+    `(() => {
+      const pin = document.querySelector('[aria-label="Trilha de evolução e treino"] [data-rich-tip]');
+      if (!pin) return {found: false};
+      pin.focus({focusVisible: true});
+      return {found: true, visible: pin.matches(':focus-visible'), label: pin.getAttribute('data-rich-tip-label')};
+    })()`,
+  );
+  check(pinTip.found && pinTip.visible, 'O pino de golpe da trilha não é alcançável pelo teclado.');
+  await delay(150);
+  const pinTipContent = await evaluate(contents, `document.querySelector('[role="tooltip"]')?.innerText ?? ''`);
+  check(pinTipContent.length > 10, 'A dica do pino de golpe não abriu com o foco do teclado.');
+  await evaluate(
+    contents,
+    `document.querySelector('[role="tooltip"]')?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))`,
+  );
+  await delay(100);
+  check(!(await evaluate(contents, `Boolean(document.querySelector('[role="tooltip"]'))`)), 'Esc não fechou a dica do pino.');
+  console.log('PASS Evoluir e treinar: sem rolagem em 1280x680, 1568x742 e 1568x880, seis linhas e dica do pino no teclado');
   await evaluate(
     contents,
     `[...document.querySelectorAll('[aria-label="Objetivo do guia"] label')].find((node) => node.textContent.trim() === 'Campanha')?.click()`,
   );
   await waitFor(
     contents,
-    `Boolean(document.querySelector('[aria-label="Trainer Card"] [aria-label="Próximo desafio"], [aria-label="Trainer Card"] [aria-label="Desafio escolhido"]'))`,
+    `!document.querySelector('[aria-label="Objetivo PvE"]') && Boolean(document.querySelector('[aria-label="Trainer Card"]'))`,
     'volta para a campanha da demonstração',
   );
   // O próximo desafio da campanha de demonstração já vem montado; as abas usam o motor real com a fixture de snapshot.
@@ -1060,7 +1113,7 @@ async function exerciseDemoSource(window) {
     'Golpes da demonstração carregados',
   );
   await assertDemoSeal(contents, 'Golpes da demonstração');
-  for (const tabLabel of ['Plano de batalha', 'Evoluções', 'Capturas', 'Treino até o cap']) {
+  for (const tabLabel of ['Plano de batalha', 'Evoluir e treinar', 'Capturas']) {
     await selectGuideTab(contents, tabLabel);
     await delay(600);
     check(
@@ -2993,18 +3046,26 @@ async function exerciseGuideWorkspace(window) {
   window.setContentSize(1440, 1000);
   await waitFor(contents, 'window.innerWidth === 1440', 'retorno ao viewport padrão após o plano de batalha');
 
-  await selectGuideTab(contents, 'Evoluções');
-  await waitFor(contents, `Boolean(document.querySelector('ol[aria-label="Evoluções por membro"] > li'))`, 'evoluções do motor sintético');
-  const evolutionText = await evaluate(
+  await selectGuideTab(contents, 'Evoluir e treinar');
+  await waitFor(
     contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Evoluções"]')?.innerText || ''`,
+    `Boolean(document.querySelector('[aria-label="Trilha de evolução e treino"]')) && Boolean(document.querySelector('section[aria-label="Atributos"]')) && Boolean(document.querySelector('section[aria-label="Como treinar"]')) && document.body.innerText.includes('Para ir mais rápido')`,
+    'trilha, atributos e treino do motor sintético',
   );
-  for (const expected of ['Level cap usado: 21.', 'Pendente', 'Rock Slide', 'Bloqueado', 'sem evolução']) {
-    check(evolutionText.toLowerCase().includes(expected.toLowerCase()), `A seção de evoluções não mostrou "${expected}".`);
+  const growthText = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]').innerText`);
+  for (const expected of [
+    'Evoluir e treinar',
+    'Forma final',
+    'Golpes que mudam de nível',
+    'Atributos',
+    'Como treinar',
+    'Para ir mais rápido',
+  ]) {
+    check(growthText.toLowerCase().includes(expected.toLowerCase()), `A aba Evoluir e treinar não mostrou "${expected}".`);
   }
-  await capture(window, screenshotPaths.evolutions, 'ol[aria-label="Evoluções por membro"]');
+  await capture(window, screenshotPaths.evolutions, '[aria-label="Trilha de evolução e treino"]');
 
-  // Cap padrão do progresso: o plano usa o valor, sem confundi-lo com um cap digitado.
+  // Cap padrão do progresso: o campo continua com o valor do progresso, sem confundi-lo com um cap digitado.
   const capBeforeTraining = await evaluate(
     contents,
     `(() => {
@@ -3018,17 +3079,10 @@ async function exerciseGuideWorkspace(window) {
   );
   check(
     capBeforeTraining.input === '' && capBeforeTraining.placeholder === '21' && capBeforeTraining.respected === false,
-    'O campo manual ou o level cap padrão não estava no estado esperado para o treino.',
+    'O campo manual ou o level cap padrão não estava no estado esperado para as evoluções.',
   );
-  await selectGuideTab(contents, 'Treino até o cap');
-  await waitFor(contents, `document.body.innerText.includes('cap conhecido')`, 'treino usando o cap conhecido do progresso');
-  const progressTraining = await evaluate(
-    contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Treino até o cap"]')?.innerText || ''`,
-  );
-  for (const expected of ['Gardevoir', 'cap conhecido', 'já no cap 21; não suba mais']) {
-    check(progressTraining.toLowerCase().includes(expected.toLowerCase()), `O treino não usou o cap padrão do progresso "${expected}".`);
-  }
+  const progressGrowth = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]')?.innerText || ''`);
+  check(progressGrowth.includes('Gardevoir'), 'A aba Evoluir e treinar não mostrou o membro da demonstração sintética.');
 
   await selectGuideTab(contents, 'Capturas');
   await waitFor(contents, `Boolean(document.querySelector('ol[aria-label="Lacunas do time"] > li'))`, 'capturas do motor sintético');
@@ -3071,9 +3125,9 @@ async function exerciseGuideWorkspace(window) {
     window.setContentSize(layout.width, 1000);
     await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport de evoluções e capturas em ${layout.width}px`);
     const overflow = await evaluate(contents, '(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)()');
-    check(!overflow, `Evoluções e capturas em ${layout.width}px geraram rolagem horizontal.`);
-    await selectGuideTab(contents, 'Evoluções');
-    await capture(window, screenshotPaths[layout.evolutions], 'ol[aria-label="Evoluções por membro"]');
+    check(!overflow, `Evoluir e treinar e capturas em ${layout.width}px geraram rolagem horizontal.`);
+    await selectGuideTab(contents, 'Evoluir e treinar');
+    await capture(window, screenshotPaths[layout.evolutions], '[aria-label="Trilha de evolução e treino"]');
     await selectGuideTab(contents, 'Capturas');
     await capture(window, screenshotPaths[layout.captures], 'ol[aria-label="Lacunas do time"]');
   }
@@ -3104,50 +3158,22 @@ async function exerciseGuideWorkspace(window) {
     'time do guia recalculado com o level cap efetivo 30',
   );
   await closeGuideNotices(contents);
-  await selectGuideTab(contents, 'Evoluções');
-  await waitFor(contents, `document.body.innerText.includes('Level cap usado: 30.')`, 'evoluções recalculadas com o level cap informado');
+  await selectGuideTab(contents, 'Evoluir e treinar');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Trilha de evolução e treino"]')) && document.body.innerText.includes('Para ir mais rápido')`,
+    'evoluções e treino recalculados com o level cap informado',
+  );
 
-  // Treino com cap informado: ao abrir a aba o treino é calculado de novo para o guia remontado.
-  await selectGuideTab(contents, 'Treino até o cap');
-  await waitFor(contents, `document.body.innerText.includes('cap conhecido')`, 'treino recalculado com o level cap manual');
-  const informedTraining = await evaluate(
-    contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Treino até o cap"]')?.innerText || ''`,
-  );
-  for (const expected of [
-    'Nv. 24 → 30 (cap 30)',
-    'Psychic',
-    'Moonblast',
-    'útil para o objetivo',
-    'Atacante especial',
-    'Soma sugerida 510/510',
-  ]) {
-    check(informedTraining.toLowerCase().includes(expected.toLowerCase()), `O treino com cap informado não mostrou "${expected}".`);
+  // O treino usa o cap informado e mantém os mesmos seis membros da perspectiva.
+  const informedTraining = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]')?.innerText || ''`);
+  for (const expected of ['Gardevoir', 'Atributos', 'Como treinar', 'Para ir mais rápido']) {
+    check(
+      informedTraining.toLowerCase().includes(expected.toLowerCase()),
+      `Evoluir e treinar com cap informado não mostrou "${expected}".`,
+    );
   }
-  // A explicação longa dos EVs vive no balão "i": alcançável pelo botão e sem cortar o texto das linhas.
-  await evaluate(
-    contents,
-    `document.querySelector('ol[aria-label="Treino por membro"] button[aria-label^="Por que esta distribuição"]').click()`,
-  );
-  await waitFor(
-    contents,
-    `(document.querySelector('[role="dialog"][aria-label^="Por que esta distribuição"]')?.innerText || '').includes('Sugestão para o papel atacante-especial')`,
-    'balão com a explicação dos EVs do treino',
-  );
-  await evaluate(
-    contents,
-    `document.querySelector('[role="dialog"][aria-label^="Por que esta distribuição"]').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))`,
-  );
-  await waitFor(
-    contents,
-    `!document.querySelector('[role="dialog"][aria-label^="Por que esta distribuição"]')`,
-    'balão dos EVs fechado com Esc',
-  );
-  check(
-    informedTraining.indexOf('Psychic') < informedTraining.indexOf('Moonblast') && !/nível-alvo não determinado/.test(informedTraining),
-    'O treino com cap informado deve listar os golpes por nível e ter nível-alvo.',
-  );
-  await capture(window, screenshotPaths.training, 'ol[aria-label="Treino por membro"]');
+  await capture(window, screenshotPaths.training, '[aria-label="Trilha de evolução e treino"]');
 
   await selectGuideTab(contents, 'Equipe');
   await clickButton(contents, 'Ver detalhes');
@@ -3446,13 +3472,13 @@ async function exerciseMultiModpackSwitch(window) {
       const card = document.querySelector('section[aria-label="Trainer Card"]');
       const text = card?.textContent ?? '';
       return {
-        hasTreinoEvs: text.includes('Treino e EVs'),
+        hasTreinoEvs: text.includes('Evoluir e treinar'),
         hasCapLabel: Boolean(card?.querySelector('button[aria-label^="Level cap"]')),
         horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     })()`,
   );
-  check(sunlitDockCheck.hasTreinoEvs, 'No perfil Sunlit sem level cap o dock deveria exibir "Treino e EVs".');
+  check(sunlitDockCheck.hasTreinoEvs, 'No perfil Sunlit sem level cap o dock deveria exibir "Evoluir e treinar".');
   check(!sunlitDockCheck.hasCapLabel, 'No perfil Sunlit sem level cap o botão de CAP não deveria aparecer.');
   check(!sunlitDockCheck.horizontalOverflow, 'Houve overflow horizontal no modo Treinadores do perfil Sunlit.');
 

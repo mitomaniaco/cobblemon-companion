@@ -641,10 +641,10 @@ export function TrainerApp() {
     void testBridge.getArtworkManifest().then(setArtworkManifest, () => undefined);
   }, []);
   const battlePlan = useBattlePlan(api, session.snapshot, guide.result, effectiveLevelCap, respectLevelCap);
-  const evolutions = useEvolutionPlan(api, session.snapshot, guide.result, effectiveLevelCap);
-  const captures = useCapturePlan(api, session.snapshot, guide.result);
-  const training = useTrainingPlan(api, session.snapshot, guide.result, effectiveLevelCap);
   const outlook = useTeamOutlook(api, session.snapshot, guide.result, effectiveLevelCap);
+  const evolutions = useEvolutionPlan(api, session.snapshot, guide.result, outlook.result, effectiveLevelCap);
+  const captures = useCapturePlan(api, session.snapshot, guide.result);
+  const training = useTrainingPlan(api, session.snapshot, guide.result, outlook.result, effectiveLevelCap);
 
   useEffect(() => {
     let unsubscribe = () => {};
