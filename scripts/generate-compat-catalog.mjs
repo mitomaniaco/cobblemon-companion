@@ -1,7 +1,7 @@
-// Gera data/compat/manifest.json e o mapa `species` de electron/lib/combat-compatibility.json
+// Gera manifest.json e o catálogo de compatibilidade de um perfil de modpack
 // a partir dos arquivos efetivamente instalados (somente leitura; nada é executado nem enviado).
 //
-//   node scripts/generate-compat-catalog.mjs --instance <pasta com mods/> [--write] [--ruleset-id <id>]
+//   node scripts/generate-compat-catalog.mjs --instance <pasta com mods/> [--pack <id>] [--write] [--ruleset-id <id>]
 //
 // Sem --write, apenas compara com os arquivos versionados e sai com código 1 se houver diferença.
 // Use --instance com a pasta do cliente OU do servidor para conferir se os dois têm o mesmo pacote.
@@ -12,7 +12,6 @@ import {fileURLToPath} from 'node:url';
 import {strFromU8, unzipSync} from 'fflate';
 import {
   additionBattleKeys,
-  battleDifferences,
   canonicalJson,
   classMethodFingerprints,
   compareShowdownEntries,
@@ -20,6 +19,7 @@ import {
   deriveItemsCatalog,
   deriveMovesCatalog,
   deriveSpeciesCatalog,
+  formStatus,
   itemStatus,
   moveStatus,
   showdownEntryFingerprints,
@@ -27,10 +27,11 @@ import {
   showdownMoveFacts,
   speciesFacts,
   speciesSlug,
-  formStatus,
   speciesStatus,
 } from './lib/compat-catalog.mjs';
+import {mergeSpecies} from './lib/guide-data.mjs';
 import {classifyProviderEntries, collectDirectoryProviders, collectJarProvider, parseJsonBytes, sha256, unzipSelected} from './lib/jar.mjs';
+import {DEFAULT_PACK_ID, collectZipDataProviders, findCobblemonJar, readShowdownZip, resolvePackPaths} from './lib/pack-sources.mjs';
 
 const require = createRequire(import.meta.url);
 const calc = require('@smogon/calc');
@@ -46,10 +47,7 @@ function calcMechanicsSource() {
     .join('\n');
 }
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CATALOG_PATH = path.join(ROOT, 'electron/lib/combat-compatibility.json');
-const MANIFEST_PATH = path.join(ROOT, 'data/compat/manifest.json');
-const REVIEWED_PATH = path.join(ROOT, 'data/compat/reviewed-overrides.json');
-const BASE_MOVES_PATH = path.join(ROOT, 'data/compat/base-moves.json');
+const CALC_VERSION = '0.11.0';
 
 function fail(message) {
   console.error(`ERRO: ${message}`);
@@ -57,11 +55,12 @@ function fail(message) {
 }
 
 function parseArguments(argv) {
-  const options = {write: false, instance: null, rulesetId: null};
+  const options = {write: false, instance: null, rulesetId: null, pack: DEFAULT_PACK_ID};
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--write') options.write = true;
     else if (argument === '--instance') options.instance = argv[++index];
+    else if (argument === '--pack') options.pack = argv[++index];
     else if (argument === '--ruleset-id') options.rulesetId = argv[++index];
     else fail(`argumento desconhecido: ${argument}`);
   }
@@ -79,31 +78,65 @@ function addConflict(conflicts, slug, conflict) {
 
 function main() {
   const options = parseArguments(process.argv.slice(2));
+  const pack = resolvePackPaths(ROOT, options.pack);
+  const catalogPath = pack.paths.catalog;
+  const manifestPath = path.join(pack.paths.compatDir, 'manifest.json');
+  const reviewedPath = path.join(pack.paths.compatDir, 'reviewed-overrides.json');
+  const baseMovesPath = pack.generator.baseMoves;
+
   const instance = path.resolve(options.instance);
   const modsDirectory = path.join(instance, 'mods');
   if (!fs.existsSync(modsDirectory)) fail(`pasta mods/ não encontrada em ${instance}`);
 
-  const catalog = readJson(CATALOG_PATH);
-  const reviewed = fs.existsSync(REVIEWED_PATH) ? readJson(REVIEWED_PATH) : {overrides: []};
-  if (!fs.existsSync(BASE_MOVES_PATH)) fail('data/compat/base-moves.json ausente');
-  const baseMoveIds = new Set(Object.keys(readJson(BASE_MOVES_PATH).moves));
-  const pins = catalog.ruleset.sourceSha256;
+  const reviewed = fs.existsSync(reviewedPath) ? readJson(reviewedPath) : {overrides: []};
+  if (!fs.existsSync(baseMovesPath)) fail(`base-moves.json ausente em ${path.relative(ROOT, baseMovesPath)}`);
+  const baseMoveIds = new Set(Object.keys(readJson(baseMovesPath).moves));
   const generation = calc.Generations.get(9);
 
   const jars = fs.readdirSync(modsDirectory).filter((name) => name.endsWith('.jar'));
-  const cobblemonJars = jars.filter((name) => /^Cobblemon-neoforge-.+\.jar$/.test(name));
-  if (cobblemonJars.length !== 1) fail(`esperado exatamente um JAR do Cobblemon, encontrado ${cobblemonJars.length}`);
-  const cobblemonFile = path.join(modsDirectory, cobblemonJars[0]);
+  const cobblemonJarName = findCobblemonJar(modsDirectory, jars);
+  const cobblemonFile = path.join(modsDirectory, cobblemonJarName);
   const cobblemonSha = sha256(fs.readFileSync(cobblemonFile));
-  if (cobblemonSha !== pins.cobblemonJar)
-    fail(`o JAR do Cobblemon (${cobblemonSha}) não é o versão fixada no catálogo (${pins.cobblemonJar})`);
+  const {bytes: showdownZip} = readShowdownZip(cobblemonFile);
+  const showdownSha = sha256(showdownZip);
 
-  const base = unzipSelected(
-    cobblemonFile,
-    (name) => name === 'data/cobblemon/showdown.zip' || /^data\/cobblemon\/species\/.+\.json$/.test(name),
-  );
-  const showdownZip = base['data/cobblemon/showdown.zip'];
-  if (!showdownZip || sha256(showdownZip) !== pins.showdownZip) fail('o showdown.zip embutido não corresponde ao fixado no catálogo');
+  let catalog;
+  if (fs.existsSync(catalogPath)) {
+    catalog = readJson(catalogPath);
+    const pins = catalog.ruleset.sourceSha256;
+    if (cobblemonSha !== pins.cobblemonJar)
+      fail(`o JAR do Cobblemon (${cobblemonSha}) não é o versão fixada no catálogo (${pins.cobblemonJar})`);
+    if (showdownSha !== pins.showdownZip) fail('o showdown.zip embutido não corresponde ao fixado no catálogo');
+  } else {
+    if (!options.write) fail(`catálogo ausente em ${path.relative(ROOT, catalogPath)} (rode com --write)`);
+    if (!pack.generator.abilityCatalog || !fs.existsSync(pack.generator.abilityCatalog)) {
+      fail('abilityCatalog ausente em pack.json para inicializar novo catálogo');
+    }
+    const seed = readJson(pack.generator.abilityCatalog);
+    catalog = {
+      schemaVersion: 2,
+      ruleset: {
+        id: options.rulesetId ?? pack.descriptor.rulesetId,
+        cobblemonVersion: pack.descriptor.cobblemonVersion,
+        showdownVersion: pack.descriptor.showdownVersion,
+        calcVersion: CALC_VERSION,
+        sourceSha256: {
+          cobblemonJar: cobblemonSha,
+          showdownZip: showdownSha,
+          speciesRecords: '',
+          moveRecords: '',
+          itemRecords: '',
+        },
+      },
+      species: {},
+      moves: {},
+      items: {},
+      abilities: seed.abilities,
+      natures: seed.natures,
+    };
+  }
+
+  const base = unzipSelected(cobblemonFile, (name) => /^data\/cobblemon\/species\/.+\.json$/.test(name));
   const showdownFiles = unzipSync(showdownZip, {
     filter: (entry) => ['data/moves.js', 'data/abilities.js', 'data/items.js', 'sim/battle-actions.js'].includes(entry.name),
   });
@@ -113,9 +146,9 @@ function main() {
     if (name.startsWith('data/cobblemon/species/')) baseSpeciesJson[speciesSlug(name)] = parseJsonBytes(bytes, name);
   }
 
-  // Outros provedores de dados.
+  // Outros provedores de dados: demais JARs ordenados, datapacks ZIP do OpenLoader e pastas de dados.
   const providers = [];
-  for (const jar of jars.filter((name) => name !== cobblemonJars[0]).sort()) {
+  for (const jar of jars.filter((name) => name !== cobblemonJarName).sort()) {
     const provider = classifyProviderEntries(collectJarProvider(path.join(modsDirectory, jar)), jar);
     if (
       Object.keys(provider.species).length + provider.additions.length > 0 ||
@@ -127,15 +160,18 @@ function main() {
       providers.push(provider);
     }
   }
+  providers.push(...collectZipDataProviders(instance));
   providers.push(...collectDirectoryProviders(instance));
 
-  // Espécies.
+  // Espécies efetivas (base + provedores em ordem).
+  // Conflitos fail-closed: duplicata com dados de batalha divergentes dentro de um mesmo provedor,
+  // ou `species_additions` alterando chaves de batalha (não mescladas em `mergeSpecies`).
+  const effectiveSpecies = mergeSpecies(baseSpeciesJson, providers);
   const conflicts = {};
   for (const provider of providers) {
-    for (const [slug, json] of Object.entries(provider.species)) {
+    for (const [slug, fields] of Object.entries(provider.duplicateConflicts ?? {})) {
       if (!Object.hasOwn(baseSpeciesJson, slug)) continue;
-      const fields = battleDifferences(baseSpeciesJson[slug], json);
-      if (fields.length > 0) addConflict(conflicts, slug, {provider: provider.label, kind: 'species-file', fields});
+      addConflict(conflicts, slug, {provider: provider.label, kind: 'duplicate-in-provider', fields});
     }
     for (const addition of provider.additions) {
       if (!Object.hasOwn(baseSpeciesJson, addition.target)) continue;
@@ -151,7 +187,7 @@ function main() {
   const species = {};
   const formReasons = {};
   for (const slug of Object.keys(baseSpeciesJson).sort()) {
-    const facts = speciesFacts(baseSpeciesJson[slug]);
+    const facts = speciesFacts(effectiveSpecies[slug]);
     facts.implemented = facts.implemented || enabledByAddition.has(slug);
     const calcSpecies = facts.name ? generation.species.get(calc.toID(facts.name)) : undefined;
     facts.forms = facts.forms.map((form) => ({
@@ -159,6 +195,13 @@ function main() {
       calcMatches: compareWithCalc(form, generation.species.get(calc.toID(form.name))).matches,
     }));
     species[slug] = {facts, calcMatches: compareWithCalc(facts, calcSpecies).matches, conflicts: conflicts[slug] ?? []};
+  }
+
+  // Confere que todas as habilidades do catálogo existem no Showdown embutido deste modpack.
+  const baseAbilityEntries = showdownEntryFingerprints(strFromU8(showdownFiles['data/abilities.js']), 'Abilities');
+  for (const key of Object.keys(catalog.abilities)) {
+    const id = key.replace(/^cobblemon:/, '');
+    if (!Object.hasOwn(baseAbilityEntries, id)) fail(`habilidade do catálogo ausente no Showdown do modpack: ${key}`);
   }
 
   // Regras do Showdown (golpes e habilidades) comparadas entre provedores. Golpes: lista-base revisada + candidatos derivados.
@@ -293,8 +336,8 @@ function main() {
   const manifest = {
     schemaVersion: 1,
     sources: {
-      cobblemonJar: {file: cobblemonJars[0], sha256: cobblemonSha},
-      showdownZip: {sha256: pins.showdownZip},
+      cobblemonJar: {file: cobblemonJarName, sha256: cobblemonSha},
+      showdownZip: {sha256: showdownSha},
       calc: {version: catalog.ruleset.calcVersion, generation: 9},
       providers: providers.map((provider) => ({
         provider: provider.label,
@@ -340,6 +383,7 @@ function main() {
   console.log(
     JSON.stringify(
       {
+        pack: options.pack,
         especiesNoJar: Object.keys(species).length,
         golpesBase: baseMoveIds.size,
         golpesDerivados: Object.values(moves).filter((entry) => entry.status === 'derived').length,
@@ -362,11 +406,12 @@ function main() {
   );
 
   const outputs = [
-    [MANIFEST_PATH, jsonText(manifest)],
-    [CATALOG_PATH, jsonText(nextCatalog)],
+    [manifestPath, jsonText(manifest)],
+    [catalogPath, jsonText(nextCatalog)],
   ];
   if (options.write) {
-    fs.mkdirSync(path.dirname(MANIFEST_PATH), {recursive: true});
+    fs.mkdirSync(path.dirname(manifestPath), {recursive: true});
+    fs.mkdirSync(path.dirname(catalogPath), {recursive: true});
     for (const [file, text] of outputs) fs.writeFileSync(file, text);
     console.log('Arquivos gravados.');
     return;

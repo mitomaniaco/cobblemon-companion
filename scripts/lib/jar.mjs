@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {strFromU8, unzipSync} from 'fflate';
-import {speciesSlug} from './compat-catalog.mjs';
+import {battleDifferences, speciesSlug} from './compat-catalog.mjs';
 
 export const DATA_DIRECTORIES = ['kubejs/data', 'global_packs', 'datapacks', 'world/datapacks', 'config/openloader/data'];
 
@@ -47,11 +47,18 @@ export function collectJarProvider(file) {
 }
 
 export function classifyProviderEntries(provider, label) {
-  const result = {label, species: {}, additions: [], showdown: {}, battleActions: null, heldItemOverrides: []};
-  for (const [name, bytes] of Object.entries(provider.entries)) {
+  const result = {label, species: {}, duplicateConflicts: {}, additions: [], showdown: {}, battleActions: null, heldItemOverrides: []};
+  for (const [name, bytes] of Object.entries(provider.entries).sort(([a], [b]) => (a < b ? -1 : 1))) {
     const showdownKind = name.match(/\/showdown\/(?:mods\/)?(moves|abilities|items)\.js$/)?.[1];
-    if (/^data\/cobblemon\/species\/.+\.json$/.test(name)) result.species[speciesSlug(name)] = parseJsonBytes(bytes, `${label}:${name}`);
-    else if (/^data\/cobblemon\/species_additions\/.+\.json$/.test(name)) {
+    if (/^data\/cobblemon\/species\/.+\.json$/.test(name)) {
+      const slug = speciesSlug(name);
+      const parsed = parseJsonBytes(bytes, `${label}:${name}`);
+      if (Object.hasOwn(result.species, slug)) {
+        const diffs = battleDifferences(result.species[slug], parsed);
+        if (diffs.length > 0) result.duplicateConflicts[slug] = diffs;
+      }
+      result.species[slug] = parsed;
+    } else if (/^data\/cobblemon\/species_additions\/.+\.json$/.test(name)) {
       const json = parseJsonBytes(bytes, `${label}:${name}`);
       const target = typeof json.target === 'string' ? json.target : `cobblemon:${speciesSlug(name)}`;
       result.additions.push({target: target.replace(/^cobblemon:/, ''), json});

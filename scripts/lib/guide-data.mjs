@@ -98,19 +98,94 @@ export function deriveForms(speciesJson, species) {
 }
 
 const FORMATS = {GEN_9_SINGLES: 'singles', GEN_9_DOUBLES: 'doubles'};
+const BATTLE_TYPES = {singles: 'singles', single: 'singles', doubles: 'doubles', double: 'doubles'};
+const STAT_ALIASES = Object.freeze({
+  hp: 'hp',
+  atk: 'atk',
+  attack: 'atk',
+  def: 'def',
+  defence: 'def',
+  defense: 'def',
+  spa: 'spa',
+  special_attack: 'spa',
+  spd: 'spd',
+  special_defence: 'spd',
+  special_defense: 'spd',
+  spe: 'spe',
+  speed: 'spe',
+});
+const REGIONAL_ASPECT_ALIASES = Object.freeze({
+  alola: 'alolan',
+  galar: 'galarian',
+  hisui: 'hisuian',
+  paldea: 'paldean',
+});
+const COSMETIC_ASPECT_EXACT = new Set(['male', 'female', 'genderless', 'shiny', 'milkable', 'natural-trim', 'whiteflower']);
+const COSMETIC_ASPECT_PATTERN =
+  /^(?:netherite-coating|magikarp-jump|cream|decoration|flower|tatsugiri-texture|maushold-family)-|^letter-[a-z]$/;
+
+function prettifyId(id) {
+  return String(id)
+    .replace(/^[^:]+:/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+}
+
+/** Normaliza chaves de IV/EV do RCT 0.12.1 (`attack`, `defence`, `special_attack`...) para o formato canônico (`atk`, `def`, `spa`...). */
+function normalizeTrainerStats(stats) {
+  if (!stats || typeof stats !== 'object') return null;
+  const output = {};
+  for (const [key, value] of Object.entries(stats)) {
+    const mapped = STAT_ALIASES[key] ?? key;
+    output[mapped] = value;
+  }
+  return output;
+}
+
+/** Remove aspectos puramente cosméticos (gênero, shiny, decorações) que não correspondem a nenhuma forma declarada da espécie. */
+function normalizeTrainerAspects(rawAspects, speciesJson, hasSpeciesContext) {
+  const aspects = Array.isArray(rawAspects) ? rawAspects : [];
+  if (!hasSpeciesContext || aspects.length === 0) return aspects;
+  const declared = new Set((speciesJson?.forms ?? []).flatMap((form) => form.aspects ?? []));
+  const cleaned = [];
+  for (const raw of aspects) {
+    if (typeof raw !== 'string' || raw.length === 0) continue;
+    let value = raw;
+    if (!declared.has(value) && Object.hasOwn(REGIONAL_ASPECT_ALIASES, value) && declared.has(REGIONAL_ASPECT_ALIASES[value])) {
+      value = REGIONAL_ASPECT_ALIASES[value];
+    }
+    const isCosmetic = COSMETIC_ASPECT_EXACT.has(value) || COSMETIC_ASPECT_PATTERN.test(value);
+    if (isCosmetic && !declared.has(value)) continue;
+    if (!cleaned.includes(value)) cleaned.push(value);
+  }
+  return cleaned;
+}
 
 /** heldItem da fonte é uma lista de alternativas (o RCT sorteia/escolhe uma): vira lista de ids, nunca um item escolhido. */
 function heldItemAlternatives(heldItem) {
-  const list = (Array.isArray(heldItem) ? heldItem : [heldItem]).filter(Boolean).map(withNamespace);
+  const list = (Array.isArray(heldItem) ? heldItem : [heldItem])
+    .filter((entry) => typeof entry === 'string' && entry.length > 0 && entry !== 'minecraft:air')
+    .map(withNamespace);
   return list.length > 0 ? list : null;
 }
 
-export function deriveTrainer(json, {id, jar, sha256, file, mob}) {
+function trainerFormatOf(json) {
+  if (json.battleFormat !== undefined) return FORMATS[json.battleFormat] ?? 'unknown';
+  if (json.battleType !== undefined) return BATTLE_TYPES[String(json.battleType).toLowerCase()] ?? 'unknown';
+  return 'singles'; // TrainerTeam.battleFormat inicia em GEN_9_SINGLES
+}
+
+export function deriveTrainer(json, {id, jar, sha256, file, mob, species = null}) {
   if (!Array.isArray(json.team) || json.team.length === 0) throw new Error(`treinador sem time: ${file}`);
+  const name =
+    (typeof json.name === 'string' && json.name.trim()) ||
+    (typeof json.displayName === 'string' && json.displayName.trim()) ||
+    (typeof json.identity === 'string' && json.identity.trim()) ||
+    prettifyId(id);
   return {
     id,
-    name: json.name,
-    format: json.battleFormat === undefined ? 'singles' : (FORMATS[json.battleFormat] ?? 'unknown'), // TrainerTeam.battleFormat inicia em GEN_9_SINGLES
+    name,
+    format: trainerFormatOf(json),
     ai: json.ai ?? null,
     battleRules: {maxItemUses: json.battleRules?.maxItemUses ?? null},
     bag: (json.bag ?? []).map((entry) => ({item: withNamespace(entry.item), quantity: entry.quantity ?? 1})),
@@ -124,16 +199,18 @@ export function deriveTrainer(json, {id, jar, sha256, file, mob}) {
         }
       : null,
     team: json.team.map((pokemon) => {
+      const speciesId = withNamespace(pokemon.species);
+      const slug = speciesId.replace(/^[^:]+:/, '');
       return {
-        speciesId: withNamespace(pokemon.species),
+        speciesId,
         level: pokemon.level,
         moves: (pokemon.moveset ?? []).map(withNamespace),
         ability: pokemon.ability ?? null,
         nature: pokemon.nature ?? null,
         heldItem: heldItemAlternatives(pokemon.heldItem),
-        ivs: pokemon.ivs ?? null,
-        evs: pokemon.evs ?? null,
-        aspects: pokemon.aspects ?? [],
+        ivs: normalizeTrainerStats(pokemon.ivs),
+        evs: normalizeTrainerStats(pokemon.evs),
+        aspects: normalizeTrainerAspects(pokemon.aspects, species?.[slug] ?? null, species !== null),
       };
     }),
     source: {jar, sha256, file},
@@ -463,8 +540,12 @@ export function deriveAdvancements(files) {
     const criteria = Object.values(json.criteria ?? {});
     if (criteria.length !== 1) continue;
     const [{trigger, conditions}] = criteria;
-    const ids = conditions?.trainer_ids;
-    if (trigger !== 'rctmod:defeat_count' || conditions?.count !== 1 || !Array.isArray(ids) || ids.length === 0) continue;
+    const ids = Array.isArray(conditions?.trainer_ids)
+      ? conditions.trainer_ids
+      : typeof conditions?.trainer_id === 'string' && conditions.trainer_id.length > 0
+        ? [conditions.trainer_id]
+        : null;
+    if (trigger !== 'rctmod:defeat_count' || conditions?.count !== 1 || !ids || ids.length === 0) continue;
     output[`${namespace}:trainers/${name}`] = ids.map((id) => (String(id).includes(':') ? String(id) : `${namespace}:${id}`)).sort();
   }
   return output;

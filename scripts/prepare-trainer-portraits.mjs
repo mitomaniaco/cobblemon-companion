@@ -20,7 +20,13 @@ function resolveInstance() {
   if (given) return given;
   try {
     const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
-    return typeof config.serverRoot === 'string' && config.serverRoot ? config.serverRoot : null;
+    const entry =
+      config && typeof config === 'object' && config.profiles && typeof config.activeProfileId === 'string'
+        ? config.profiles[config.activeProfileId]
+        : config;
+    if (typeof entry?.serverRoot === 'string' && entry.serverRoot) return entry.serverRoot;
+    if (typeof entry?.instanceRoot === 'string' && entry.instanceRoot) return entry.instanceRoot;
+    return null;
   } catch {
     return null;
   }
@@ -53,6 +59,16 @@ const files = new Map();
 for (const jar of jars) {
   const entries = unzipSelected(path.join(modsDirectory, jar), (name) => name.startsWith(PREFIX) && name.endsWith('.png'));
   for (const [name, bytes] of Object.entries(entries)) files.set(name.slice(PREFIX.length), bytes);
+}
+const resourcePacksDir = path.join(instance, 'resourcepacks');
+if (fs.existsSync(resourcePacksDir)) {
+  for (const zipName of fs
+    .readdirSync(resourcePacksDir)
+    .filter((name) => name.toLowerCase().endsWith('.zip'))
+    .sort()) {
+    const entries = unzipSelected(path.join(resourcePacksDir, zipName), (name) => name.startsWith(PREFIX) && name.endsWith('.png'));
+    for (const [name, bytes] of Object.entries(entries)) files.set(name.slice(PREFIX.length), bytes);
+  }
 }
 
 const stage = fs.mkdtempSync(path.join(ROOT, '.prepare-trainer-portraits-'));

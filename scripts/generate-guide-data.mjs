@@ -1,6 +1,7 @@
-// Gera data/guide/{learnsets,evolutions,forms,trainers,series,campaign,advancements,artwork-sources,texts}.json a partir dos arquivos instalados (somente leitura).
+// Gera {learnsets,evolutions,forms,trainers,series,campaign,advancements,artwork-sources,texts}.json de um perfil
+// a partir dos arquivos instalados (somente leitura).
 //
-//   node scripts/generate-guide-data.mjs --instance <pasta com mods/> [--write]
+//   node scripts/generate-guide-data.mjs --instance <pasta com mods/> [--pack <id>] [--write]
 //
 // Sem --write, apenas compara com os arquivos versionados e sai com código 1 se houver diferença.
 import fs from 'node:fs';
@@ -10,23 +11,22 @@ import {strFromU8, unzipSync} from 'fflate';
 import {showdownMoveFacts} from './lib/compat-catalog.mjs';
 import {loadMergedSpecies} from './lib/game-species.mjs';
 import {
-  deriveArtworkSources,
   deriveAdvancements,
+  deriveArtworkSources,
   deriveCampaign,
-  deriveForms,
   deriveEvolutions,
+  deriveForms,
   deriveLearnset,
   deriveSeries,
   deriveTexts,
   deriveTrainer,
 } from './lib/guide-data.mjs';
 import {parseJsonBytes, sha256, unzipSelected} from './lib/jar.mjs';
+import {DEFAULT_PACK_ID, discoverOpenLoaderDataZips, findCobblemonJar, readShowdownZip, resolvePackPaths} from './lib/pack-sources.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MANIFEST_PATH = path.join(ROOT, 'data/compat/manifest.json');
-const OUTPUT_DIRECTORY = path.join(ROOT, 'data/guide');
 const TRAINER_ENTRY = /^data\/[^/]+\/trainers\/[^/]+\.json$/;
-const RCT_ENTRY = /^data\/[^/]+\/(?:trainers\/[^/]+|series\/[^/]+|mobs\/trainers\/[^/]+\/[^/]+|advancement\/trainers\/[^/]+)\.json$/;
+const RCT_ENTRY = /^data\/[^/]+\/(?:trainers\/[^/]+|series\/[^/]+|mobs\/trainers\/[^/]+\/[^/]+|advancements?\/trainers\/[^/]+)\.json$/;
 
 function fail(message) {
   console.error(`ERRO: ${message}`);
@@ -34,11 +34,12 @@ function fail(message) {
 }
 
 function parseArguments(argv) {
-  const options = {write: false, instance: null};
+  const options = {write: false, instance: null, pack: DEFAULT_PACK_ID};
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--write') options.write = true;
     else if (argument === '--instance') options.instance = argv[++index];
+    else if (argument === '--pack') options.pack = argv[++index];
     else fail(`argumento desconhecido: ${argument}`);
   }
   if (!options.instance) fail('informe --instance <pasta que contém mods/>');
@@ -52,27 +53,35 @@ function walkFiles(directory) {
 }
 
 /** initialLevelCap/relativeLevelCap de config/rctmod-server.toml (padrões do mod quando a série não define). */
-function readLevelCapConfig(instance) {
-  const file = path.join(instance, 'config', 'rctmod-server.toml');
-  if (!fs.existsSync(file)) fail('config/rctmod-server.toml não encontrado (necessário para o level cap)');
+function readLevelCapConfig(instance, candidatePaths) {
+  const file = candidatePaths.map((relative) => path.join(instance, relative)).find((candidate) => fs.existsSync(candidate));
+  if (!file) fail(`${candidatePaths.join(' ou ')} não encontrado (necessário para o level cap)`);
   const text = fs.readFileSync(file, 'utf8');
   const read = (key) => {
     const match = text.match(new RegExp(`^\\s*${key}\\s*=\\s*(-?\\d+)`, 'm'));
-    if (!match) fail(`${key} ausente em config/rctmod-server.toml`);
+    if (!match) fail(`${key} ausente em ${path.relative(instance, file)}`);
     return Number(match[1]);
   };
   return {initialLevelCap: read('initialLevelCap'), relativeLevelCap: read('relativeLevelCap')};
+}
+
+function isDisabledByForgeCondition(json) {
+  return Array.isArray(json?.['forge:conditions']) && json['forge:conditions'].some((condition) => condition?.type === 'forge:false');
 }
 
 const jsonText = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 function main() {
   const options = parseArguments(process.argv.slice(2));
+  const pack = resolvePackPaths(ROOT, options.pack);
+  const manifestPath = path.join(pack.paths.compatDir, 'manifest.json');
+  const outputDirectory = pack.paths.guideDir;
+
   const instance = path.resolve(options.instance);
   const modsDirectory = path.join(instance, 'mods');
   if (!fs.existsSync(modsDirectory)) fail(`pasta mods/ não encontrada em ${instance}`);
 
-  const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const slugs = Object.keys(manifest.species).sort();
   const jars = fs.readdirSync(modsDirectory).filter((name) => name.endsWith('.jar'));
   const species = loadMergedSpecies({instance, modsDirectory, jars, pinnedCobblemonSha256: manifest.sources.cobblemonJar.sha256});
@@ -88,13 +97,18 @@ function main() {
     if (Object.keys(derived).length > 0) forms[slug] = derived;
   }
 
-  // Arquivos do RCT: JARs com "rct" no nome; depois kubejs/data/ sobrepõe o mesmo caminho (pacote de dados do KubeJS vem por último).
+  // Arquivos do RCT: JARs com "rct" no nome, datapacks ZIP do OpenLoader, e kubejs/data/ por último.
   const rctFiles = new Map();
   for (const jar of jars.filter((name) => /rct/i.test(name)).sort()) {
     const file = path.join(modsDirectory, jar);
     const jarSha = sha256(fs.readFileSync(file));
     for (const [name, bytes] of Object.entries(unzipSelected(file, (entry) => RCT_ENTRY.test(entry)))) {
       rctFiles.set(name, {bytes, origin: jar, sha256: jarSha});
+    }
+  }
+  for (const zip of discoverOpenLoaderDataZips(instance)) {
+    for (const [name, bytes] of Object.entries(unzipSelected(zip.file, (entry) => RCT_ENTRY.test(entry)))) {
+      rctFiles.set(name, {bytes, origin: zip.label, sha256: zip.sha256});
     }
   }
   const kubejsRoot = path.join(instance, 'kubejs/data');
@@ -118,12 +132,16 @@ function main() {
       trainerFiles.push([name, entry]);
       continue;
     }
-    if (parts[2] === 'advancement') {
+    if (parts[2] === 'advancement' || parts[2] === 'advancements') {
       advancementFiles.push({namespace: parts[1], name: base, json: parseJsonBytes(entry.bytes, `${entry.origin}:${name}`)});
       continue;
     }
     seriesParts.namespace = parts[1];
     const json = parseJsonBytes(entry.bytes, `${entry.origin}:${name}`);
+    if (isDisabledByForgeCondition(json)) {
+      if (parts.length === 6) delete seriesParts.mobs[base];
+      continue;
+    }
     if (parts[2] === 'series') seriesParts.seriesMeta[base] = json;
     else if (parts[4] === 'groups') seriesParts.groups[base] = json;
     else if (parts.length === 6) seriesParts.mobs[base] = json;
@@ -136,20 +154,20 @@ function main() {
       sha256: entry.sha256,
       file: name,
       mob: seriesParts.mobs[base] ?? null,
+      species,
     });
   });
   const series = Object.keys(seriesParts.seriesMeta).length > 0 ? deriveSeries(seriesParts) : {};
   if (trainers.length === 0) fail('nenhum treinador do RCT encontrado (JARs com "rct" no nome e data/<ns>/trainers/*.json)');
   trainers.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-  const cobblemonJar = jars.find((name) => /^Cobblemon-neoforge-.+\.jar$/.test(name));
-  const base = unzipSelected(
-    path.join(modsDirectory, cobblemonJar),
-    (name) => name === 'assets/cobblemon/lang/pt_br.json' || name === 'data/cobblemon/showdown.zip',
-  );
-  const langBytes = base['assets/cobblemon/lang/pt_br.json'];
-  const showdownZip = base['data/cobblemon/showdown.zip'];
-  if (!langBytes || !showdownZip) fail('pt_br.json ou showdown.zip ausente no JAR do Cobblemon');
+  const cobblemonJar = findCobblemonJar(modsDirectory, jars);
+  const cobblemonJarPath = path.join(modsDirectory, cobblemonJar);
+  const langBytes = unzipSelected(cobblemonJarPath, (name) => name === 'assets/cobblemon/lang/pt_br.json')[
+    'assets/cobblemon/lang/pt_br.json'
+  ];
+  if (!langBytes) fail('pt_br.json ausente no JAR do Cobblemon');
+  const {bytes: showdownZip} = readShowdownZip(cobblemonJarPath);
   const movesJs = unzipSync(showdownZip, {filter: (entry) => entry.name === 'data/moves.js'})['data/moves.js'];
   if (!movesJs) fail('data/moves.js ausente no showdown.zip do Cobblemon');
   const moveFacts = showdownMoveFacts(strFromU8(movesJs), {extraKeys: ['pp', 'accuracy']});
@@ -158,22 +176,26 @@ function main() {
     Object.entries(moveFacts).map(([id, facts]) => [id, typeof facts.accuracy === 'number' ? facts.accuracy : null]),
   );
 
+  const hasCampaignSeries = Object.keys(series).length > 0;
+  const levelCapConfig =
+    hasCampaignSeries || pack.generator.requireLevelCapConfig ? readLevelCapConfig(instance, pack.generator.rctServerConfig) : null;
+
   const outputs = [
     ['learnsets.json', jsonText(learnsets)],
     ['evolutions.json', jsonText(evolutions)],
     ['forms.json', jsonText(forms)],
     ['trainers.json', jsonText(trainers)],
     ['series.json', jsonText(series)],
-    ['campaign.json', jsonText(deriveCampaign({series, trainers, levelCapConfig: readLevelCapConfig(instance)}))],
+    ['campaign.json', jsonText(hasCampaignSeries ? deriveCampaign({series, trainers, levelCapConfig}) : {})],
     ['advancements.json', jsonText(deriveAdvancements(advancementFiles))],
     ['artwork-sources.json', jsonText(deriveArtworkSources(species, slugs, trainers))],
     ['texts.json', jsonText(deriveTexts({lang: parseJsonBytes(langBytes, 'pt_br.json'), movePp, moveAccuracy}))],
-  ].map(([name, text]) => [path.join(OUTPUT_DIRECTORY, name), text]);
+  ].map(([name, text]) => [path.join(outputDirectory, name), text]);
 
   if (options.write) {
-    fs.mkdirSync(OUTPUT_DIRECTORY, {recursive: true});
+    fs.mkdirSync(outputDirectory, {recursive: true});
     for (const [file, text] of outputs) fs.writeFileSync(file, text);
-    console.log(`Arquivos gravados: ${slugs.length} espécies, ${trainers.length} treinadores.`);
+    console.log(`Arquivos gravados (${options.pack}): ${slugs.length} espécies, ${trainers.length} treinadores.`);
     return;
   }
   const stale = outputs

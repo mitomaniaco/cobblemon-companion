@@ -11,7 +11,7 @@ const CAPABILITY_KEYS = Object.freeze(['campaign', 'levelCap', 'pikaStar', 'catc
 const VALID_LOADERS = new Set(['neoforge', 'forge', 'fabric']);
 
 /** Allowlist explícita de perfis revisados e versionados. Perfil fora desta lista é recusado (fail-closed). */
-const REGISTERED_PACK_IDS = Object.freeze(['all-the-mons']);
+const REGISTERED_PACK_IDS = Object.freeze(['all-the-mons', 'society-sunlit-cobblemon']);
 
 const packCache = new Map();
 
