@@ -4,10 +4,24 @@ import {Check, Egg, Info, Question, X} from '@phosphor-icons/react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {abilityName, dexId, moveDisplay, speciesDisplay} from '../../domain/dex';
 import type {CompanionApi, GuideAcquireEntry, GuideResult, GuideTeamMember, GuideTrainerDetail, PlayerIndividual} from '../../platform/api';
-import {Button, Dialog, HpBar, ItemIcon, MoveChip, MoveMeta, PokemonArtwork, TypeBadge, TypeIcon, typeColorVar, typeInkVar} from '../../ui';
+import {
+  Button,
+  Dialog,
+  HpBar,
+  ItemIcon,
+  MoveChip,
+  MoveMeta,
+  PokemonArtwork,
+  RichTip,
+  TypeBadge,
+  TypeIcon,
+  typeColorVar,
+  typeInkVar,
+} from '../../ui';
 import {
   EGG_ROUTE_TOOLTIP,
   acquireRouteText,
+  bestResponder,
   efficacyView,
   focusReasons,
   moveRow,
@@ -17,6 +31,7 @@ import {
   type MoveRow,
 } from './matchup-model';
 import styles from './MatchupView.module.css';
+import {MoveCardTip} from './MoveTip';
 import {abilityDescription, moveText} from './texts';
 import {useTrainerDetails} from './useTrainerDetails';
 
@@ -250,13 +265,20 @@ export function MatchupView({api, result, individuals}: MatchupViewProps) {
           <ul className={styles.list}>
             {rows.map((row, index) => (
               <li key={row.moveId}>
-                <MoveButton
-                  row={row}
-                  index={index}
-                  selected={focusRow?.moveId === row.moveId}
-                  individual={individual}
-                  onSelect={() => setMoveChoice(row.moveId)}
-                />
+                <RichTip
+                  className={styles.moveTipWrap}
+                  focusable={false}
+                  label={`${moveDisplay(row.moveId).name}: ficha do golpe`}
+                  content={<MoveCardTip moveId={row.moveId} />}
+                >
+                  <MoveButton
+                    row={row}
+                    index={index}
+                    selected={focusRow?.moveId === row.moveId}
+                    individual={individual}
+                    onSelect={() => setMoveChoice(row.moveId)}
+                  />
+                </RichTip>
               </li>
             ))}
           </ul>
@@ -284,27 +306,40 @@ export function MatchupView({api, result, individuals}: MatchupViewProps) {
           Adversário <span>{detail?.name ?? ''}</span>
         </h2>
         <div className={styles.opps}>
-          {result.opponents.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={styles.opp}
-              aria-pressed={entry.id === opponent.id}
-              aria-label={`${speciesDisplay(entry.speciesId, 'normal').name}, nível ${entry.level}`}
-              onClick={() => {
-                setOpponentChoice(entry.id);
-                setMoveChoice(null);
-              }}
-            >
-              <span className={styles.oppArt}>
-                <PokemonArtwork speciesId={entry.speciesId} formId="normal" variant="fill" />
-              </span>
-              <span className={styles.oppText}>
-                <b>{speciesDisplay(entry.speciesId, 'normal').name}</b>
-                <small>Nv {entry.level}</small>
-              </span>
-            </button>
-          ))}
+          {result.opponents.map((entry) => {
+            const best = bestResponder(result.team, entry.id);
+            const bestIndividual = best ? individuals.get(best.uuid) : undefined;
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                className={styles.opp}
+                aria-pressed={entry.id === opponent.id}
+                aria-label={`${speciesDisplay(entry.speciesId, 'normal').name}, nível ${entry.level}${best ? `, melhor resposta ${speciesDisplay(best.speciesId, bestIndividual?.formId ?? 'normal').name}` : ''}`}
+                onClick={() => {
+                  setOpponentChoice(entry.id);
+                  setMoveChoice(null);
+                  if (best) setMemberChoice(best.uuid);
+                }}
+              >
+                <span className={styles.oppArt}>
+                  <PokemonArtwork speciesId={entry.speciesId} formId="normal" variant="fill" />
+                </span>
+                <span className={styles.oppText}>
+                  <b>{speciesDisplay(entry.speciesId, 'normal').name}</b>
+                  <small>Nv {entry.level}</small>
+                </span>
+                {best && (
+                  <span
+                    className={styles.bestFace}
+                    data-tooltip={`Melhor resposta: ${speciesDisplay(best.speciesId, bestIndividual?.formId ?? 'normal').name}`}
+                  >
+                    <PokemonArtwork speciesId={best.speciesId} formId={bestIndividual?.formId ?? 'normal'} variant="fill" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
         <div className={styles.art} style={{'--art-type': typeColorVar(opponentSpecies.types[0] ?? null)} as CSSProperties}>
           <PokemonArtwork speciesId={opponent.speciesId} formId={opponentDetail?.formId ?? 'normal'} variant="fill" />

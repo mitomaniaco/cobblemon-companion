@@ -187,7 +187,11 @@ describe('pack-registry e capabilities por modpack', () => {
     expect(Object.keys(context.catalog.species).length).toBeGreaterThan(900);
     expect(context.campaign.radicalred.stages.length).toBeGreaterThan(0);
     expect(Object.keys(context.texts.moves).length).toBeGreaterThan(100);
-    expect(context.evolutionLines.charmander.map((stage) => stage.speciesId)).toEqual(['cobblemon:charmander', 'cobblemon:charmeleon', 'cobblemon:charizard']);
+    expect(context.evolutionLines.charmander.map((stage) => stage.speciesId)).toEqual([
+      'cobblemon:charmander',
+      'cobblemon:charmeleon',
+      'cobblemon:charizard',
+    ]);
     expect(context.evolutionLines.gloom.some((stage) => stage.itemId !== null)).toBe(true);
   });
 

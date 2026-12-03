@@ -192,10 +192,7 @@ function buildEvolutionLines(evolutions) {
       current = parents.get(current);
       ancestors.unshift({speciesId: `cobblemon:${current}`, level: null, itemId: null});
     }
-    const path = [
-      ...ancestors,
-      {speciesId: `cobblemon:${slug}`, level: null, itemId: null},
-    ];
+    const path = [...ancestors, {speciesId: `cobblemon:${slug}`, level: null, itemId: null}];
     let species = slug;
     while (path.length < 3) {
       const next = (children.get(species) ?? []).find((evolution) => evolution.toFormId === 'normal');

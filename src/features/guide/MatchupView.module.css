@@ -903,3 +903,25 @@
     flex: none;
   }
 }
+
+.bestFace {
+  display: grid;
+  width: calc(2.2 * var(--u, 14px));
+  height: calc(2.2 * var(--u, 14px));
+  flex: 0 0 auto;
+  margin-left: auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-sunken);
+  overflow: hidden;
+}
+
+.bestFace figure,
+.bestFace img {
+  width: 100%;
+  height: 100%;
+}
+
+.moveTipWrap {
+  display: contents;
+}

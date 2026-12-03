@@ -91,16 +91,30 @@ export type VerdictFact = {label: string; value: string; tone: 'win' | 'loss' | 
 
 const turns = (count: number) => `${count} ${count === 1 ? 'turno' : 'turnos'}`;
 
-/** Os cinco fatos do veredito; "Segura a troca" só tem sentido quando o Pokémon vence. */
+/** Os fatos do veredito: resultado, turnos para derrubar, turnos até cair e quem age antes. */
 export function verdictFacts(matchup: GuideMatchup): VerdictFact[] {
   const wins = matchup.outcome === 'vence';
   return [
     {label: 'Resultado', value: wins ? 'Vence' : 'Perde', tone: wins ? 'win' : 'loss'},
-    {label: 'Turnos para derrubar', value: turns(matchup.ourTurns), tone: 'neutral'},
-    {label: 'Turnos até cair', value: turns(matchup.theirTurns), tone: 'neutral'},
-    {label: 'Quem age primeiro', value: matchup.faster ? 'Você' : 'Ele', tone: 'neutral'},
-    {label: 'Segura a troca', value: wins ? (matchup.holds ? 'Sim' : 'Não') : '—', tone: 'neutral'},
+    {label: 'Derruba em', value: turns(matchup.ourTurns), tone: 'neutral'},
+    {label: 'Aguenta', value: turns(matchup.theirTurns), tone: 'neutral'},
+    {label: 'Quem age antes', value: matchup.faster ? 'Você' : 'Ele', tone: 'neutral'},
   ];
+}
+
+/** Melhor membro contra o adversário: segura a troca primeiro, depois derruba em menos turnos e aguenta mais. */
+export function bestResponder(team: readonly GuideTeamMember[], opponentId: string): GuideTeamMember | null {
+  return (
+    [...team]
+      .map((member) => ({member, matchup: member.matchups.find((entry) => entry.opponentId === opponentId)}))
+      .filter((entry): entry is {member: GuideTeamMember; matchup: GuideMatchup} => entry.matchup?.outcome === 'vence')
+      .sort(
+        (left, right) =>
+          Number(right.matchup.holds) - Number(left.matchup.holds) ||
+          left.matchup.ourTurns - right.matchup.ourTurns ||
+          right.matchup.theirTurns - left.matchup.theirTurns,
+      )[0]?.member ?? null
+  );
 }
 
 /** Rota de aquisição em texto do jogador; o ovo avisa que exige um Pokémon novo. */
