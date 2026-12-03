@@ -2221,7 +2221,7 @@ async function assertScreenStructure(contents, screen, label) {
         });
       const names = [...root.querySelectorAll('[data-pokemon-name], [class*="tileName"], [class*="chipName"]')]
         .filter(visible)
-        .map((node) => ({text: node.textContent.trim(), cut: node.scrollWidth > node.clientWidth + 1}));
+        .map((node) => ({text: node.textContent.trim(), cut: node.scrollWidth > node.clientWidth + 1, scroll: node.scrollWidth, client: node.clientWidth}));
       const seals = [...root.querySelectorAll('[data-strength-ring]')]
         .filter(visible)
         .map((ring) => {
@@ -2281,7 +2281,8 @@ async function assertScreenStructure(contents, screen, label) {
       `A coluna ${column.name} da tela ${screen} termina ${column.gap}px antes do fim (${label}).`,
     );
   }
-  for (const name of result.names) check(!name.cut, `"${name.text}" está cortado na tela ${screen} (${label}).`);
+  for (const name of result.names)
+    check(!name.cut, `"${name.text}" está cortado na tela ${screen}: ${name.scroll}/${name.client} (${label}).`);
   for (const seal of result.seals)
     check(seal.ratio <= 0.6, `O selo do anel ocupa ${Math.round(seal.ratio * 100)}% na tela ${screen} (${label}).`);
   for (const image of result.images) check(!image.broken, `Imagem vazia na tela ${screen}: ${image.src} (${label}).`);

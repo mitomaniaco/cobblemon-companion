@@ -5,7 +5,7 @@
 }
 
 .card {
-  --u: 14px;
+  --u: clamp(9px, min(1.45vh, 1.05vw), 18px);
 
   position: relative;
   display: grid;
@@ -46,7 +46,7 @@
   }
 
   .card {
-    --u: clamp(10px, min(1.8cqh, 1.05cqw), 18px);
+    --u: clamp(9px, min(1.45vh, 1.05cqw), 18px);
   }
 }
 
@@ -356,7 +356,7 @@
   overflow-x: auto;
 }
 
-/* Lista completa: painel colado sob a faixa, com a largura dela; o botão continua no mesmo lugar (margin-left: auto). */
+/* Lista completa: painel colado sob a faixa, com a largura dela; o bot?o continua no mesmo lugar (margin-left: auto). */
 .strip[data-expanded] .trailWrap {
   position: absolute;
   z-index: 3;
@@ -396,7 +396,7 @@
   min-width: calc(11 * var(--u));
 }
 
-/* O campo já tem lupa e exemplo; o rótulo fica só para leitor de tela, e a faixa mantém a altura da campanha. */
+/* O campo j? tem lupa e exemplo; o r?tulo fica s? para leitor de tela, e a faixa mant?m a altura da campanha. */
 .freeSearchBox > label {
   position: absolute;
   width: 1px;
@@ -929,7 +929,7 @@ button.trailRow {
   font-weight: 700;
 }
 
-/* ---------- adversário ---------- */
+/* ---------- advers?rio ---------- */
 
 .oppHeader {
   display: flex;
@@ -1607,7 +1607,7 @@ button.answerRow:hover {
   font-size: calc(0.78 * var(--u));
 }
 
-/* ---------- rodapé ---------- */
+/* ---------- rodap? ---------- */
 
 .footer {
   display: flex;
@@ -1735,7 +1735,7 @@ button.answerRow:hover {
   }
 }
 
-/* ---------- modo largo: o cartão ocupa a tela ---------- */
+/* ---------- modo largo: o cart?o ocupa a tela ---------- */
 
 @container guia-workspace (min-width: 1100px) {
   .cols {

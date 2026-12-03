@@ -209,6 +209,16 @@
   box-shadow: 0 0 0 2px var(--color-highlight);
 }
 
+@media (max-width: 1399px) {
+  .outlook {
+    grid-template-columns: minmax(0, 18fr) minmax(0, 30fr) minmax(0, 52fr);
+  }
+
+  .rowButton {
+    --ring-size: calc(4 * var(--u, 14px));
+  }
+}
+
 .rowArt {
   position: relative;
   display: grid;
@@ -473,7 +483,8 @@
 .moveCard :global([class*="tileMeta"]) {
   flex-wrap: nowrap;
   gap: calc(0.2 * var(--u, 14px)) calc(0.3 * var(--u, 14px));
-  font-size: calc(0.78 * var(--u, 14px));
+  font-size: calc(0.72 * var(--u, 14px));
+  line-height: 1.1;
 }
 
 .moveCard {
@@ -482,8 +493,9 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
+  justify-content: center;
   gap: calc(0.35 * var(--u, 14px));
-  padding: calc(0.55 * var(--u, 14px)) calc(1 * var(--u, 14px));
+  padding: calc(0.35 * var(--u, 14px)) calc(0.8 * var(--u, 14px));
   border-radius: calc(1.1 * var(--u, 14px));
   background: linear-gradient(
     165deg,
@@ -500,10 +512,10 @@
   margin: 0;
   overflow: hidden;
   color: var(--color-muted);
-  font-size: calc(0.84 * var(--u, 14px));
-  line-height: 1.35;
+  font-size: calc(0.78 * var(--u, 14px));
+  line-height: 1.25;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
 .freeSlot {
@@ -515,8 +527,15 @@
   font-size: calc(0.88 * var(--u, 14px));
 }
 
+@media (min-width: 1400px) {
+  .moveDescription {
+    font-size: calc(0.84 * var(--u, 14px));
+    -webkit-line-clamp: 3;
+  }
+}
+
 .moveDuo {
-  gap: 0;
+  gap: calc(0.35 * var(--u, 14px));
   padding: 0;
 }
 
@@ -531,12 +550,13 @@
 
 .duoIdeal {
   position: relative;
+  padding-top: calc(0.7 * var(--u, 14px));
   background: color-mix(in oklab, var(--move-card-type) 14%, transparent);
 }
 
 .duoSeal {
   position: absolute;
-  top: 0;
+  top: 50%;
   right: calc(1 * var(--u, 14px));
   z-index: 1;
   padding: 0 calc(0.65 * var(--u, 14px)) 0 calc(0.45 * var(--u, 14px));
@@ -554,13 +574,6 @@
 .freeHalf {
   color: var(--color-muted);
   font-size: calc(0.86 * var(--u, 14px));
-}
-
-.gain {
-  color: var(--color-success);
-  font-size: calc(0.86 * var(--u, 14px));
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Estados */

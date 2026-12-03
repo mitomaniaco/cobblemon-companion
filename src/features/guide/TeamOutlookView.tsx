@@ -512,8 +512,17 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                         )}
                       </RichTip>
                     </div>
-                    <span className={styles.duoSeal} data-overlap="ok">
+                    <span
+                      className={styles.duoSeal}
+                      data-overlap="ok"
+                      data-tooltip={
+                        slot.ideal.gainPercent !== null && slot.ideal.gainPercent > 0
+                          ? 'Dano médio contra os adversários da sua faixa'
+                          : undefined
+                      }
+                    >
                       ↓ {label}
+                      {slot.ideal.gainPercent !== null && slot.ideal.gainPercent > 0 ? ` · +${slot.ideal.gainPercent}%` : ''}
                     </span>
                     <div className={`${styles.duoHalf} ${styles.duoIdeal}`}>
                       <RichTip
@@ -531,11 +540,6 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                           <MoveMeta pp={idealText?.pp ?? null} ppUps={null} accuracy={idealText?.accuracy ?? null} />
                         </MoveChip>
                       </RichTip>
-                      {slot.ideal.gainPercent !== null && slot.ideal.gainPercent > 0 && (
-                        <b className={styles.gain} data-tooltip="Dano médio contra os adversários da sua faixa">
-                          +{slot.ideal.gainPercent}% de dano
-                        </b>
-                      )}
                     </div>
                   </li>
                 );
