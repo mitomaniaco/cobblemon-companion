@@ -52,7 +52,6 @@
 }
 
 .badge[data-kind="condition"] {
-  max-width: calc(22 * var(--u, 14px));
   background: color-mix(in oklab, var(--color-warning) 24%, var(--color-surface));
   color: var(--color-warning);
 }
@@ -60,12 +59,6 @@
 .badge[data-kind="keep"] {
   background: var(--color-raised);
   color: var(--color-muted);
-}
-
-.badge .text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @media (forced-colors: active) {

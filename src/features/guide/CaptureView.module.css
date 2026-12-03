@@ -4,7 +4,7 @@
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
-  grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+  grid-template-columns: minmax(0, 64fr) minmax(0, 36fr);
 }
 
 .left,
@@ -13,8 +13,8 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  gap: calc(0.6 * var(--u));
-  padding: calc(0.9 * var(--u)) calc(1 * var(--u));
+  gap: calc(0.8 * var(--u));
+  padding: calc(1.1 * var(--u));
 }
 
 .right {
@@ -44,8 +44,8 @@
 .cards {
   display: grid;
   min-height: 0;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: calc(0.45 * var(--u));
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: calc(0.6 * var(--u));
   margin: 0;
   padding: 0;
   list-style: none;
@@ -61,11 +61,11 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  grid-template-rows: minmax(0, 1fr) auto auto auto auto;
-  gap: calc(0.2 * var(--u));
-  padding: calc(0.45 * var(--u)) calc(0.5 * var(--u)) calc(0.5 * var(--u));
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  gap: calc(0.6 * var(--u));
+  padding: calc(0.7 * var(--u)) calc(0.9 * var(--u)) calc(0.8 * var(--u));
   border: 0;
-  border-radius: calc(0.9 * var(--u));
+  border-radius: calc(1.1 * var(--u));
   background: linear-gradient(165deg, color-mix(in oklab, var(--c1) 34%, var(--color-surface)), var(--color-surface) 74%);
   color: var(--color-text);
   text-align: left;
@@ -91,9 +91,20 @@
   min-height: 0;
 }
 
+.art figure {
+  position: absolute;
+  inset: 0;
+}
+
+.art[data-pair="true"] {
+  justify-content: space-between;
+}
+
 .art[data-pair="true"] figure {
-  width: 52%;
-  margin: 0 -2%;
+  position: relative;
+  inset: auto;
+  width: 47%;
+  height: 100%;
 }
 
 .artFinal {
@@ -138,6 +149,20 @@
   gap: calc(0.2 * var(--u));
 }
 
+.typeDot {
+  display: grid;
+  width: calc(1.35 * var(--u));
+  height: calc(1.35 * var(--u));
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.typeIcon {
+  width: 66%;
+  height: 66%;
+}
+
 .levelBar {
   position: relative;
   height: calc(0.5 * var(--u));
@@ -179,6 +204,7 @@
 }
 
 .coverArt {
+  position: relative;
   display: grid;
   width: calc(1.6 * var(--u));
   height: calc(1.6 * var(--u));
@@ -196,22 +222,15 @@
 
 .coversEmpty {
   color: var(--color-muted);
-  font-size: calc(0.62 * var(--u));
-  white-space: nowrap;
-}
-
-.cardHint {
-  overflow: hidden;
-  color: var(--color-muted);
-  font-size: calc(0.68 * var(--u));
-  text-overflow: ellipsis;
+  font-size: calc(0.72 * var(--u));
   white-space: nowrap;
 }
 
 /* Direita */
 .detailBanner {
   display: grid;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  align-content: center;
   justify-items: center;
   gap: calc(0.3 * var(--u));
   padding: calc(0.5 * var(--u)) calc(0.8 * var(--u));
@@ -252,8 +271,12 @@
 
 .evolutionLine figure,
 .evolutionLine img {
-  width: calc(4.4 * var(--u));
-  height: calc(4 * var(--u));
+  width: calc(8.6 * var(--u));
+  height: calc(8 * var(--u));
+}
+
+.evolutionLine figure {
+  position: relative;
 }
 
 .evolutionLine span {
@@ -274,7 +297,7 @@
 
 .slope {
   position: relative;
-  height: calc(6 * var(--u));
+  height: calc(8 * var(--u));
   border-radius: calc(0.8 * var(--u));
   background: var(--color-surface);
 }
@@ -387,12 +410,6 @@
 .catchStatus[data-status="depende-do-nível"] {
   background: color-mix(in oklab, var(--color-warning) 22%, var(--color-surface));
   color: var(--color-warning);
-}
-
-.catchNote {
-  margin: 0;
-  color: var(--color-warning);
-  font-size: calc(0.74 * var(--u));
 }
 
 .requirements {

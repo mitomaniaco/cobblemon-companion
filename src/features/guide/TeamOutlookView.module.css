@@ -12,8 +12,8 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  gap: calc(0.7 * var(--u, 14px));
-  padding: calc(0.9 * var(--u, 14px)) calc(1 * var(--u, 14px));
+  gap: calc(0.8 * var(--u, 14px));
+  padding: calc(1.1 * var(--u, 14px));
 }
 
 .column + .column {
@@ -37,7 +37,7 @@
 .cover p {
   margin: 0;
   color: var(--color-muted);
-  font-size: calc(0.88 * var(--u, 14px));
+  font-size: calc(0.9 * var(--u, 14px));
   line-height: 1.25;
 }
 
@@ -65,8 +65,9 @@
   min-height: 0;
   padding: calc(0.15 * var(--u, 14px));
   place-items: center;
+  overflow: hidden;
   border: 0;
-  border-radius: calc(0.7 * var(--u, 14px));
+  border-radius: calc(0.8 * var(--u, 14px));
   background: color-mix(in oklab, var(--color-raised) 55%, var(--color-surface));
   cursor: default;
 }
@@ -78,8 +79,17 @@
   min-height: 0;
 }
 
+.cell[data-state="covered"] figure {
+  opacity: 0.42;
+}
+
 .cell[data-state="selected"] {
-  background: color-mix(in oklab, var(--color-success) 22%, var(--color-surface));
+  background: color-mix(in oklab, var(--color-success) 20%, var(--color-surface));
+}
+
+.cell[data-state="selected"] figure,
+.cell[data-state="gap"] figure {
+  opacity: 1;
 }
 
 .cell[data-state="gap"] {
@@ -127,6 +137,7 @@
 }
 
 .boardTipArt {
+  position: relative;
   display: grid;
   width: calc(1.8 * var(--u, 14px));
   height: calc(1.8 * var(--u, 14px));
@@ -181,14 +192,13 @@
   min-height: 0;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: calc(0.6 * var(--u, 14px));
-  padding: 0 calc(0.8 * var(--u, 14px));
+  gap: calc(0.8 * var(--u, 14px));
+  padding: 0 calc(1 * var(--u, 14px)) 0 calc(0.8 * var(--u, 14px));
   border: 0;
-  border-radius: calc(1 * var(--u, 14px));
+  border-radius: calc(1.1 * var(--u, 14px));
   background: linear-gradient(90deg, color-mix(in oklab, var(--c1) 24%, var(--color-surface)), var(--color-surface) 75%);
   text-align: left;
   cursor: pointer;
-  --ring-size: calc(3.2 * var(--u, 14px));
 }
 
 .rowButton:hover {
@@ -200,6 +210,7 @@
 }
 
 .rowArt {
+  position: relative;
   display: grid;
   width: calc(2.6 * var(--u, 14px));
   height: calc(2.6 * var(--u, 14px));
@@ -221,7 +232,7 @@
 
 .rowName strong {
   overflow: hidden;
-  font-size: calc(0.98 * var(--u, 14px));
+  font-size: calc(1.05 * var(--u, 14px));
   line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -236,8 +247,8 @@
 
 .rowType {
   display: grid;
-  width: calc(1.15 * var(--u, 14px));
-  height: calc(1.15 * var(--u, 14px));
+  width: calc(1.35 * var(--u, 14px));
+  height: calc(1.35 * var(--u, 14px));
   flex: 0 0 auto;
   place-items: center;
   border-radius: 50%;
@@ -291,12 +302,11 @@
 
 .banner {
   display: grid;
-  height: calc(8.2 * var(--u, 14px));
   flex: 0 0 auto;
-  grid-template-columns: calc(6.6 * var(--u, 14px)) minmax(0, 1fr) minmax(0, 0.9fr);
+  grid-template-columns: calc(9 * var(--u, 14px)) minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: center;
-  gap: calc(1.2 * var(--u, 14px));
-  padding: calc(1 * var(--u, 14px)) calc(1.6 * var(--u, 14px)) calc(1 * var(--u, 14px)) calc(0.9 * var(--u, 14px));
+  gap: calc(1.3 * var(--u, 14px));
+  padding: calc(0.9 * var(--u, 14px)) calc(1.6 * var(--u, 14px)) calc(0.9 * var(--u, 14px)) calc(0.8 * var(--u, 14px));
   border-radius: calc(1.1 * var(--u, 14px));
   background: linear-gradient(
     120deg,
@@ -307,19 +317,18 @@
 }
 
 .bannerArt {
+  position: relative;
   display: grid;
-  height: 100%;
+  width: calc(9 * var(--u, 14px));
+  height: calc(8.6 * var(--u, 14px));
   place-items: center;
+  overflow: hidden;
 }
 
 .bannerArt figure,
 .bannerArt img {
   width: 100%;
   height: 100%;
-}
-
-.cell[data-state="covered"] figure {
-  opacity: 0.5;
 }
 
 .bannerInfo {
@@ -338,11 +347,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: calc(0.3 * var(--u, 14px));
-}
-
-.level {
-  color: var(--color-text);
-  font-size: calc(0.95 * var(--u, 14px));
 }
 
 .ability {
@@ -406,26 +410,25 @@
 
 .journey {
   display: flex;
-  height: calc(6 * var(--u, 14px));
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: calc(0.3 * var(--u, 14px));
-  padding: 0 calc(1.2 * var(--u, 14px));
-  border-radius: calc(1 * var(--u, 14px));
+  gap: calc(0.5 * var(--u, 14px));
+  padding: calc(0.8 * var(--u, 14px)) calc(1.4 * var(--u, 14px)) calc(0.6 * var(--u, 14px));
+  border-radius: calc(1.1 * var(--u, 14px));
   background: var(--color-surface);
-  --ring-size: calc(3.4 * var(--u, 14px));
+  --ring-size: calc(5.2 * var(--u, 14px));
 }
 
 .journeyStep {
   display: grid;
   justify-items: center;
-  gap: calc(0.25 * var(--u, 14px));
+  gap: calc(0.4 * var(--u, 14px));
 }
 
 .journeyStep small {
   color: var(--color-muted);
-  font-size: calc(0.78 * var(--u, 14px));
+  font-size: calc(0.82 * var(--u, 14px));
   white-space: nowrap;
 }
 
@@ -436,9 +439,23 @@
 }
 
 .journeyLink {
+  position: relative;
   display: grid;
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: calc(1.4 * var(--u, 14px));
   place-items: center;
+}
+
+.journeyLink::before {
+  position: absolute;
+  top: 50%;
+  right: calc(0.35 * var(--u, 14px));
+  left: calc(0.35 * var(--u, 14px));
+  height: calc(0.16 * var(--u, 14px));
+  margin-top: calc(-0.08 * var(--u, 14px));
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--color-text) 15%, transparent);
+  content: "";
 }
 
 .moves {
@@ -446,11 +463,11 @@
   min-height: 0;
   flex: 1 1 auto;
   grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
-  gap: calc(0.5 * var(--u, 14px));
+  gap: calc(0.6 * var(--u, 14px));
   margin: 0;
   padding: 0;
   list-style: none;
-  --move-tile-icon: calc(2.6 * var(--u, 14px));
+  --move-tile-icon: calc(2.5 * var(--u, 14px));
 }
 
 .moveCard {
@@ -460,8 +477,8 @@
   min-height: 0;
   flex-direction: column;
   gap: calc(0.35 * var(--u, 14px));
-  padding: calc(0.55 * var(--u, 14px)) calc(0.7 * var(--u, 14px));
-  border-radius: calc(1 * var(--u, 14px));
+  padding: calc(0.55 * var(--u, 14px)) calc(1 * var(--u, 14px));
+  border-radius: calc(1.1 * var(--u, 14px));
   background: linear-gradient(
     165deg,
     color-mix(in oklab, var(--move-card-type) 24%, var(--color-surface)),
@@ -503,7 +520,7 @@
   flex: 1 1 0;
   flex-direction: column;
   justify-content: center;
-  padding: calc(0.45 * var(--u, 14px)) calc(0.7 * var(--u, 14px));
+  padding: calc(0.45 * var(--u, 14px)) calc(1 * var(--u, 14px));
 }
 
 .duoIdeal {
@@ -513,18 +530,19 @@
 
 .duoSeal {
   position: absolute;
-  top: 50%;
-  left: calc(0.7 * var(--u, 14px));
+  top: 0;
+  right: calc(1 * var(--u, 14px));
   z-index: 1;
-  padding: 0 calc(0.45 * var(--u, 14px));
+  padding: 0 calc(0.65 * var(--u, 14px)) 0 calc(0.45 * var(--u, 14px));
   border-radius: var(--radius-pill);
   background: var(--color-sunken);
   color: var(--color-success);
-  font-size: calc(0.8 * var(--u, 14px));
-  font-weight: 700;
+  font-size: calc(0.82 * var(--u, 14px));
+  font-weight: 600;
   line-height: calc(1.6 * var(--u, 14px));
   transform: translateY(-50%);
   white-space: nowrap;
+  box-shadow: 0 0 0 calc(0.1 * var(--u, 14px)) color-mix(in oklab, var(--color-success) 55%, var(--color-sunken));
 }
 
 .freeHalf {

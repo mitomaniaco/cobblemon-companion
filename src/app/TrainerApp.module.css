@@ -475,12 +475,10 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   border-radius: var(--radius-panel);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
 }
 
 .collectionPane {
-  padding: var(--space-4);
+  padding: 0;
 }
 
 .detailPane {

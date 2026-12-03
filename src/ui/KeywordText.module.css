@@ -10,45 +10,50 @@
 .tip {
   display: grid;
   min-width: 0;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
 .tipHead {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
 .tipIcon {
   display: grid;
-  width: calc(17 * var(--u, 14px));
-  height: calc(17 * var(--u, 14px));
+  width: 34px;
+  height: 34px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: var(--radius-control);
+  border-radius: 10px;
   background: var(--kw);
   color: var(--color-canvas);
-  font-size: calc(10 * var(--u, 14px));
+  font-size: 20px;
+}
+
+.tipIcon svg {
+  width: 20px;
+  height: 20px;
 }
 
 .tipHead b {
-  font-size: var(--text-label);
+  font-size: 15px;
 }
 
 .tipHead em {
   margin-left: auto;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
+  padding: 2px 9px;
+  border-radius: 99px;
   background: color-mix(in oklab, var(--kw) 25%, var(--color-raised));
   font-style: normal;
   font-weight: 700;
-  font-size: var(--text-caption);
-  line-height: calc(9 * var(--u, 14px));
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 .rows {
   display: grid;
-  gap: var(--space-1);
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -57,21 +62,21 @@
 .rows li {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   color: var(--color-muted);
-  font-size: var(--text-caption);
+  font-size: 13px;
 }
 
 .rows svg {
-  width: calc(11 * var(--u, 14px));
-  height: calc(11 * var(--u, 14px));
+  width: 15px;
+  height: 15px;
   flex: 0 0 auto;
   color: var(--color-muted);
 }
 
 .rows b {
   color: var(--color-text);
-  font-size: var(--text-label);
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 
