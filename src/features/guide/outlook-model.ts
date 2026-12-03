@@ -1,4 +1,4 @@
-import type {OutlookMember, OutlookResult} from '../../platform/api';
+import type {CapturePlanResult, OutlookMember, OutlookResult} from '../../platform/api';
 import type {ProgressEvent} from './EventBadge';
 
 export type BoardCellState = 'selected' | 'covered' | 'gap';
@@ -55,4 +55,13 @@ export function idealLabel(slot: OutlookMember['moves'][number], evolutionName: 
   if (ideal.source === 'sabe') return 'já pode usar';
   if (ideal.source === 'evolução') return `ao virar ${evolutionName}`;
   return ideal.level === null ? 'já pode usar' : `no Nv. ${ideal.level}`;
+}
+
+/** Captura que substitui este membro (só quando ele já está no teto e a captura foi calculada). */
+export function captureSuggestionFor(
+  member: OutlookMember,
+  captures: CapturePlanResult | null,
+): CapturePlanResult['growing'][number] | null {
+  if (captures === null || member.next.kind !== 'mantém') return null;
+  return [...captures.growing, ...captures.ready].find((suggestion) => suggestion.replaces.uuid === member.uuid) ?? null;
 }

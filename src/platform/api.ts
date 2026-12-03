@@ -416,16 +416,47 @@ export type EvolutionPlanResult = {
 
 export type CapturePlanRequest = {
   sources: Array<{kind: 'party' | 'pc'; sha256: string}>;
-  /** Mesmo objetivo do guia: define os adversários cujas lacunas serão cobertas. */
   goal: GuideGoal;
-  /** Uuids do time de 6 do guia; indivíduos fora dele podem aparecer como cobertura já possuída. */
-  teamUuids: string[];
-  /** `GuideProgress.pikaStar`, com valor desconhecido representado por `null`; pode ser `{}` quando o modpack não usa Pika Star. */
+  levelCap: number | null;
   pikaStar: Partial<Record<GuideProgressRegion, boolean | null>>;
-  /** `GuideResult.opponents[].id` dos adversários que nenhum membro do time vence. */
-  gapOpponentIds: string[];
-  /** Identificador opcional para cancelar a construção com `cancel(jobId)`. */
   jobId?: string;
+};
+
+export type CaptureStage = {speciesId: string; formId: string; level: number};
+
+export type CaptureSuggestion = {
+  speciesId: string;
+  /** Faixa do spawn usado na sugestão. */
+  levelMin: number;
+  levelMax: number;
+  /** Nível em que foi avaliado hoje. */
+  evaluatedLevel: number;
+  spawns: CaptureSpawn[];
+  /** Evoluções por nível até o horizonte, na ordem. Vazio = já chega pronto. */
+  stages: CaptureStage[];
+  winsToday: number;
+  winsHorizon: number;
+  total: number;
+  /** Adversários que hoje ninguém da party vence e este vence. */
+  fillsOpponentIds: string[];
+  /** Membro da party que ele melhor substitui. */
+  replaces: {uuid: string; speciesId: string; winsToday: number; winsHorizon: number};
+  /** Adversários cobertos pela party com ele no lugar de `replaces`, hoje. */
+  coveredWith: number;
+  catchable: 'liberada' | 'depende-do-nível' | 'bloqueada' | 'não verificado';
+  catchableReason: string;
+  requirements: CaptureRequirement[];
+};
+
+export type CapturePlanResult = {
+  referenceLevel: number;
+  horizonLevel: number;
+  opponents: OutlookOpponent[];
+  covered: number;
+  growing: CaptureSuggestion[];
+  ready: CaptureSuggestion[];
+  assumptions: string[];
+  limits: string[];
 };
 
 /** Onde, quando e em que nível a espécie nasce, em texto legível (biomas resolvidos, sem tags cruas). */
@@ -448,39 +479,6 @@ export type CaptureRequirement = {
   text: string;
   /** Situação da regra pelo nível e, para Pika Star, pelo progresso regional informado. */
   status: 'cumprido' | 'pendente' | 'não verificado';
-};
-
-export type CaptureCandidate = {
-  speciesId: string;
-  /** Por que ajuda contra o adversário da lacuna (tipo, dano, Speed), em texto. */
-  reason: string;
-  /** Só spawns naturais conhecidos; espécie sem spawn conhecido nunca vira candidata nem ganha local inventado. */
-  spawns: CaptureSpawn[];
-  /** Regra do modpack pelo nível do primeiro Pokémon da party: `depende-do-nível` quando só parte da faixa de nível está liberada. */
-  catchable: 'liberada' | 'depende-do-nível' | 'bloqueada' | 'não verificado';
-  catchableReason: string;
-  requirements: CaptureRequirement[];
-};
-
-/** Indivíduo que o jogador já tem (party ou PC, fora do time) e que cobre a lacuna: aparece antes de qualquer captura. */
-export type CaptureOwned = {uuid: string; speciesId: string; level: number; container: 'party' | 'pc'; reason: string};
-
-export type CaptureGap = {
-  opponentId: string;
-  speciesId: string;
-  level: number;
-  owned: CaptureOwned[];
-  candidates: CaptureCandidate[];
-  /** Explica quando não há candidato (por exemplo, nenhuma espécie com spawn natural cobre a lacuna). */
-  note: string | null;
-};
-
-export type CapturePlanResult = {
-  /** Nível do primeiro Pokémon da party; nulo se a party está vazia. O app não vê quem está desmaiado. */
-  firstPartyLevel: number | null;
-  gaps: CaptureGap[];
-  assumptions: string[];
-  limits: string[];
 };
 
 /** Origem do level cap usado no treino: `desconhecida` quando o app não sabe o cap (nada é inferido do arquivo de configuração). */

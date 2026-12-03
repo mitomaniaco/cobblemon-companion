@@ -16,8 +16,7 @@ import {
 import type {GuideController} from './useGuide';
 import type {BattlePlanController} from './useBattlePlan';
 import {BattlePlanSection} from './BattlePlanSection';
-import {guideGapOpponentIds} from './capture-model';
-import {CaptureSection} from './CaptureSection';
+import {CaptureView} from './CaptureView';
 import type {CapturePlanController} from './useCapturePlan';
 import {GrowthView} from './GrowthView';
 import type {EvolutionPlanController} from './useEvolutionPlan';
@@ -224,7 +223,6 @@ function buildToolBody({
   status,
   planIndividualName,
   hasTeam,
-  gapCount,
   battlePlan,
   evolutions,
   training,
@@ -233,7 +231,7 @@ function buildToolBody({
   api,
   result,
   individuals,
-  hasCatchLevelRule,
+  captureFocus,
   onRefresh,
   loading,
 }: {
@@ -241,7 +239,6 @@ function buildToolBody({
   status: GuideToolStatus;
   planIndividualName(uuid: string, fallbackSpeciesId: string): string;
   hasTeam: boolean;
-  gapCount: number;
   battlePlan: BattlePlanController;
   evolutions: EvolutionPlanController;
   training: TrainingPlanController;
@@ -250,7 +247,7 @@ function buildToolBody({
   api: () => CompanionApi;
   result: GuideResult;
   individuals: ReadonlyMap<string, PlayerIndividual>;
-  hasCatchLevelRule: boolean;
+  captureFocus: string | null;
   onRefresh(): void;
   loading: boolean;
 }): ReactNode {
@@ -295,7 +292,16 @@ function buildToolBody({
         />
       );
     case 'captures':
-      return frame('Capturas', captures, <CaptureSection captures={captures} gapCount={gapCount} hasCatchLevelRule={hasCatchLevelRule} />);
+      return (
+        <CaptureView
+          captures={captures}
+          opponents={
+            captures.result?.opponents ??
+            result.opponents.map((opponent) => ({id: opponent.id, speciesId: opponent.speciesId, level: opponent.level}))
+          }
+          focusOpponentId={captureFocus}
+        />
+      );
     case 'team':
       return null;
   }
@@ -344,9 +350,18 @@ export function GuideWorkspace({
 
   const result = guide.result;
   const hasTeam = (result?.team.length ?? 0) > 0;
-  const gapCount = result ? guideGapOpponentIds(result).length : 0;
-  const {catchLevelRule: hasCatchLevelRule} = packContext.pack.capabilities;
-  const toolStatus = guideToolStatuses({result, outlook: outlook.result, evolutions: evolutions.result, training: training.result});
+  const [captureFocus, setCaptureFocus] = useState<string | null>(null);
+  const openCaptures = (opponentId: string | null) => {
+    setCaptureFocus(opponentId);
+    onGuideTabChange('captures');
+  };
+  const toolStatus = guideToolStatuses({
+    result,
+    outlook: outlook.result,
+    evolutions: evolutions.result,
+    training: training.result,
+    captures: captures.result,
+  });
   // Sem resultado, ou com a ferramenta bloqueada (ex.: plano de batalha no PvE), o cartão volta para a equipe.
   const activeTool: GuideTab = result === null || toolStatus[guideTab].disabledReason !== undefined ? 'team' : guideTab;
   const toolBody = result
@@ -355,7 +370,6 @@ export function GuideWorkspace({
         status: toolStatus[activeTool],
         planIndividualName,
         hasTeam,
-        gapCount,
         battlePlan,
         evolutions,
         training,
@@ -364,7 +378,7 @@ export function GuideWorkspace({
         api,
         result,
         individuals: lookup.individuals,
-        hasCatchLevelRule,
+        captureFocus,
         onRefresh,
         loading,
       })
@@ -372,7 +386,7 @@ export function GuideWorkspace({
 
   // Cada ferramenta calcula ao abrir a aba, uma vez por resultado do guia (o controlador volta a `idle` quando o guia muda).
   const controller = activeTool === 'battle' ? battlePlan : activeTool === 'captures' ? captures : activeTool === 'team' ? outlook : null;
-  const hasInput = activeTool === 'battle' ? result?.goal.kind === 'trainer' : activeTool === 'captures' ? gapCount > 0 : true;
+  const hasInput = activeTool === 'battle' ? result?.goal.kind === 'trainer' : true;
   const shouldRequest =
     snapshot !== null &&
     controller !== null &&
@@ -488,8 +502,10 @@ export function GuideWorkspace({
           levelCap={levelCap}
           progressLevelCap={progressLevelCap}
           outlook={outlook}
+          captures={captures.result}
           loading={loading}
           onRefresh={onRefresh}
+          onOpenCaptures={openCaptures}
           tool={activeTool}
           onToolChange={onGuideTabChange}
           toolBody={toolBody}

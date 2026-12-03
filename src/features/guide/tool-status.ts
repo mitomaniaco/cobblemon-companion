@@ -1,6 +1,5 @@
 import {speciesDisplay} from '../../domain/dex';
-import type {EvolutionPlanResult, GuideResult, OutlookResult, TrainingPlanResult} from '../../platform/api';
-import {guideGapOpponentIds} from './capture-model';
+import type {CapturePlanResult, EvolutionPlanResult, GuideResult, OutlookResult, TrainingPlanResult} from '../../platform/api';
 import type {GuideTab, GuideToolStatus} from './guide-model';
 
 const NO_RESULT = 'Monte o time primeiro';
@@ -10,6 +9,7 @@ type ToolStatusInput = {
   outlook: OutlookResult | null;
   evolutions: EvolutionPlanResult | null;
   training: TrainingPlanResult | null;
+  captures: CapturePlanResult | null;
 };
 
 /** Até 3 artes de quem muda de forma no horizonte (o selo da aba no lugar do subtítulo). */
@@ -34,9 +34,17 @@ function growthStatus(
   };
 }
 
-function captureStatus(result: GuideResult | null): GuideToolStatus {
+function captureStatus(result: GuideResult | null, captures: CapturePlanResult | null): GuideToolStatus {
+  const suggestions = captures === null ? [] : [...captures.growing, ...captures.ready].slice(0, 3);
+  if (suggestions.length > 0) {
+    return {subtitle: '', artwork: suggestions.map((suggestion) => ({speciesId: suggestion.speciesId, formId: 'normal'}))};
+  }
   if (result === null) return {subtitle: 'Lacunas do time'};
-  const gapIds = guideGapOpponentIds(result);
+  const gapIds = result.opponents
+    .filter((opponent) =>
+      result.team.every((member) => !member.matchups.some((matchup) => matchup.opponentId === opponent.id && matchup.outcome === 'vence')),
+    )
+    .map((opponent) => opponent.id);
   if (gapIds.length === 0) return {subtitle: 'Sem lacunas no time', badge: {text: '0', tone: 'ok'}};
   const first = result.opponents.find((opponent) => opponent.id === gapIds[0]);
   const name = first ? speciesDisplay(first.speciesId, 'normal').name : 'o adversário';
@@ -47,7 +55,7 @@ function captureStatus(result: GuideResult | null): GuideToolStatus {
 }
 
 /** Subtítulo, selo e bloqueio de cada ferramenta do dock, derivados do guia e dos planos já calculados. */
-export function guideToolStatuses({result, outlook, evolutions, training}: ToolStatusInput): Record<GuideTab, GuideToolStatus> {
+export function guideToolStatuses({result, outlook, evolutions, training, captures}: ToolStatusInput): Record<GuideTab, GuideToolStatus> {
   const blocked = result === null ? NO_RESULT : undefined;
   const pve = result !== null && result.goal.kind !== 'trainer';
   return {
@@ -61,6 +69,6 @@ export function guideToolStatuses({result, outlook, evolutions, training}: ToolS
       disabledReason: blocked ?? (pve ? 'O plano de batalha é calculado contra um líder ou treinador.' : undefined),
     },
     growth: {...growthStatus(outlook, evolutions, training), disabledReason: blocked},
-    captures: {...captureStatus(result), disabledReason: blocked},
+    captures: {...captureStatus(result, captures), disabledReason: blocked},
   };
 }

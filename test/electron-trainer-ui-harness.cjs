@@ -1918,9 +1918,10 @@ async function exerciseGuideContract(contents) {
     const evolution = await api.buildEvolutionPlan({sources, team: [{uuid: member.uuid, usefulMoveIds: member.moves.map((move) => move.id)}], levelCap: null});
     // Rejeição intencional (loga "request.team precisa ter de 1 a 6 membros" no main): pedido de evoluções inválido.
     const staleEvolution = await api.buildEvolutionPlan({sources: [], team: [], levelCap: null}).then(() => 'built', (error) => error.message);
-    const capture = await api.buildCapturePlan({sources, goal: {kind: 'trainer', trainerId: trainers[0].id}, teamUuids: [member.uuid], gapOpponentIds: guide.opponents.map((opponent) => opponent.id), pikaStar: (await api.readGuideProgress()).pikaStar});
-    const staleCapture = await api.buildCapturePlan({sources: [], goal: {kind: 'pve'}, teamUuids: [], gapOpponentIds: [], pikaStar: (await api.readGuideProgress()).pikaStar}).then(() => 'built', (error) => error.message);
-    const invalidCapture = await api.buildCapturePlan({sources, goal: {kind: 'trainer', trainerId: trainers[0].id}, teamUuids: [member.uuid], gapOpponentIds: guide.opponents.map((opponent) => opponent.id), pikaStar: {...(await api.readGuideProgress()).pikaStar, kanto: 'unknown'}}).then(() => 'built', (error) => error.message);
+    const pikaStar = (await api.readGuideProgress()).pikaStar;
+    const capture = await api.buildCapturePlan({sources, goal: {kind: 'trainer', trainerId: trainers[0].id}, levelCap: null, pikaStar});
+    const staleCapture = await api.buildCapturePlan({sources: [], goal: {kind: 'pve'}, levelCap: null, pikaStar}).then(() => 'built', (error) => error.message);
+    const invalidCapture = await api.buildCapturePlan({sources, goal: {kind: 'trainer', trainerId: trainers[0].id}, levelCap: null, pikaStar: {...pikaStar, kanto: 'unknown'}}).then(() => 'built', (error) => error.message);
     const training = await api.buildTrainingPlan({sources, team: [{uuid: member.uuid, usefulMoveIds: []}], levelCap: 21, capOrigin: 'informado'});
     const noCap = await api.buildTrainingPlan({sources, team: [{uuid: member.uuid, usefulMoveIds: []}], levelCap: null, capOrigin: 'desconhecida'});
     const staleTraining = await api.buildTrainingPlan({sources: [], team: [], levelCap: null, capOrigin: 'desconhecida'}).then(() => 'built', (error) => error.message);
@@ -1969,15 +1970,15 @@ async function exerciseGuideContract(contents) {
     evolved.some((member) => member.status === 'bloqueado' && member.blockedReason),
     'O plano de evoluções sintético não bloqueou a forma regional com motivo.',
   );
-  const gap = result.capture.gaps[0];
+  const suggestions = [...result.capture.growing, ...result.capture.ready];
   check(
-    gap && gap.owned.length > 0 && gap.candidates.length > 0,
-    'O plano de capturas sintético não trouxe um indivíduo possuído e um candidato.',
+    suggestions.length > 0 &&
+      suggestions.every((suggestion) => suggestion.total === result.capture.opponents.length && suggestion.replaces.uuid.length > 0),
+    'O plano de capturas sintético não trouxe sugestões com total e substituição.',
   );
-  const pikaRequirement = gap.candidates[0].requirements.find((requirement) => requirement.kind === 'pika-star');
   check(
-    result.progress.pikaStar.paldea === false && pikaRequirement?.text.includes('paldea') && pikaRequirement.status === 'pendente',
-    'O plano sintético não representou o Pika Star de Paldea conhecido como pendente.',
+    suggestions.some((suggestion) => suggestion.stages.length > 0) && suggestions.some((suggestion) => suggestion.stages.length === 0),
+    'O plano sintético não separou quem cresce de quem já chega pronto.',
   );
   const trained = result.training.members[0];
   check(
@@ -3085,39 +3086,24 @@ async function exerciseGuideWorkspace(window) {
   check(progressGrowth.includes('Gardevoir'), 'A aba Evoluir e treinar não mostrou o membro da demonstração sintética.');
 
   await selectGuideTab(contents, 'Capturas');
-  await waitFor(contents, `Boolean(document.querySelector('ol[aria-label="Lacunas do time"] > li'))`, 'capturas do motor sintético');
-  const captureText = await evaluate(
+  await waitFor(
     contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Capturas"]')?.innerText || ''`,
+    `Boolean(document.querySelector('section[aria-label="Crescem com você"] button[aria-pressed]')) && Boolean(document.querySelector('section[aria-label="Já chegam fortes"] button[aria-pressed]'))`,
+    'capturas do motor sintético',
   );
+  const captureText = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]').innerText`);
   for (const expected of [
-    'Contra Floatzel',
-    'Você já tem',
-    'Blastoise',
-    'Swampert',
-    'River',
-    'com chuva',
-    'Nv. 25–30',
-    'incomum',
-    'Captura liberada',
-    'pendente',
+    'Crescem com você',
+    'Já chegam fortes',
+    'Stufful',
+    'Gyarados',
+    'No lugar do',
+    'Onde aparece',
+    'adversários vencidos com ele na equipe',
   ]) {
     check(captureText.toLowerCase().includes(expected.toLowerCase()), `A seção de capturas não mostrou "${expected}".`);
   }
-  const pikaStatus = await evaluate(
-    contents,
-    `(() => {
-      const requirements = [...document.querySelectorAll('ul[aria-label="Requisitos para capturar Swampert"] li')];
-      const pika = requirements.find((item) => item.textContent.includes('Pika Star de Paldea'));
-      return pika?.querySelector('[data-status]')?.textContent.trim() || null;
-    })()`,
-  );
-  check(pikaStatus === 'pendente', 'A UI não mostrou o status Pika Star de Paldea devolvido pelo plano sintético.');
-  check(
-    captureText.indexOf('Você já tem') < captureText.indexOf('Swampert'),
-    'O que o jogador já tem deve aparecer antes dos candidatos de captura.',
-  );
-  await capture(window, screenshotPaths.captures, 'ol[aria-label="Lacunas do time"]');
+  await capture(window, screenshotPaths.captures, 'section[aria-label="Crescem com você"]');
   for (const layout of [
     {width: 1200, evolutions: 'evolutions1200', captures: 'captures1200'},
     {width: 800, evolutions: 'evolutions800', captures: 'captures800'},
@@ -3129,7 +3115,7 @@ async function exerciseGuideWorkspace(window) {
     await selectGuideTab(contents, 'Evoluir e treinar');
     await capture(window, screenshotPaths[layout.evolutions], '[aria-label="Trilha de evolução e treino"]');
     await selectGuideTab(contents, 'Capturas');
-    await capture(window, screenshotPaths[layout.captures], 'ol[aria-label="Lacunas do time"]');
+    await capture(window, screenshotPaths[layout.captures], 'section[aria-label="Crescem com você"]');
   }
   window.setContentSize(1440, 1000);
   await waitFor(contents, 'window.innerWidth === 1440', 'retorno ao viewport padrão após evoluções e capturas');

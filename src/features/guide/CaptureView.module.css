@@ -1,0 +1,495 @@
+.captures {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+}
+
+.left,
+.right {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: calc(0.6 * var(--u));
+  padding: calc(0.9 * var(--u)) calc(1 * var(--u));
+}
+
+.right {
+  overflow: hidden;
+  border-left: 1px solid #ffffff12;
+}
+
+.group {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: calc(0.35 * var(--u));
+}
+
+.group h4,
+.replace h4,
+.where h4 {
+  display: flex;
+  align-items: center;
+  gap: calc(0.3 * var(--u));
+  margin: 0;
+  font-size: calc(0.9 * var(--u));
+  line-height: 1.2;
+}
+
+.cards {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(0.45 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardItem {
+  min-width: 0;
+  min-height: 0;
+}
+
+.card {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) auto auto auto auto;
+  gap: calc(0.2 * var(--u));
+  padding: calc(0.45 * var(--u)) calc(0.5 * var(--u)) calc(0.5 * var(--u));
+  border: 0;
+  border-radius: calc(0.9 * var(--u));
+  background: linear-gradient(165deg, color-mix(in oklab, var(--c1) 34%, var(--color-surface)), var(--color-surface) 74%);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.card[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--color-highlight);
+}
+
+.art {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.art figure,
+.art img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.art[data-pair="true"] figure {
+  width: 52%;
+  margin: 0 -2%;
+}
+
+.artFinal {
+  display: contents;
+}
+
+.artBadge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  min-width: calc(1.5 * var(--u));
+  padding: 0 calc(0.3 * var(--u));
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  color: var(--color-success);
+  font-size: calc(0.72 * var(--u));
+  font-style: normal;
+  font-weight: 700;
+  line-height: calc(1.4 * var(--u));
+  text-align: center;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 calc(0.1 * var(--u)) color-mix(in oklab, var(--color-success) 55%, transparent);
+}
+
+.cardName {
+  display: grid;
+  min-width: 0;
+  gap: calc(0.1 * var(--u));
+}
+
+.cardName strong {
+  overflow: hidden;
+  font-size: calc(0.9 * var(--u));
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardTypes {
+  display: flex;
+  gap: calc(0.2 * var(--u));
+}
+
+.levelBar {
+  position: relative;
+  height: calc(0.5 * var(--u));
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--color-text) 10%, transparent);
+}
+
+.levelRange {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-control-border);
+}
+
+.levelBar u {
+  position: absolute;
+  top: calc(-0.2 * var(--u));
+  width: calc(0.2 * var(--u));
+  height: calc(0.9 * var(--u));
+  border-radius: var(--radius-pill);
+  background: var(--color-highlight);
+}
+
+.cardFooter {
+  display: flex;
+  min-width: 0;
+  min-height: calc(1.7 * var(--u));
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.2 * var(--u));
+}
+
+.biomes,
+.covers {
+  display: flex;
+  min-width: 0;
+  gap: calc(0.15 * var(--u));
+}
+
+.coverArt {
+  display: grid;
+  width: calc(1.6 * var(--u));
+  height: calc(1.6 * var(--u));
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-sunken);
+  overflow: hidden;
+}
+
+.coverArt figure,
+.coverArt img {
+  width: 100%;
+  height: 100%;
+}
+
+.coversEmpty {
+  color: var(--color-muted);
+  font-size: calc(0.62 * var(--u));
+  white-space: nowrap;
+}
+
+.cardHint {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: calc(0.68 * var(--u));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Direita */
+.detailBanner {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: center;
+  gap: calc(0.3 * var(--u));
+  padding: calc(0.5 * var(--u)) calc(0.8 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: linear-gradient(
+    120deg,
+    color-mix(in oklab, var(--c1) 34%, var(--color-surface)),
+    color-mix(in oklab, var(--c2) 18%, var(--color-surface))
+  );
+}
+
+.evolutionLine {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(0.4 * var(--u));
+}
+
+.evolutionLine > div {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: calc(0.1 * var(--u));
+  grid-template-rows: auto auto auto;
+}
+
+.evolutionLine i {
+  align-self: end;
+  padding: 0 calc(0.3 * var(--u));
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  color: var(--color-success);
+  font-size: calc(0.68 * var(--u));
+  font-style: normal;
+  line-height: 1.3;
+}
+
+.evolutionLine figure,
+.evolutionLine img {
+  width: calc(4.4 * var(--u));
+  height: calc(4 * var(--u));
+}
+
+.evolutionLine span {
+  font-size: calc(0.76 * var(--u));
+  white-space: nowrap;
+}
+
+.types {
+  display: flex;
+  gap: calc(0.3 * var(--u));
+}
+
+.replace {
+  display: grid;
+  flex: 0 0 auto;
+  gap: calc(0.3 * var(--u));
+}
+
+.slope {
+  position: relative;
+  height: calc(6 * var(--u));
+  border-radius: calc(0.8 * var(--u));
+  background: var(--color-surface);
+}
+
+.slopeLines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.slopeLines line {
+  stroke: var(--color-error);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.slopeLines .slopeInLine {
+  stroke: var(--color-success);
+}
+
+.slope > span {
+  position: absolute;
+  display: grid;
+  width: calc(1.8 * var(--u));
+  height: calc(1.8 * var(--u));
+  place-items: center;
+  border-radius: 50%;
+  font-size: calc(0.72 * var(--u));
+  font-weight: 700;
+  transform: translate(-50%, -50%);
+}
+
+.slopeOut {
+  background: color-mix(in oklab, var(--color-error) 26%, var(--color-surface));
+  color: var(--color-error);
+}
+
+.slopeIn {
+  background: color-mix(in oklab, var(--color-success) 26%, var(--color-surface));
+  color: var(--color-success);
+}
+
+.where {
+  display: grid;
+  flex: 0 0 auto;
+  gap: calc(0.25 * var(--u));
+}
+
+.whereRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(0.25 * var(--u));
+}
+
+.rarity {
+  padding: 0 calc(0.5 * var(--u));
+  border-radius: var(--radius-pill);
+  background: var(--color-raised);
+  color: var(--color-warning);
+  font-size: calc(0.72 * var(--u));
+  font-weight: 600;
+  line-height: calc(1.5 * var(--u));
+}
+
+.spawnConditions {
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: calc(0.72 * var(--u));
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.4 * var(--u));
+  padding: calc(0.4 * var(--u)) calc(0.6 * var(--u));
+  border-radius: calc(0.8 * var(--u));
+  background: var(--color-surface);
+}
+
+.result p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: calc(0.78 * var(--u));
+}
+
+.result strong {
+  color: var(--color-text);
+  font-size: calc(1.1 * var(--u));
+}
+
+.catchStatus {
+  padding: 0 calc(0.5 * var(--u));
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--color-success) 22%, var(--color-surface));
+  color: var(--color-success);
+  font-size: calc(0.72 * var(--u));
+  font-weight: 700;
+  line-height: calc(1.6 * var(--u));
+  white-space: nowrap;
+}
+
+.catchStatus[data-status="depende-do-nível"] {
+  background: color-mix(in oklab, var(--color-warning) 22%, var(--color-surface));
+  color: var(--color-warning);
+}
+
+.catchNote {
+  margin: 0;
+  color: var(--color-warning);
+  font-size: calc(0.74 * var(--u));
+}
+
+.requirements {
+  display: grid;
+  gap: calc(0.2 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.requirements li {
+  display: flex;
+  align-items: center;
+  gap: calc(0.3 * var(--u));
+  font-size: calc(0.74 * var(--u));
+  color: var(--color-muted);
+}
+
+.requirements li[data-tone="ok"] {
+  color: var(--color-success);
+}
+
+.requirements li[data-tone="warn"] {
+  color: var(--color-warning);
+}
+
+.requirements svg {
+  width: calc(0.9 * var(--u));
+  height: calc(0.9 * var(--u));
+  flex: 0 0 auto;
+}
+
+.state {
+  display: grid;
+  flex: 1 1 auto;
+  place-content: center;
+  justify-items: center;
+  gap: calc(0.8 * var(--u));
+  padding: calc(2 * var(--u));
+  text-align: center;
+}
+
+.state p {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.skeleton {
+  width: calc(30 * var(--u));
+  height: calc(6 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: var(--color-raised);
+  animation: captures-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes captures-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .captures {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+
+  .right {
+    border-top: 1px solid #ffffff12;
+    border-left: 0;
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: calc(30 * var(--u));
+  }
+}
+
+@media (forced-colors: active) {
+  .card,
+  .detailBanner,
+  .result,
+  .slope {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .artBadge,
+  .catchStatus {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

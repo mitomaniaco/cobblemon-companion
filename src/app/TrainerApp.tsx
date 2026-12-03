@@ -643,7 +643,7 @@ export function TrainerApp() {
   const battlePlan = useBattlePlan(api, session.snapshot, guide.result, effectiveLevelCap, respectLevelCap);
   const outlook = useTeamOutlook(api, session.snapshot, guide.result, effectiveLevelCap);
   const evolutions = useEvolutionPlan(api, session.snapshot, guide.result, outlook.result, effectiveLevelCap);
-  const captures = useCapturePlan(api, session.snapshot, guide.result);
+  const captures = useCapturePlan(api, session.snapshot, guide.result, effectiveLevelCap);
   const training = useTrainingPlan(api, session.snapshot, guide.result, outlook.result, effectiveLevelCap);
 
   useEffect(() => {

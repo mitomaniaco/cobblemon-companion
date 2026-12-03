@@ -581,19 +581,13 @@ function handleEvolutionPlanBuild(event, request) {
   return runGuideJob(jobId, {type: 'run', task: 'evolution-plan', jobId, packId, snapshot, request: {sources: request.sources, ...plan}});
 }
 function validateCapturePlanRequest(request, pack = null) {
-  exactKeys(request, ['sources', 'goal', 'teamUuids', 'gapOpponentIds', 'pikaStar', 'jobId'], 'request');
-  const {goal} = validateGuideRequest({sources: request.sources, goal: request.goal, jobId: request.jobId});
-  const uuids = (value, name, max) => {
-    if (
-      !Array.isArray(value) ||
-      value.length > max ||
-      value.some((item) => typeof item !== 'string' || item.length === 0 || item.length > 200)
-    )
-      throw new TypeError(`request.${name} precisa ser uma lista de até ${max} textos`);
-    return [...value];
-  };
-  const teamUuids = uuids(request.teamUuids, 'teamUuids', 6);
-  const gapOpponentIds = uuids(request.gapOpponentIds, 'gapOpponentIds', 30);
+  exactKeys(request, ['sources', 'goal', 'levelCap', 'pikaStar', 'jobId'], 'request');
+  const {goal, levelCap} = validateGuideRequest({
+    sources: request.sources,
+    goal: request.goal,
+    levelCap: request.levelCap ?? null,
+    jobId: request.jobId,
+  });
   const regions = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea'];
   const hasPikaStar = pack?.meta?.capabilities?.pikaStar !== false;
   const rawPika = request.pikaStar ?? (hasPikaStar ? undefined : {});
@@ -607,7 +601,7 @@ function validateCapturePlanRequest(request, pack = null) {
     }),
   );
   const jobId = request.jobId ?? `capture-${Date.now()}-${++guideSequence}`;
-  return {jobId, plan: {goal, teamUuids, gapOpponentIds, pikaStar}};
+  return {jobId, plan: {goal, levelCap, pikaStar}};
 }
 function handleCapturePlanBuild(event, request) {
   requireSender(event);

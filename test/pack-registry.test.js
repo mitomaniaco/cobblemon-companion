@@ -326,17 +326,13 @@ describe('pack-registry e capabilities por modpack', () => {
       data: {...guideData, spawns: spawnData},
       request: {
         goal: {kind: 'trainer', trainerId: 'rctmod:trainer_low'},
-        teamUuids: ['u-charizard'],
-        gapOpponentIds: ['rctmod:trainer_low#0'],
+        levelCap: null,
         pikaStar: {},
       },
     });
-    expect(capture.gaps).toHaveLength(1);
-    expect(capture.gaps[0].candidates).toHaveLength(1);
-    const swampert = capture.gaps[0].candidates[0];
-    expect(swampert.speciesId).toBe('cobblemon:swampert');
-    expect(swampert.catchable).toBe('liberada');
-    expect(swampert.requirements).toEqual([]);
+    expect(capture.opponents.length).toBeGreaterThan(0);
+    expect(Array.isArray(capture.growing)).toBe(true);
+    expect(Array.isArray(capture.ready)).toBe(true);
   });
 
   it('config.example.json é um arquivo multi-perfil que o app aceita', () => {

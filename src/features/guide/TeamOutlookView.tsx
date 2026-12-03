@@ -2,7 +2,7 @@ import type {CSSProperties} from 'react';
 import {useMemo, useRef, useState} from 'react';
 import {Check, X} from '@phosphor-icons/react';
 import {abilityName, moveDisplay, speciesBaseStats, speciesDisplay} from '../../domain/dex';
-import type {PlayerIndividual, PlayerStat} from '../../platform/api';
+import type {CapturePlanResult, PlayerIndividual, PlayerStat} from '../../platform/api';
 import {
   Button,
   KeywordText,
@@ -20,7 +20,7 @@ import {
 } from '../../ui';
 import {EventBadge} from './EventBadge';
 import {MoveCardTip} from './MoveTip';
-import {boardCells, boardRows, idealLabel, nextBadge, selectedMember} from './outlook-model';
+import {boardCells, boardRows, captureSuggestionFor, idealLabel, nextBadge, selectedMember} from './outlook-model';
 import styles from './TeamOutlookView.module.css';
 import {abilityDescription, moveText} from './texts';
 import type {TeamOutlookController} from './useTeamOutlook';
@@ -36,8 +36,9 @@ const STAT_ROWS: Array<{stat: PlayerStat; label: string; color: string}> = [
 
 export interface TeamOutlookViewProps {
   outlook: TeamOutlookController;
+  captures: CapturePlanResult | null;
   individuals: ReadonlyMap<string, PlayerIndividual>;
-  onOpenCaptures(): void;
+  onOpenCaptures(opponentId: string | null): void;
   onRefresh(): void;
   loading: boolean;
 }
@@ -105,7 +106,7 @@ function Skeleton() {
   );
 }
 
-export function TeamOutlookView({outlook, individuals, onOpenCaptures, onRefresh, loading}: TeamOutlookViewProps) {
+export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures, onRefresh, loading}: TeamOutlookViewProps) {
   const [selectedUuid, setSelectedUuid] = useState<string | null>(null);
   const rowRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const result = outlook.result;
@@ -241,7 +242,7 @@ export function TeamOutlookView({outlook, individuals, onOpenCaptures, onRefresh
                   className={styles.cell}
                   data-state={cell.state}
                   aria-label={label}
-                  onClick={cell.state === 'gap' ? onOpenCaptures : undefined}
+                  onClick={cell.state === 'gap' ? () => onOpenCaptures(cell.opponent.id) : undefined}
                 >
                   <PokemonArtwork speciesId={cell.opponent.speciesId} formId="normal" variant="fill" />
                   {cell.state === 'selected' && <Check className={styles.cellMark} weight="bold" aria-hidden="true" />}
@@ -288,6 +289,14 @@ export function TeamOutlookView({outlook, individuals, onOpenCaptures, onRefresh
             const individual = individuals.get(row.uuid);
             const species = speciesOf(individual, member.speciesId);
             const todayWins = member.wins.filter(Boolean).length;
+            const capture = captureSuggestionFor(member, captures);
+            const captureFinal = capture === null ? null : (capture.stages.at(-1)?.speciesId ?? capture.speciesId);
+            const nextSpeciesId = captureFinal ?? member.next.speciesId;
+            const nextWins = capture?.winsHorizon ?? member.next.wins;
+            const nextTotal = capture?.total ?? member.next.total;
+            const badge = capture
+              ? ({kind: 'capture', name: speciesDisplay(capture.speciesId, 'normal').name} as const)
+              : nextBadge(member, nameOf);
             return (
               <li key={row.uuid} className={styles.row}>
                 <button
@@ -328,13 +337,13 @@ export function TeamOutlookView({outlook, individuals, onOpenCaptures, onRefresh
                       <small>Nv. {member.level}</small>
                     </span>
                   </span>
-                  <EventBadge event={nextBadge(member, nameOf)} />
+                  <EventBadge event={badge} />
                   <StrengthRing
-                    speciesId={member.next.speciesId}
+                    speciesId={nextSpeciesId}
                     formId={member.next.formId}
-                    wins={member.next.wins}
-                    total={member.next.total}
-                    name={nameOf(member.next.speciesId)}
+                    wins={nextWins}
+                    total={nextTotal}
+                    name={nameOf(nextSpeciesId)}
                     when={`no Nv. ${member.next.level}`}
                   />
                 </button>

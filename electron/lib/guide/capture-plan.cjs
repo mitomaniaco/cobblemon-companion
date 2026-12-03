@@ -1,24 +1,24 @@
 'use strict';
 
 const calc = require('@smogon/calc');
-const {pokemonFromSpec} = require('../calc-profile.cjs');
-const {heldItemCatalogName} = require('../item-id.cjs');
 const {COMPATIBILITY} = require('../real-damage.cjs');
 const {assessEligibility} = require('./eligibility.cjs');
-const {averagePercent, effectiveSpeed, matchupOutcome, prepareOpponents, referenceLevelOf} = require('./engine.cjs');
+const {prepareOpponents, referenceLevelOf} = require('./engine.cjs');
 const {lookup, pveOpponents, trainerOpponents} = require('./opponents.cjs');
+const {evaluateAt, levelChain, newCache} = require('./outlook.cjs');
 
 const generation = calc.Generations.get(9);
-const MAX_GAPS = 30;
-const MAX_OWNED = 5;
-const MAX_CANDIDATES = 5;
-const MAX_SPAWNS = 4;
-const WILD_IVS = 15;
 const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
-const NEVER_RECOMMENDED_LABELS = new Set(['legendary', 'mythical']);
+const WILD_IVS = 15;
+const MAX_GROWING = 4;
+const MAX_READY = 4;
+const FUTURE_PASS = 80;
+const NEVER_RECOMMENDED_LABELS = new Set(['legendary', 'mythical', 'paradox', 'ultra_beast']);
 const REGIONAL_FEATURE = /^(alolan|galarian|hisuian|paldean)/;
 const BUCKET_ORDER = ['common', 'uncommon', 'rare', 'ultra-rare'];
 const CATCH_ORDER = ['liberada', 'depende-do-nível', 'bloqueada'];
+const RARITY_SCORE = {common: 3, uncommon: 1, rare: -4, 'ultra-rare': -12};
+const RARITY_LABEL = {common: 'Comum', uncommon: 'Incomum', rare: 'Raro', 'ultra-rare': 'Muito raro'};
 const TIME_LABELS = {
   day: 'dia',
   night: 'noite',
@@ -30,7 +30,7 @@ const TIME_LABELS = {
 };
 const LIMITS = Object.freeze([
   'Só spawns naturais conhecidos dos arquivos do jogo; antecondições, peso exato e eventos especiais não são avaliados.',
-  'Lendários e míticos não são recomendados; shiny não é considerado.',
+  'Lendários, míticos, paradoxos e ultra beasts não são recomendados; shiny não é considerado.',
   'O app não lê inventário (Poké Balls); esse requisito fica como não verificado.',
 ]);
 
@@ -39,7 +39,6 @@ const titleCase = (value) =>
     .replace(/^[^:]+:/, '')
     .replace(/[_/-]+/g, ' ')
     .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
-const speciesName = (speciesId, compatibility = COMPATIBILITY) => lookup(compatibility.species, speciesId)?.name ?? titleCase(speciesId);
 
 // --- Spawns legíveis ---------------------------------------------------------------------------------------------
 
@@ -119,7 +118,7 @@ function catchStatus(spawn, limit) {
   return 'depende-do-nível';
 }
 
-// --- Candidatos --------------------------------------------------------------------------------------------------
+// --- Candidatas --------------------------------------------------------------------------------------------------
 
 function candidateSpecies(spawnData, compatibility = COMPATIBILITY) {
   const output = [];
@@ -148,141 +147,49 @@ function wildSpec(candidate, level, compatibility = COMPATIBILITY) {
   };
 }
 
-/** Nível em que o candidato é avaliado: o maior que a faixa de spawn permite dentro do limite de captura (ou teto de referência). */
-function evaluationLevel(spawns, limit) {
-  const allowed = spawns.filter((spawn) => spawn.levelMin <= limit);
-  if (allowed.length === 0) return Math.min(...spawns.map((spawn) => spawn.levelMin));
-  return Math.max(...allowed.map((spawn) => Math.min(spawn.levelMax, limit)));
-}
-
-function levelUpMoves(learnsets, slug, level, compatibility = COMPATIBILITY) {
-  const ids = new Set();
-  for (const move of lookup(learnsets, slug)?.levelUp ?? []) {
-    if (move.level <= level && Object.hasOwn(compatibility.moves, move.moveId)) ids.add(move.moveId);
-  }
-  return [...ids];
-}
-
-function bestMove(attacker, defender, moves) {
-  let best = null;
-  for (const move of moves) {
-    const percent = averagePercent(attacker, defender, move.name);
-    if (!best || percent > best.percent) best = {...move, percent};
-  }
-  return best;
-}
-
-function duel(pokemon, moves, opponent) {
-  const ours = bestMove(pokemon, opponent.pokemon, moves);
-  if (!ours) return null;
-  const theirs = bestMove(opponent.pokemon, pokemon, opponent.moves);
-  const outcome = matchupOutcome(ours.percent, theirs?.percent ?? 0, effectiveSpeed(pokemon), effectiveSpeed(opponent.pokemon));
-  return {ours, theirs, outcome, first: effectiveSpeed(pokemon) > effectiveSpeed(opponent.pokemon)};
-}
-
-const turns = (value) => (Number.isFinite(value) ? `${value}` : 'nenhum');
-
-function duelText(subject, opponent, result, compatibility = COMPATIBILITY) {
-  const order = result.first ? 'age primeiro' : 'age depois';
-  return `${subject} derruba ${speciesName(opponent.speciesId, compatibility)} em ${turns(result.outcome.ourTurns)} turno(s) com ${result.ours.name}, contra ${turns(result.outcome.theirTurns)} do adversário; ${order}.`;
-}
-
-function compareDuels(left, right) {
-  return right.outcome.score - left.outcome.score;
-}
-
-function candidateEntry(candidate, opponent, level, limit, firstPartyLevel, learnsets, pikaStar, options = {}) {
-  const compatibility = options.compatibility ?? COMPATIBILITY;
-  const hasCatchLevelRule = options.hasCatchLevelRule !== false;
-  const hasPikaStar = options.hasPikaStar !== false;
-  const spec = wildSpec(candidate, level, compatibility);
-  if (!spec.ability) return null;
-  const moves = levelUpMoves(learnsets, candidate.slug, level, compatibility).map((id) => ({id, name: compatibility.moves[id].name}));
-  const pokemon = pokemonFromSpec(spec);
-  const result = duel(pokemon, moves, opponent);
-  if (!result?.outcome.wins) return null;
-  const min = Math.min(...candidate.spawns.map((spawn) => spawn.levelMin));
-  const max = Math.max(...candidate.spawns.map((spawn) => spawn.levelMax));
-  const types = generation.species.get(calc.toID(candidate.species.name))?.types ?? [];
-  const requirements = [];
-  let catchable;
-  let catchableReason;
-  if (hasCatchLevelRule) {
-    const statuses = candidate.spawns.map((spawn) => catchStatus(spawn, limit));
-    catchable = CATCH_ORDER.find((status) => statuses.includes(status));
-    const source =
-      firstPartyLevel === null
-        ? 'party vazia: teto de captura sem líder'
-        : 'nível do primeiro Pokémon da party, supondo que não esteja desmaiado';
-    requirements.push({
-      kind: 'nível',
-      text: `alvo até o nível ${limit} (${source})`,
-      status: catchable === 'liberada' ? 'cumprido' : 'pendente',
-    });
-    catchableReason = `Spawns de nível ${min} a ${max}; limite de captura ${limit} (${source}). Poké Ball de captura garantida ignora o limite.`;
-  } else {
-    catchable = 'liberada';
-    catchableReason = `Spawns de nível ${min} a ${max}; sem restrição de nível de captura neste modpack.`;
-  }
-  if (hasPikaStar && candidate.regions?.length) {
-    const statuses = candidate.regions.map((region) => pikaStar?.[region]);
-    const status = statuses.some((regionStatus) => regionStatus === true)
-      ? 'cumprido'
-      : statuses.every((regionStatus) => regionStatus === false)
-        ? 'pendente'
-        : 'não verificado';
-    requirements.push({
-      kind: 'pika-star',
-      text: `advancement Pika Star de ${candidate.regions.join(' ou ')} (allthemons:<região>_pika_star)`,
-      status,
-    });
-  }
+function wildEntry(candidate, level, compatibility = COMPATIBILITY) {
   return {
-    entry: {
-      speciesId: candidate.speciesId,
-      reason: `${duelText(`${candidate.species.name} (${types.join('/')}) no nível ${level}`, opponent, result, compatibility)}`,
-      spawns: candidate.spawns.slice(0, MAX_SPAWNS).map(publicSpawn),
-      catchable,
-      catchableReason,
-      requirements,
-    },
-    score: result.outcome.score,
+    individual: {speciesId: candidate.speciesId, formId: 'normal', level},
+    profile: wildSpec(candidate, level, compatibility),
+    known: {equipped: [], learned: []},
   };
 }
 
-function ownedEntries(owned, opponent, compatibility = COMPATIBILITY) {
-  const found = [];
-  for (const member of owned) {
-    const result = duel(member.pokemon, member.moves, opponent);
-    if (!result?.outcome.wins) continue;
-    const {individual} = member;
-    const where = individual.location.container === 'party' ? 'party' : 'PC';
-    found.push({
-      score: result.outcome.score,
-      entry: {
-        uuid: individual.uuid,
-        speciesId: individual.speciesId,
-        level: individual.level,
-        container: individual.location.container,
-        reason: duelText(
-          `${speciesName(individual.speciesId, compatibility)} (${where}, nível ${individual.level})`,
-          opponent,
-          result,
-          compatibility,
-        ),
-      },
-    });
+function vectorCount(wins) {
+  return wins.filter(Boolean).length;
+}
+
+function coverage(vectors) {
+  if (vectors.length === 0) return 0;
+  return vectors[0].filter((_, index) => vectors.some((wins) => wins[index])).length;
+}
+
+function depthOf(vectors) {
+  if (vectors.length === 0) return 0;
+  return vectors[0].filter((_, index) => vectors.filter((wins) => wins[index]).length >= 2).length;
+}
+
+const teamValue = (vectors) => 3 * coverage(vectors) + depthOf(vectors);
+
+function lineRoot(speciesId, parents) {
+  let current = speciesId.replace(/^[^:]+:/, '');
+  const seen = new Set();
+  while (parents.has(current) && !seen.has(current)) {
+    seen.add(current);
+    current = parents.get(current);
   }
-  return found
-    .sort(compareDuels)
-    .slice(0, MAX_OWNED)
-    .map(({entry}) => entry);
+  return current;
+}
+
+/** Teto de captura: level cap quando o pack tem regra, senão o nível de referência da party. */
+function captureCeiling({hasCatchLevelRule, firstPartyLevel, rules, referenceLevel}) {
+  if (!hasCatchLevelRule) return referenceLevel;
+  return firstPartyLevel ?? rules.outOfBattle.noLeaderMaxLevel;
 }
 
 /**
- * Para cada lacuna do time (adversário que nenhum membro vence): primeiro quem o jogador já tem no PC ou na party fora
- * do time, depois espécies com spawn natural conhecido que vencem o adversário, com onde, quando, nível e se a regra
- * de captura do modpack libera pelo nível da party.
+ * Capturas ao alcance: duas listas (crescendo e prontas), com o nível em que foram avaliadas, a cadeia por nível,
+ * quantos adversários vencem hoje e no horizonte e qual membro da party cada uma substitui.
  */
 async function buildCapturePlan({snapshot, request, data, checkpoint = async () => {}}) {
   const compatibility = data?.compatibility ?? COMPATIBILITY;
@@ -290,90 +197,214 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
   const hasPikaStar = data?.pack?.capabilities?.pikaStar !== false && data.spawns.rules.pikaStar !== null;
   const primarySeries = data?.pack && Object.hasOwn(data.pack, 'primarySeries') ? data.pack.primarySeries : undefined;
   const individuals = snapshot.individuals;
-  if (!Array.isArray(request.gapOpponentIds) || request.gapOpponentIds.length > MAX_GAPS) {
-    throw new Error(`gapOpponentIds precisa ter até ${MAX_GAPS} adversários`);
-  }
   const assumptions = [];
   const referenceLevel = referenceLevelOf(individuals, assumptions);
-  const goal = request.goal;
-  const plan =
-    goal.kind === 'trainer'
-      ? trainerOpponents(data.trainers, goal.trainerId, {compatibility})
-      : pveOpponents(data.trainers, data.series, referenceLevel, {
+  const horizonLevel = Math.max(referenceLevel, Math.min(100, referenceLevel + 10, request.levelCap ?? 100));
+  const opponentsAt = (level) =>
+    request.goal.kind === 'trainer'
+      ? trainerOpponents(data.trainers, request.goal.trainerId, {compatibility})
+      : pveOpponents(data.trainers, data.series, level, {
           compatibility,
           ...(primarySeries !== undefined ? {primarySeries} : {}),
         });
-  const opponents = prepareOpponents(plan, []);
-  const unknown = request.gapOpponentIds.filter((id) => !opponents.some((opponent) => opponent.id === id));
-  if (unknown.length > 0) assumptions.push(`Adversários que não existem neste objetivo foram ignorados: ${unknown.join(', ')}.`);
-  const gapOpponents = opponents.filter((opponent) => request.gapOpponentIds.includes(opponent.id));
+  const now = prepareOpponents(opponentsAt(referenceLevel), assumptions);
+  const future = request.goal.kind === 'trainer' ? now : prepareOpponents(opponentsAt(horizonLevel), assumptions);
+  if (request.goal.kind === 'trainer') assumptions.push('O mesmo time do treinador é usado hoje e no horizonte.');
+  if (horizonLevel <= referenceLevel) assumptions.push('O level cap não permitiu horizonte acima do nível de referência.');
 
-  const party = individuals.filter((individual) => individual.location.container === 'party');
-  const firstParty = [...party].sort((left, right) => left.location.slot - right.location.slot)[0];
-  const firstPartyLevel = Number.isSafeInteger(firstParty?.level) ? firstParty.level : null;
-  const limit = hasCatchLevelRule ? (firstPartyLevel ?? data.spawns.rules.outOfBattle.noLeaderMaxLevel) : null;
+  const party = assessEligibility(individuals, compatibility)
+    .eligible.filter((entry) => entry.individual.location.container === 'party')
+    .sort((left, right) => left.individual.location.slot - right.individual.location.slot)
+    .slice(0, 6);
+  const firstParty = [...party].sort((left, right) => left.individual.location.slot - right.individual.location.slot)[0];
+  const firstPartyLevel = Number.isSafeInteger(firstParty?.individual.level) ? firstParty.individual.level : null;
+  const ceiling = captureCeiling({hasCatchLevelRule, firstPartyLevel, rules: data.spawns.rules, referenceLevel});
+  assumptions.push(
+    hasCatchLevelRule
+      ? `Capturas avaliadas no nível ${ceiling} (limite do primeiro Pokémon da party); o app não vê quem está desmaiado.`
+      : `Capturas avaliadas no nível ${ceiling}, o nível de referência da party.`,
+  );
 
-  const teamUuids = new Set(request.teamUuids);
-  const owned = assessEligibility(
-    individuals.filter((individual) => !teamUuids.has(individual.uuid)),
-    compatibility,
-  ).eligible.map(({individual, profile, known}) => {
-    const item = heldItemCatalogName(individual.observed.heldItem, compatibility) ?? '';
-    const moves = [...known.equipped, ...known.learned]
-      .filter((id, index, all) => all.indexOf(id) === index && Object.hasOwn(compatibility.moves, id))
-      .map((id) => ({id, name: compatibility.moves[id].name}));
-    return {individual, pokemon: pokemonFromSpec({...profile, item}), moves};
-  });
-  const candidates = candidateSpecies(data.spawns, compatibility);
-
-  const gaps = [];
-  for (const opponent of gapOpponents) {
+  const cache = newCache();
+  const partyRows = [];
+  for (const entry of party) {
     await checkpoint();
-    const found = [];
-    for (const candidate of candidates) {
-      const evalCeiling = hasCatchLevelRule
-        ? limit
-        : Math.max(referenceLevel, Math.min(...candidate.spawns.map((spawn) => spawn.levelMin)));
-      const level = evaluationLevel(candidate.spawns, evalCeiling);
-      const built = candidateEntry(candidate, opponent, level, limit, firstPartyLevel, data.learnsets, request.pikaStar, {
-        compatibility,
-        hasCatchLevelRule,
-        hasPikaStar,
-      });
-      if (built) found.push(built);
-    }
-    found.sort(
-      (left, right) =>
-        CATCH_ORDER.indexOf(left.entry.catchable) - CATCH_ORDER.indexOf(right.entry.catchable) ||
-        right.score - left.score ||
-        (left.entry.speciesId < right.entry.speciesId ? -1 : 1),
-    );
-    const ownedHere = ownedEntries(owned, opponent, compatibility);
-    const entries = found.slice(0, MAX_CANDIDATES).map(({entry}) => entry);
-    gaps.push({
-      opponentId: opponent.id,
-      speciesId: opponent.speciesId,
-      level: opponent.level,
-      owned: ownedHere,
-      candidates: entries,
-      note:
-        entries.length > 0
-          ? null
-          : 'Nenhuma espécie com spawn natural conhecido vence este adversário com os golpes que aprende por nível até o nível de captura.',
+    const today = evaluateAt(entry, entry.individual.speciesId, entry.individual.level, now, data, compatibility, cache);
+    const chain = levelChain(entry, horizonLevel, data, compatibility);
+    const final = chain.at(-1) ?? {speciesId: entry.individual.speciesId, formId: entry.individual.formId, level: entry.individual.level};
+    const horizon = evaluateAt(entry, final.speciesId, Math.max(horizonLevel, entry.individual.level), future, data, compatibility, cache);
+    partyRows.push({
+      uuid: entry.individual.uuid,
+      speciesId: entry.individual.speciesId,
+      today: today ? today.wins : now.map(() => false),
+      future: horizon ? horizon.wins : future.map(() => false),
     });
   }
-  if (hasCatchLevelRule) {
-    assumptions.push(
-      `Capturas são avaliadas no maior nível de spawn permitido pelo limite, com IVs ${WILD_IVS}, EVs 0, natureza neutra (Hardy), primeira habilidade do catálogo, sem item e só com golpes aprendidos por nível.`,
-      'O app não vê quem está desmaiado: o limite usa o nível do primeiro Pokémon da party.',
-    );
-  } else {
-    assumptions.push(
-      `Capturas são avaliadas no maior nível de spawn até o nível de referência da party (${referenceLevel}), com IVs ${WILD_IVS}, EVs 0, natureza neutra (Hardy), primeira habilidade do catálogo, sem item e só com golpes aprendidos por nível.`,
-    );
+  const baseFutureValue = teamValue(partyRows.map((row) => row.future));
+  const partyToday = partyRows.map((row) => row.today);
+  const owners = new Set(individuals.map((individual) => individual.speciesId));
+
+  const parents = new Map();
+  for (const [speciesSlug, evolutions] of Object.entries(data.evolutions ?? {})) {
+    for (const evolution of evolutions) {
+      if (evolution.toFormId !== 'normal') continue;
+      parents.set(evolution.to.replace(/^[^:]+:/, ''), speciesSlug);
+    }
   }
-  assumptions.push('Quem já está no PC ou na party fora do time aparece antes de qualquer captura.');
-  return {firstPartyLevel, gaps, assumptions, limits: [...LIMITS]};
+
+  const rows = [];
+  for (const candidate of candidateSpecies(data.spawns, compatibility)) {
+    await checkpoint();
+    if (owners.has(candidate.speciesId)) continue;
+    const spawns = candidate.spawns
+      .filter((spawn) => spawn.levelMin <= ceiling)
+      .filter((spawn) => !spawn.conditions.some((condition) => condition.startsWith('estrutura:') || condition.startsWith('perto de')));
+    if (spawns.length === 0) continue;
+    const main = spawns[0];
+    const evaluatedLevel = Math.min(ceiling, main.levelMax);
+    const entry = wildEntry(candidate, evaluatedLevel, compatibility);
+    const today = evaluateAt(entry, candidate.speciesId, evaluatedLevel, now, data, compatibility, cache);
+    if (today === null) continue;
+    const stages = levelChain(entry, horizonLevel, data, compatibility);
+    const fills = now.filter((_, index) => today.wins[index] && !partyToday.some((wins) => wins[index])).map((opponent) => opponent.id);
+    rows.push({
+      candidate,
+      entry,
+      main,
+      spawns,
+      evaluatedLevel,
+      today: today.wins,
+      stages,
+      fills,
+      bucket: main.bucket,
+      partial: vectorCount(today.wins) + 3 * fills.length,
+    });
+  }
+
+  const futureSet = new Set(
+    [...rows]
+      .sort((left, right) => right.partial - left.partial)
+      .slice(0, FUTURE_PASS)
+      .concat(rows.filter((row) => row.stages.length > 0 && ['common', 'uncommon'].includes(row.bucket))),
+  );
+
+  const suggestions = [];
+  for (const row of rows) {
+    const {candidate, main, evaluatedLevel, today, stages, fills} = row;
+    let winsHorizon = 0;
+    let futureWins = null;
+    if (futureSet.has(row)) {
+      const final = stages.at(-1) ?? {speciesId: candidate.speciesId};
+      const horizon = evaluateAt(row.entry, final.speciesId, Math.max(horizonLevel, evaluatedLevel), future, data, compatibility, cache);
+      futureWins = horizon ? horizon.wins : future.map(() => false);
+      winsHorizon = futureWins ? vectorCount(futureWins) : 0;
+    }
+    const winsToday = vectorCount(today);
+    const score = 0.5 * winsToday + 0.5 * winsHorizon + 3 * fills.length + (RARITY_SCORE[main.bucket] ?? 0);
+    if (score <= 0) continue;
+
+    const statuses = row.spawns.map((spawn) => catchStatus(spawn, ceiling));
+    const catchable = CATCH_ORDER.find((status) => statuses.includes(status)) ?? 'não verificado';
+    if (catchable === 'bloqueada') continue;
+
+    let replaces = null;
+    let bestValue = baseFutureValue;
+    if (futureWins !== null) {
+      for (const [index, member] of partyRows.entries()) {
+        const nextFuture = partyRows.map((entry) => entry.future);
+        nextFuture[index] = futureWins;
+        const value = teamValue(nextFuture);
+        if (value > bestValue) {
+          bestValue = value;
+          replaces = member;
+        }
+      }
+    }
+    if (replaces === null) continue;
+    const replacedIndex = partyRows.findIndex((member) => member.uuid === replaces.uuid);
+    const coveredWith = coverage(partyRows.map((entry, index) => (index === replacedIndex ? today.slice(0, now.length) : entry.today)));
+    const requirementRegions = candidate.regions ?? [];
+    const requirements = [];
+    if (hasCatchLevelRule) {
+      const source = firstPartyLevel === null ? 'party vazia: teto sem líder' : 'nível do primeiro Pokémon da party';
+      requirements.push({
+        kind: 'nível',
+        text: `capturar até o nível ${ceiling} (${source})`,
+        status: catchable === 'liberada' ? 'cumprido' : 'pendente',
+      });
+    }
+    if (hasPikaStar && requirementRegions.length > 0) {
+      const statusesForRegions = requirementRegions.map((region) => request.pikaStar?.[region]);
+      const status = statusesForRegions.some((value) => value === true)
+        ? 'cumprido'
+        : statusesForRegions.every((value) => value === false)
+          ? 'pendente'
+          : 'não verificado';
+      requirements.push({
+        kind: 'pika-star',
+        text: `Pika Star de ${requirementRegions.map(titleCase).join(' ou ')}`,
+        status,
+      });
+    }
+    const types = generation.species.get(calc.toID(candidate.species.name))?.types ?? [];
+    suggestions.push({
+      speciesId: candidate.speciesId,
+      levelMin: main.levelMin,
+      levelMax: main.levelMax,
+      evaluatedLevel,
+      spawns: row.spawns.slice(0, 4).map(publicSpawn),
+      stages: stages.map((stage) => ({speciesId: stage.speciesId, formId: stage.formId, level: stage.level})),
+      winsToday,
+      winsHorizon,
+      total: now.length,
+      fillsOpponentIds: fills,
+      replaces: {
+        uuid: replaces.uuid,
+        speciesId: replaces.speciesId,
+        winsToday: vectorCount(replaces.today),
+        winsHorizon: vectorCount(replaces.future),
+      },
+      coveredWith,
+      catchable,
+      catchableReason:
+        catchable === 'liberada'
+          ? `Spawns de nível ${main.levelMin} a ${main.levelMax}; cabem no limite de captura ${ceiling}.`
+          : catchable === 'depende-do-nível'
+            ? `Spawns até o nível ${main.levelMax}; o limite de captura é ${ceiling}.`
+            : `Spawns acima do limite de captura ${ceiling}.`,
+      requirements,
+      score,
+      primaryType: types[0] ?? null,
+      line: lineRoot(candidate.speciesId, parents),
+    });
+  }
+
+  const chosen = [];
+  const groups = {growing: [], ready: []};
+  for (const suggestion of suggestions.sort((left, right) => right.score - left.score)) {
+    const group = suggestion.stages.length > 0 ? 'growing' : 'ready';
+    const limit = group === 'growing' ? MAX_GROWING : MAX_READY;
+    if (groups[group].length >= limit) continue;
+    if (groups[group].filter((entry) => entry.primaryType === suggestion.primaryType).length >= 2) continue;
+    if (groups[group].some((entry) => entry.line === suggestion.line)) continue;
+    groups[group].push(suggestion);
+    chosen.push(suggestion);
+  }
+
+  return {
+    referenceLevel,
+    horizonLevel,
+    opponents: now.map((opponent) => ({id: opponent.id, speciesId: opponent.speciesId, level: opponent.level})),
+    covered: coverage(partyToday),
+    growing: groups.growing.map(publicSuggestion),
+    ready: groups.ready.map(publicSuggestion),
+    assumptions: [...new Set(assumptions)],
+    limits: [...LIMITS],
+  };
 }
 
-module.exports = {buildCapturePlan, spawnOf, usableSpawns};
+function publicSuggestion({score: _score, primaryType: _primaryType, line: _line, ...suggestion}) {
+  return suggestion;
+}
+
+module.exports = {buildCapturePlan, spawnOf, usableSpawns, RARITY_LABEL};

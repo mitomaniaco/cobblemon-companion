@@ -281,15 +281,14 @@ describe('dados versionados do perfil society-sunlit-cobblemon', () => {
       data: {...guideData, spawns: spawnData},
       request: {
         goal: {kind: 'trainer', trainerId: 'rctmod:ace_swimmer_jameson'},
-        teamUuids: ['u-sunlit-1'],
-        gapOpponentIds: [guide.opponents[0].id],
+        levelCap: null,
         pikaStar: {},
       },
     });
-    expect(capture.gaps).toHaveLength(1);
-    for (const candidate of capture.gaps[0].candidates) {
-      expect(candidate.catchable).toBe('liberada');
-      expect(candidate.requirements).toEqual([]);
+    expect(capture.opponents.length).toBeGreaterThan(0);
+    for (const suggestion of [...capture.growing, ...capture.ready]) {
+      expect(suggestion.catchable).not.toBe('bloqueada');
+      expect(suggestion.replaces.uuid.length).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 });

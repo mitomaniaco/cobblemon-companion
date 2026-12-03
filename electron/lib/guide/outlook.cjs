@@ -611,4 +611,27 @@ async function buildTeamOutlook({snapshot, request, data, texts = null, checkpoi
   };
 }
 
-module.exports = {buildTeamOutlook, idealCandidates, moveSlots, swapAccepted};
+/** Cadeia só por nível até o horizonte (capturas): cada passo precisa de `level(minLevel=N)` sozinho. */
+function levelChain(entry, horizon, data, compatibility) {
+  const steps = [];
+  let speciesId = entry.individual.speciesId;
+  let formId = entry.individual.formId;
+  for (let depth = 0; depth < MAX_CHAIN; depth += 1) {
+    const options = (evolutionsOf(data, speciesId, formId) ?? [])
+      .filter((evolution) => evolution.toFormId === 'normal' && lookup(compatibility.species, evolution.to))
+      .map((evolution) => ({evolution, step: classifyEvolution(evolution, {level: entry.individual.level, horizon, compatibility})}))
+      .filter((option) => option.step?.kind === 'evolui');
+    if (options.length === 0) break;
+    const chosen = options[0];
+    steps.push({
+      speciesId: chosen.evolution.to,
+      formId: 'normal',
+      level: Math.max(entry.individual.level, chosen.step.minLevel ?? entry.individual.level),
+    });
+    speciesId = chosen.evolution.to;
+    formId = 'normal';
+  }
+  return steps;
+}
+
+module.exports = {buildTeamOutlook, idealCandidates, moveSlots, swapAccepted, evaluateAt, levelChain, newCache, pokemonFor};

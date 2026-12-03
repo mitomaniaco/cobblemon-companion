@@ -5,6 +5,7 @@ import {ListBox, ListBoxItem, type Key, type Selection} from 'react-aria-compone
 import {itemLabel} from '../../domain/catalog-labels';
 import {dexId, moveDisplay, speciesDisplay} from '../../domain/dex';
 import type {
+  CapturePlanResult,
   CompanionApi,
   GuideNextGoal,
   GuidePartyPlan,
@@ -148,9 +149,12 @@ export interface TrainerCardProps {
   progressLevelCap: number | null;
   /** Perspectiva da equipe (PvE geral): vitórias hoje, jornada, troca e golpe ideal. */
   outlook: TeamOutlookController;
+  /** Capturas já calculadas; o selo de captura da equipe só aparece com elas prontas. */
+  captures: CapturePlanResult | null;
   /** Leitura do save em andamento e ação de atualizar, para o estado vazio da perspectiva. */
   loading: boolean;
   onRefresh(): void;
+  onOpenCaptures(opponentId: string | null): void;
   onOpenCalculation(uuid: string, move: GuideTeamMember['moves'][number]): void;
   /** Ferramenta ativa no dock: "team" mostra a equipe; as demais mostram `toolBody` no lugar dela. */
   tool: GuideTab;
@@ -714,8 +718,10 @@ export function TrainerCard({
   levelCap,
   progressLevelCap,
   outlook,
+  captures,
   loading,
   onRefresh,
+  onOpenCaptures,
   onOpenCalculation,
   tool,
   onToolChange,
@@ -1498,10 +1504,11 @@ export function TrainerCard({
           {pveMode ? (
             <TeamOutlookView
               outlook={outlook}
+              captures={captures}
               individuals={individuals}
               loading={loading}
               onRefresh={onRefresh}
-              onOpenCaptures={() => onToolChange('captures')}
+              onOpenCaptures={onOpenCaptures}
             />
           ) : oppCol ? (
             <div className={styles.cols} data-mode="campaign">

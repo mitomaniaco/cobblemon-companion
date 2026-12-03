@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {OutlookMember, OutlookResult} from '../src/platform/api';
-import {boardCells, boardRows, idealLabel, nextBadge, selectedMember} from '../src/features/guide/outlook-model';
+import {boardCells, boardRows, captureSuggestionFor, idealLabel, nextBadge, selectedMember} from '../src/features/guide/outlook-model';
 
 const opponent = (id: string) => ({id, speciesId: 'cobblemon:floatzel', level: 30});
 
@@ -130,5 +130,47 @@ describe('selectedMember', () => {
     expect(selectedMember(result([first, second]), 'b')?.uuid).toBe('b');
     expect(selectedMember(result([first, second]), 'z')?.uuid).toBe('a');
     expect(selectedMember(result([]), 'a')).toBeNull();
+  });
+});
+
+describe('captureSuggestionFor', () => {
+  const suggestion = {
+    speciesId: 'cobblemon:starly',
+    levelMin: 2,
+    levelMax: 6,
+    evaluatedLevel: 6,
+    spawns: [],
+    stages: [],
+    winsToday: 2,
+    winsHorizon: 3,
+    total: 4,
+    fillsOpponentIds: [],
+    replaces: {uuid: 'a', speciesId: 'cobblemon:wingull', winsToday: 1, winsHorizon: 1},
+    coveredWith: 3,
+    catchable: 'liberada' as const,
+    catchableReason: '',
+    requirements: [],
+  };
+  const captures = {
+    referenceLevel: 26,
+    horizonLevel: 36,
+    opponents: [],
+    covered: 2,
+    growing: [],
+    ready: [suggestion],
+    assumptions: [],
+    limits: [],
+  };
+
+  it('só troca o selo de quem mantém quando a captura substitui esse membro', () => {
+    expect(captureSuggestionFor(member({uuid: 'a'}), captures)?.speciesId).toBe('cobblemon:starly');
+    expect(captureSuggestionFor(member({uuid: 'b'}), captures)).toBeNull();
+    expect(
+      captureSuggestionFor(
+        member({uuid: 'a', next: {kind: 'evolui', speciesId: 'x', formId: 'normal', level: 20, wins: 1, total: 1}}),
+        captures,
+      ),
+    ).toBeNull();
+    expect(captureSuggestionFor(member({uuid: 'a'}), null)).toBeNull();
   });
 });
