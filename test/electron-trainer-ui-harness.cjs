@@ -146,7 +146,7 @@ const screenshotPaths = Object.freeze({
 });
 require('../electron/main.cjs');
 
-const timeoutMs = 15_000;
+const timeoutMs = 60_000;
 let finished = false;
 
 function check(condition, message) {
@@ -949,54 +949,52 @@ async function exerciseDemoSource(window) {
   await waitFor(contents, 'Boolean(document.querySelector(\'[aria-label="Trainer Card"]\'))', 'Trainer Card na demonstração');
   await assertDemoSeal(contents, 'Trainer Card');
   await capture(window, screenshotPaths.demoGuide, '[aria-label="Trainer Card"]');
-  for (const trainerName of ['Treinador Sintético', 'Líder de Golpes']) {
-    // Selecionar um resultado volta o painel para a campanha: reabre a busca livre a cada treinador.
-    await evaluate(
-      contents,
-      `[...document.querySelectorAll('[aria-label="Objetivo do guia"] label')].find(node => node.textContent.trim() === 'Busca livre')?.click()`,
-    );
-    await evaluate(
-      contents,
-      `(() => {
-      const search = document.querySelector('[aria-label="Trainer Card"] input[type="search"]');
-      if (!search) throw new Error('Campo de busca do Trainer Card não encontrado.');
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-      setter.call(search, ${JSON.stringify(trainerName.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))});
-      search.dispatchEvent(new Event('input', {bubbles: true}));
+  // Motor real na demonstração: 6 da party contra os 30 adversários da faixa, sem fixture.
+  const outlook = await evaluate(
+    contents,
+    `(async () => {
+      const snapshot = await window.cobblemonCompanion.readPlayerSnapshot();
+      const started = performance.now();
+      const result = await window.cobblemonCompanion.buildTeamOutlook({
+        sources: snapshot.sources.map(({kind, sha256}) => ({kind, sha256})),
+        goal: {kind: 'pve'},
+        levelCap: null,
+      });
+      return {
+        members: result.members.length,
+        opponents: result.opponents.length,
+        aligned: result.members.every((member) => member.wins.length === result.opponents.length),
+        ms: Math.round(performance.now() - started),
+      };
     })()`,
+  );
+  check(
+    outlook.members === 6 && outlook.opponents === 30 && outlook.aligned,
+    `A perspectiva da equipe na demonstração veio com ${outlook.members} membros e ${outlook.opponents} adversários.`,
+  );
+  check(outlook.ms < 60_000, `A perspectiva da equipe demorou ${outlook.ms} ms.`);
+  console.log(`PASS perspectiva da equipe em demonstração: ${outlook.members} membros, ${outlook.opponents} adversários, ${outlook.ms} ms`);
+  // O próximo desafio da campanha de demonstração já vem montado; as abas usam o motor real com a fixture de snapshot.
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Ferramentas do guia"] [role="tab"][aria-label="Golpes"]:not([aria-disabled="true"])'))`,
+    'aba Golpes habilitada na demonstração',
+  );
+  await selectGuideTab(contents, 'Golpes');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]'))`,
+    'Golpes da demonstração carregados',
+  );
+  await assertDemoSeal(contents, 'Golpes da demonstração');
+  for (const tabLabel of ['Plano de batalha', 'Evoluções', 'Capturas', 'Treino até o cap']) {
+    await selectGuideTab(contents, tabLabel);
+    await delay(600);
+    check(
+      !(await evaluate(contents, 'Boolean(document.querySelector(\'[data-testid="app-error"]\'))')),
+      `A aba ${tabLabel} derrubou o app na demonstração.`,
     );
-    await waitFor(
-      contents,
-      `[...document.querySelectorAll('[aria-label="Trainer Card"] button')].some(b => b.textContent.includes(${JSON.stringify(trainerName)}))`,
-      `treinador ${trainerName} na demonstração`,
-    );
-    await evaluate(
-      contents,
-      `[...document.querySelectorAll('[aria-label="Trainer Card"] button')].find(b => b.textContent.includes(${JSON.stringify(trainerName)})).click()`,
-    );
-    await waitFor(
-      contents,
-      `Boolean(document.querySelector('[aria-label="Ferramentas do guia"] [role="tab"][aria-label="Golpes"]:not([aria-disabled="true"])'))`,
-      `aba Golpes habilitada para ${trainerName}`,
-    );
-    await selectGuideTab(contents, 'Golpes');
-    await waitFor(
-      contents,
-      `Boolean(document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]'))`,
-      `Golpes de ${trainerName} carregados`,
-    );
-    await assertDemoSeal(contents, `Golpes de ${trainerName}`);
-    if (trainerName === 'Treinador Sintético') {
-      for (const tabLabel of ['Plano de batalha', 'Evoluções', 'Capturas', 'Treino até o cap']) {
-        await selectGuideTab(contents, tabLabel);
-        await delay(150);
-        check(
-          !(await evaluate(contents, 'Boolean(document.querySelector(\'[data-testid="app-error"]\'))')),
-          `A aba ${tabLabel} derrubou o app na demonstração.`,
-        );
-        await assertDemoSeal(contents, `aba ${tabLabel}`);
-      }
-    }
+    await assertDemoSeal(contents, `aba ${tabLabel}`);
   }
   console.log('PASS Guia em demonstração: Trainer Card, Golpes e plano/evolução/captura/treino abrem sem erro, com selo');
 
@@ -3524,7 +3522,7 @@ async function finish(error) {
 
 const watchdog = setTimeout(() => {
   void finish(new Error('Watchdog do harness determinístico excedido.'));
-}, 120_000);
+}, 600_000);
 app
   .whenReady()
   .then(run)

@@ -546,6 +546,82 @@ export type TrainingPlanResult = {
   limits: string[];
 };
 
+export type OutlookRequest = {
+  sources: Array<{kind: 'party' | 'pc'; sha256: string}>;
+  /** PvE geral usa a faixa de adversários do nível do jogador; treinador usa o time dele. */
+  goal: GuideGoal;
+  /** Limita o horizonte. Nulo = sem cap conhecido. */
+  levelCap: number | null;
+  jobId?: string;
+};
+
+export type OutlookOpponent = {id: string; speciesId: string; level: number};
+
+/** Um ponto da jornada do membro: hoje, cada evolução até o horizonte e o horizonte. */
+export type OutlookStep = {
+  kind: 'hoje' | 'evolução' | 'horizonte';
+  speciesId: string;
+  formId: string;
+  level: number;
+  /** Adversários vencidos, sempre de `total`. */
+  wins: number;
+  total: number;
+};
+
+export type OutlookNext =
+  | {kind: 'evolui'; speciesId: string; formId: string; level: number; wins: number; total: number}
+  | {kind: 'item'; speciesId: string; formId: string; itemId: string; level: number; wins: number; total: number}
+  | {kind: 'condição'; speciesId: string; formId: string; text: string; level: number; wins: number; total: number}
+  /** Alguém do PC rende mais no lugar deste membro. */
+  | {kind: 'troca'; uuid: string; speciesId: string; formId: string; level: number; wins: number; total: number}
+  | {kind: 'mantém'; speciesId: string; formId: string; level: number; wins: number; total: number};
+
+export type OutlookIdealMove = {
+  moveId: string;
+  averagePercent: number;
+  /** Ganho de dano sobre o golpe atual; nulo quando o atual não causa dano. */
+  gainPercent: number | null;
+  source: 'sabe' | 'nível' | 'evolução';
+  /** Nível em que aprende; nulo quando já sabe. */
+  level: number | null;
+};
+
+export type OutlookMoveSlot = {
+  /** Nulo = espaço livre. */
+  moveId: string | null;
+  averagePercent: number | null;
+  ideal: OutlookIdealMove | null;
+};
+
+export type OutlookMember = {
+  uuid: string;
+  speciesId: string;
+  formId: string;
+  level: number;
+  /** Alinhado a `OutlookResult.opponents`. */
+  wins: boolean[];
+  steps: OutlookStep[];
+  next: OutlookNext;
+  /** Resultado no horizonte se ele ficar como está; só vem quando `next.kind === 'troca'`. */
+  stay: OutlookStep | null;
+  /** Sempre 4 posições, na ordem dos golpes equipados. */
+  moves: OutlookMoveSlot[];
+};
+
+export type OutlookResult = {
+  referenceLevel: number;
+  horizonLevel: number;
+  opponents: OutlookOpponent[];
+  /** Na ordem da party; no máximo 6. */
+  members: OutlookMember[];
+  /** Quantos adversários ao menos um membro vence hoje. */
+  covered: number;
+  /** Membros da party que não entraram na conta, com motivo legível. */
+  excluded: Array<{uuid: string; reason: string}>;
+  assumptions: string[];
+  limits: string[];
+};
+
 export type GuideProgressRegion = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova' | 'kalos' | 'alola' | 'galar' | 'hisui' | 'paldea';
 
 export type GuideProgressSourceKind = 'rct-stats' | 'pika-advancements';
@@ -768,6 +844,8 @@ export type CompanionApi = {
   buildCapturePlan(request: CapturePlanRequest): Promise<CapturePlanResult>;
   /** Treino até o level cap: nível-alvo, golpes no caminho e EVs por papel. Cancelável por `cancel(request.jobId)`. */
   buildTrainingPlan(request: TrainingPlanRequest): Promise<TrainingPlanResult>;
+  /** Perspectiva da equipe: vitórias hoje, jornada até o horizonte, troca pelo PC e golpe ideal. Cancelável por `cancel(request.jobId)`. */
+  buildTeamOutlook(request: OutlookRequest): Promise<OutlookResult>;
 };
 
 declare global {

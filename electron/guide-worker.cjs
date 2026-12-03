@@ -4,6 +4,7 @@ const {buildBattlePlan} = require('./lib/guide/battle-plan.cjs');
 const {buildCapturePlan} = require('./lib/guide/capture-plan.cjs');
 const {buildEvolutionPlan} = require('./lib/guide/evolution-plan.cjs');
 const {buildGuide} = require('./lib/guide/engine.cjs');
+const {buildTeamOutlook} = require('./lib/guide/outlook.cjs');
 const {withPartyPlan} = require('./lib/guide/party-order.cjs');
 const {buildTrainingPlan} = require('./lib/guide/training-plan.cjs');
 const {loadGuideData, loadSpawnData} = require('./lib/guide/data.cjs');
@@ -42,6 +43,9 @@ async function run(message) {
     } else if (task === 'capture-plan') {
       const spawns = pack ? pack.loadSpawnData() : loadSpawnData();
       result = await buildCapturePlan({...input, data: {...data, spawns}, request});
+    } else if (task === 'team-outlook') {
+      const texts = pack ? pack.loadTexts() : null;
+      result = await buildTeamOutlook({...input, texts, request});
     } else {
       const guide = await buildGuide({
         ...input,

@@ -13,10 +13,34 @@
     "id": "synthetic:trainer",
     "name": "Treinador Sintético",
     "team": [
-      {"speciesId": "cobblemon:floatzel", "level": 30, "formId": "normal", "ability": "waterveil", "heldItemAlternatives": ["cobblemon:mystic_water", "cobblemon:sitrus_berry", "cobblemon:lum_berry"]},
-      {"speciesId": "cobblemon:bulbasaur", "level": 28, "formId": "normal", "ability": null, "heldItemAlternatives": []}
+      {
+        "speciesId": "cobblemon:floatzel",
+        "level": 30,
+        "formId": "normal",
+        "ability": "waterveil",
+        "heldItemAlternatives": [
+          "cobblemon:mystic_water",
+          "cobblemon:sitrus_berry",
+          "cobblemon:lum_berry"
+        ]
+      },
+      {
+        "speciesId": "cobblemon:bulbasaur",
+        "level": 28,
+        "formId": "normal",
+        "ability": null,
+        "heldItemAlternatives": []
+      }
     ],
-    "spawn": {"signatureItem": "cobblemon:mystic_water", "biomes": ["is_river"], "excludedBiomes": ["is_void"]}
+    "spawn": {
+      "signatureItem": "cobblemon:mystic_water",
+      "biomes": [
+        "is_river"
+      ],
+      "excludedBiomes": [
+        "is_void"
+      ]
+    }
   },
   "nextGoal": {
     "trainerId": "synthetic:trainer",
@@ -88,9 +112,24 @@
             "faster": false,
             "moveId": "cobblemon:psychic",
             "damage": [
-              {"moveId": "cobblemon:psychic", "minPercent": 30.2, "maxPercent": 36.4, "effectiveness": 1},
-              {"moveId": "cobblemon:confusion", "minPercent": 11.1, "maxPercent": 13.2, "effectiveness": 1},
-              {"moveId": "cobblemon:seismictoss", "minPercent": 66.7, "maxPercent": 66.7, "effectiveness": null}
+              {
+                "moveId": "cobblemon:psychic",
+                "minPercent": 30.2,
+                "maxPercent": 36.4,
+                "effectiveness": 1
+              },
+              {
+                "moveId": "cobblemon:confusion",
+                "minPercent": 11.1,
+                "maxPercent": 13.2,
+                "effectiveness": 1
+              },
+              {
+                "moveId": "cobblemon:seismictoss",
+                "minPercent": 66.7,
+                "maxPercent": 66.7,
+                "effectiveness": null
+              }
             ]
           },
           {
@@ -102,37 +141,64 @@
             "faster": true,
             "moveId": "cobblemon:psychic",
             "damage": [
-              {"moveId": "cobblemon:psychic", "minPercent": 104.5, "maxPercent": 123.1, "effectiveness": 2},
-              {"moveId": "cobblemon:confusion", "minPercent": 40.3, "maxPercent": 47.9, "effectiveness": 2},
-              {"moveId": "cobblemon:seismictoss", "minPercent": 71.4, "maxPercent": 71.4, "effectiveness": null}
+              {
+                "moveId": "cobblemon:psychic",
+                "minPercent": 104.5,
+                "maxPercent": 123.1,
+                "effectiveness": 2
+              },
+              {
+                "moveId": "cobblemon:confusion",
+                "minPercent": 40.3,
+                "maxPercent": 47.9,
+                "effectiveness": 2
+              },
+              {
+                "moveId": "cobblemon:seismictoss",
+                "minPercent": 71.4,
+                "maxPercent": 71.4,
+                "effectiveness": null
+              }
             ]
           }
         ],
         "acquire": [
           {
             "moveId": "cobblemon:moonblast",
-            "route": {"kind": "nível", "level": 35},
+            "route": {
+              "kind": "nível",
+              "level": 35
+            },
             "replacesMoveId": "cobblemon:confusion",
             "gainPercent": 12.5,
             "reason": "Moonblast (nível 35) no lugar de Confusion melhora o time em 12.5%."
           },
           {
             "moveId": "cobblemon:shadowball",
-            "route": {"kind": "tm", "level": null},
+            "route": {
+              "kind": "tm",
+              "level": null
+            },
             "replacesMoveId": null,
             "gainPercent": 8.1,
             "reason": "Shadow Ball (TM) melhora o time em 8.1%."
           },
           {
             "moveId": "cobblemon:calmmind",
-            "route": {"kind": "tutor", "level": null},
+            "route": {
+              "kind": "tutor",
+              "level": null
+            },
             "replacesMoveId": null,
             "gainPercent": 6.2,
             "reason": "Calm Mind (tutor) melhora o time em 6.2%."
           },
           {
             "moveId": "cobblemon:wish",
-            "route": {"kind": "ovo", "level": null},
+            "route": {
+              "kind": "ovo",
+              "level": null
+            },
             "replacesMoveId": null,
             "gainPercent": 5.4,
             "reason": "Wish (ovo) melhora o time em 5.4%."
@@ -478,10 +544,16 @@
               "amount": 1,
               "spawns": [
                 {
-                  "biomes": ["Rios e lagos"],
-                  "biomeIds": ["#cobblemon:is_freshwater"],
+                  "biomes": [
+                    "Rios e lagos"
+                  ],
+                  "biomeIds": [
+                    "#cobblemon:is_freshwater"
+                  ],
                   "time": "day",
-                  "conditions": ["horário: dia"],
+                  "conditions": [
+                    "horário: dia"
+                  ],
                   "levelMin": 2,
                   "levelMax": 6,
                   "bucket": "common",
@@ -495,8 +567,12 @@
               "amount": 1,
               "spawns": [
                 {
-                  "biomes": ["Planícies"],
-                  "biomeIds": ["#cobblemon:is_plains"],
+                  "biomes": [
+                    "Planícies"
+                  ],
+                  "biomeIds": [
+                    "#cobblemon:is_plains"
+                  ],
                   "time": null,
                   "conditions": [],
                   "levelMin": 2,
@@ -508,12 +584,30 @@
             }
           ],
           "stats": {
-            "hp": {"now": 62, "max": 68},
-            "atk": {"now": 35, "max": 35},
-            "def": {"now": 40, "max": 40},
-            "spa": {"now": 98, "max": 132},
-            "spd": {"now": 55, "max": 55},
-            "spe": {"now": 78, "max": 112}
+            "hp": {
+              "now": 62,
+              "max": 68
+            },
+            "atk": {
+              "now": 35,
+              "max": 35
+            },
+            "def": {
+              "now": 40,
+              "max": 40
+            },
+            "spa": {
+              "now": 98,
+              "max": 132
+            },
+            "spd": {
+              "now": 55,
+              "max": 55
+            },
+            "spe": {
+              "now": 78,
+              "max": 112
+            }
           }
         }
       }
@@ -523,6 +617,253 @@
     ],
     "limits": [
       "O nível-alvo nunca passa do level cap informado; sem cap, não há nível-alvo."
+    ]
+  },
+  "outlook": {
+    "referenceLevel": 30,
+    "horizonLevel": 40,
+    "opponents": [
+      {
+        "id": "synthetic:outlook#0",
+        "speciesId": "cobblemon:floatzel",
+        "level": 28
+      },
+      {
+        "id": "synthetic:outlook#1",
+        "speciesId": "cobblemon:arcanine",
+        "level": 31
+      },
+      {
+        "id": "synthetic:outlook#2",
+        "speciesId": "cobblemon:venusaur",
+        "level": 33
+      },
+      {
+        "id": "synthetic:outlook#3",
+        "speciesId": "cobblemon:pikachu",
+        "level": 29
+      }
+    ],
+    "members": [
+      {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "speciesId": "cobblemon:gardevoir",
+        "formId": "normal",
+        "level": 30,
+        "wins": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "steps": [
+          {
+            "kind": "hoje",
+            "speciesId": "cobblemon:gardevoir",
+            "formId": "normal",
+            "level": 30,
+            "wins": 3,
+            "total": 4
+          },
+          {
+            "kind": "horizonte",
+            "speciesId": "cobblemon:gardevoir",
+            "formId": "normal",
+            "level": 40,
+            "wins": 4,
+            "total": 4
+          }
+        ],
+        "next": {
+          "kind": "mantém",
+          "speciesId": "cobblemon:gardevoir",
+          "formId": "normal",
+          "level": 30,
+          "wins": 4,
+          "total": 4
+        },
+        "stay": null,
+        "moves": [
+          {
+            "moveId": "cobblemon:tackle",
+            "averagePercent": 18,
+            "ideal": {
+              "moveId": "cobblemon:psychic",
+              "averagePercent": 64,
+              "gainPercent": 256,
+              "source": "nível",
+              "level": 32
+            }
+          },
+          {
+            "moveId": "cobblemon:seedbomb",
+            "averagePercent": 42,
+            "ideal": null
+          },
+          {
+            "moveId": null,
+            "averagePercent": null,
+            "ideal": null
+          },
+          {
+            "moveId": null,
+            "averagePercent": null,
+            "ideal": null
+          }
+        ]
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000004",
+        "speciesId": "cobblemon:charmander",
+        "formId": "normal",
+        "level": 12,
+        "wins": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "steps": [
+          {
+            "kind": "hoje",
+            "speciesId": "cobblemon:charmander",
+            "formId": "normal",
+            "level": 12,
+            "wins": 2,
+            "total": 4
+          },
+          {
+            "kind": "evolução",
+            "speciesId": "cobblemon:charmeleon",
+            "formId": "normal",
+            "level": 16,
+            "wins": 3,
+            "total": 4
+          },
+          {
+            "kind": "horizonte",
+            "speciesId": "cobblemon:charizard",
+            "formId": "normal",
+            "level": 40,
+            "wins": 4,
+            "total": 4
+          }
+        ],
+        "next": {
+          "kind": "evolui",
+          "speciesId": "cobblemon:charizard",
+          "formId": "normal",
+          "level": 16,
+          "wins": 4,
+          "total": 4
+        },
+        "stay": null,
+        "moves": [
+          {
+            "moveId": "cobblemon:ember",
+            "averagePercent": 22,
+            "ideal": {
+              "moveId": "cobblemon:flamethrower",
+              "averagePercent": 55,
+              "gainPercent": 150,
+              "source": "evolução",
+              "level": 16
+            }
+          },
+          {
+            "moveId": "cobblemon:scratch",
+            "averagePercent": 12,
+            "ideal": null
+          },
+          {
+            "moveId": null,
+            "averagePercent": null,
+            "ideal": null
+          },
+          {
+            "moveId": null,
+            "averagePercent": null,
+            "ideal": null
+          }
+        ]
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000005",
+        "speciesId": "cobblemon:squirtle",
+        "formId": "normal",
+        "level": 14,
+        "wins": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "steps": [
+          {
+            "kind": "hoje",
+            "speciesId": "cobblemon:squirtle",
+            "formId": "normal",
+            "level": 14,
+            "wins": 1,
+            "total": 4
+          },
+          {
+            "kind": "horizonte",
+            "speciesId": "cobblemon:wartortle",
+            "formId": "normal",
+            "level": 40,
+            "wins": 2,
+            "total": 4
+          }
+        ],
+        "next": {
+          "kind": "troca",
+          "uuid": "00000000-0000-4000-8000-000000000003",
+          "speciesId": "cobblemon:ivysaur",
+          "formId": "normal",
+          "level": 18,
+          "wins": 3,
+          "total": 4
+        },
+        "stay": {
+          "kind": "horizonte",
+          "speciesId": "cobblemon:wartortle",
+          "formId": "normal",
+          "level": 40,
+          "wins": 2,
+          "total": 4
+        },
+        "moves": [
+          {
+            "moveId": "cobblemon:watergun",
+            "averagePercent": 35,
+            "ideal": null
+          },
+          {
+            "moveId": null,
+            "averagePercent": null,
+            "ideal": null
+          },
+          {
+            "moveId": null,
+            "averagePercent": null,
+            "ideal": null
+          },
+          {
+            "moveId": null,
+            "averagePercent": null,
+            "ideal": null
+          }
+        ]
+      }
+    ],
+    "covered": 3,
+    "excluded": [],
+    "assumptions": [
+      "O mesmo time do treinador é usado hoje e no horizonte."
+    ],
+    "limits": [
+      "As vitórias são estimativas de 1 contra 1, no HP cheio e sem crítico; não são garantia de resultado."
     ]
   }
 }
