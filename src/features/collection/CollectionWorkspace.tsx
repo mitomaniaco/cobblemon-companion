@@ -4,7 +4,7 @@ import {ListBox, ListBoxItem} from 'react-aria-components';
 import {locationLabel} from '../../domain/location-label';
 import {formChipLabel, speciesDisplay} from '../../domain/dex';
 import type {PlayerIndividual, PlayerSnapshot} from '../../platform/api';
-import {Button, PokeBallMark, PokemonArtwork, TypeBadge, TypeIcon, typeColorVar, typeInkVar, typeLabel} from '../../ui';
+import {Button, PokeBallMark, PokemonArtwork, TypeIcon, typeColorVar, typeInkVar, typeLabel} from '../../ui';
 import styles from './CollectionWorkspace.module.css';
 
 export type CollectionView = 'team' | 'pc';

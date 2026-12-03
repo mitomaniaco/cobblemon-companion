@@ -367,14 +367,14 @@ export type EvolutionPlanRequest = {
  * Um requisito da evolução em texto legível. `cumprido` e `pendente` só saem de dado capturado (nível, natureza,
  * golpes conhecidos); amizade, item, horário, bioma, troca e o restante são sempre `não verificado`, nunca cumpridos.
  */
-export type EvolutionRequirement = {
+type EvolutionRequirement = {
   kind: 'nível' | 'amizade' | 'item' | 'troca' | 'horário' | 'bioma' | 'golpe' | 'natureza' | 'outro';
   text: string;
   status: 'cumprido' | 'pendente' | 'não verificado';
 };
 
 /** Golpe que muda de nível ou some ao evoluir. `note` vem pronto, por exemplo "aprende Surf no nível 30 sem evoluir; evoluído, só no 36". */
-export type EvolutionMoveChange = {
+type EvolutionMoveChange = {
   moveId: string;
   /** O guia considera o golpe útil para o objetivo. */
   useful: boolean;
@@ -386,7 +386,7 @@ export type EvolutionMoveChange = {
   note: string;
 };
 
-export type EvolutionOption = {
+type EvolutionOption = {
   toSpeciesId: string;
   /** Forma da evolução no padrão do save (`normal`, `hisui`). */
   toFormId: string;
@@ -424,7 +424,7 @@ export type CapturePlanRequest = {
   jobId?: string;
 };
 
-export type CaptureStage = {speciesId: string; formId: string; level: number};
+type CaptureStage = {speciesId: string; formId: string; level: number};
 
 export type CaptureSuggestion = {
   speciesId: string;
@@ -484,7 +484,7 @@ export type CaptureRequirement = {
 };
 
 /** Origem do level cap usado no treino: `desconhecida` quando o app não sabe o cap (nada é inferido do arquivo de configuração). */
-export type TrainingCapOrigin = 'informado' | 'desconhecida';
+type TrainingCapOrigin = 'informado' | 'desconhecida';
 
 export type TrainingPlanMember = {uuid: string; usefulMoveIds: string[]};
 
@@ -499,7 +499,7 @@ export type TrainingPlanRequest = {
 };
 
 /** Golpe aprendido por nível entre o nível atual (exclusive) e o alvo (inclusive). */
-export type TrainingMove = {moveId: string; level: number; useful: boolean};
+type TrainingMove = {moveId: string; level: number; useful: boolean};
 
 export type TrainingStatKey = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe';
 
@@ -525,7 +525,7 @@ export type TrainingEvPlan = {
   stats: Record<TrainingStatKey, {now: number; max: number}> | null;
 };
 
-export type TrainingPlanMemberResult = {
+type TrainingPlanMemberResult = {
   uuid: string;
   speciesId: string;
   level: number;
@@ -555,10 +555,10 @@ export type OutlookRequest = {
   jobId?: string;
 };
 
-export type OutlookOpponent = {id: string; speciesId: string; level: number};
+type OutlookOpponent = {id: string; speciesId: string; level: number};
 
 /** Um ponto da jornada do membro: hoje, cada evolução até o horizonte e o horizonte. */
-export type OutlookStep = {
+type OutlookStep = {
   kind: 'hoje' | 'evolução' | 'horizonte';
   speciesId: string;
   formId: string;
@@ -568,7 +568,7 @@ export type OutlookStep = {
   total: number;
 };
 
-export type OutlookNext =
+type OutlookNext =
   | {kind: 'evolui'; speciesId: string; formId: string; level: number; wins: number; total: number}
   | {kind: 'item'; speciesId: string; formId: string; itemId: string; level: number; wins: number; total: number}
   | {kind: 'condição'; speciesId: string; formId: string; text: string; level: number; wins: number; total: number}
@@ -586,7 +586,7 @@ export type OutlookIdealMove = {
   level: number | null;
 };
 
-export type OutlookMoveSlot = {
+type OutlookMoveSlot = {
   /** Nulo = espaço livre. */
   moveId: string | null;
   averagePercent: number | null;
@@ -764,7 +764,7 @@ export type PackCampaignSeries = {
 };
 
 /** Consequência de um golpe nos textos do modpack; `chance` é a probabilidade em % (100 = sempre). */
-export type MoveEffect = {
+type MoveEffect = {
   chance: number | null;
   /** Condição aplicada, com a mesma chave da dica (`brn`, `par`, `slp`…). */
   status?: string;

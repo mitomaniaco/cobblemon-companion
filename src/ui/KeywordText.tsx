@@ -80,7 +80,7 @@ function EffectTip({effect, chance}: {effect: EffectKey; chance: number | null})
   );
 }
 
-export interface KeywordTextProps {
+interface KeywordTextProps {
   text: string;
   /** Efeitos do golpe (campo `effects` dos textos do modpack); sem eles a dica não mostra chance. */
   effects?: ReadonlyArray<MoveEffectFact>;

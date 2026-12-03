@@ -49,7 +49,7 @@ export type KeywordIcon =
   | 'Target'
   | 'Timer';
 
-export type EffectRow = {icon: KeywordIcon; value: string; text: string};
+type EffectRow = {icon: KeywordIcon; value: string; text: string};
 
 export type EffectDefinition = {
   label: string;

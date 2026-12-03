@@ -28,7 +28,7 @@ export type DamageWorkspaceIdentity = {
   revision: number | string;
 };
 
-export type DamageSlotResult = {slotIndex: number; result: RealDamageResult};
+type DamageSlotResult = {slotIndex: number; result: RealDamageResult};
 
 export type DamagePlannerState = {
   identity: DamageWorkspaceIdentity;

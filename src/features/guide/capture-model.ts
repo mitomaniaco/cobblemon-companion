@@ -69,28 +69,3 @@ export function captureRequirementLabel(requirement: Pick<CaptureRequirement, 'k
 export function captureRequirementStatusLabel(status: CaptureRequirement['status']): string {
   return status === 'cumprido' ? 'liberado' : status === 'pendente' ? 'pendente' : 'não verificado';
 }
-
-const BUCKET_ORDER: CaptureSpawn['bucket'][] = ['common', 'uncommon', 'rare', 'ultra-rare'];
-
-export type CaptureSpawnSummary = {
-  levelMin: number;
-  levelMax: number;
-  /** A raridade mais comum entre os spawns conhecidos (é a que mais vale para quem procura). */
-  bucket: CaptureSpawn['bucket'];
-  biomes: string[];
-  /** Clima, horário e demais condições dos spawns, sem repetir. */
-  conditions: string[];
-};
-
-/** Junta os spawns conhecidos de uma sugestão em uma linha de informações; `null` sem spawn. */
-export function captureSpawnSummary(spawns: CaptureSpawn[]): CaptureSpawnSummary | null {
-  if (spawns.length === 0) return null;
-  const unique = (lists: string[][]) => [...new Set(lists.flat())];
-  return {
-    levelMin: Math.min(...spawns.map((spawn) => spawn.levelMin)),
-    levelMax: Math.max(...spawns.map((spawn) => spawn.levelMax)),
-    bucket: BUCKET_ORDER[Math.min(...spawns.map((spawn) => BUCKET_ORDER.indexOf(spawn.bucket)))],
-    biomes: unique(spawns.map((spawn) => spawn.biomes)),
-    conditions: unique(spawns.map((spawn) => spawn.conditions)),
-  };
-}

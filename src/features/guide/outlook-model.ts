@@ -1,7 +1,7 @@
 import type {CapturePlanResult, OutlookMember, OutlookResult} from '../../platform/api';
 import type {ProgressEvent} from './EventBadge';
 
-export type BoardCellState = 'selected' | 'covered' | 'gap';
+type BoardCellState = 'selected' | 'covered' | 'gap';
 
 export type BoardCell = {
   opponent: OutlookResult['opponents'][number];

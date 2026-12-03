@@ -17,7 +17,7 @@ export function typeMultiplierView(value: TypeMultiplierValue): TypeMultiplierVi
   return value === 1 ? null : VIEWS[value];
 }
 
-export interface TypeMultiplierProps {
+interface TypeMultiplierProps {
   value: TypeMultiplierValue;
 }
 

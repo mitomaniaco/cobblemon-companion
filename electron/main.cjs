@@ -565,11 +565,12 @@ function validateEvolutionPlanRequest(request) {
       throw new TypeError(`request.team[${index}].usefulMoveIds precisa ter até 40 ids`);
     return {uuid: member.uuid, usefulMoveIds: [...member.usefulMoveIds]};
   });
-  if (request.levelCap !== null) integer(request.levelCap, 'request.levelCap', 1, 100);
   if (request.jobId !== undefined) identifier(request.jobId, 'request.jobId');
   const jobId = request.jobId ?? `evolution-${Date.now()}-${++guideSequence}`;
   if (guideJobs.has(jobId) || jobs.has(jobId)) throw new TypeError('request.jobId já está ativo');
-  return {jobId, plan: {team, levelCap: request.levelCap}};
+  const levelCap = request.levelCap ?? null;
+  if (levelCap !== null) integer(levelCap, 'request.levelCap', 1, 100);
+  return {jobId, plan: {team, levelCap}};
 }
 function handleEvolutionPlanBuild(event, request) {
   requireSender(event);
@@ -635,14 +636,14 @@ function validateTrainingPlanRequest(request) {
       throw new TypeError(`request.team[${index}].usefulMoveIds precisa ter até 40 ids`);
     return {uuid: member.uuid, usefulMoveIds: [...member.usefulMoveIds]};
   });
-  if (request.levelCap !== null) integer(request.levelCap, 'request.levelCap', 1, 100);
+  const levelCap = request.levelCap ?? null;
+  if (levelCap !== null) integer(levelCap, 'request.levelCap', 1, 100);
   if (request.capOrigin !== 'informado' && request.capOrigin !== 'desconhecida') throw new TypeError('request.capOrigin inválido');
-  if ((request.capOrigin === 'informado') !== (request.levelCap !== null))
-    throw new TypeError('request.capOrigin e request.levelCap não combinam');
+  if ((request.capOrigin === 'informado') !== (levelCap !== null)) throw new TypeError('request.capOrigin e request.levelCap não combinam');
   if (request.jobId !== undefined) identifier(request.jobId, 'request.jobId');
   const jobId = request.jobId ?? `training-${Date.now()}-${++guideSequence}`;
   if (guideJobs.has(jobId) || jobs.has(jobId)) throw new TypeError('request.jobId já está ativo');
-  return {jobId, plan: {team, levelCap: request.levelCap, capOrigin: request.capOrigin}};
+  return {jobId, plan: {team, levelCap, capOrigin: request.capOrigin}};
 }
 function handleTrainingPlanBuild(event, request) {
   requireSender(event);

@@ -2,7 +2,7 @@ import type {CSSProperties} from 'react';
 import {PokemonArtwork} from './PokemonArtwork';
 import styles from './StrengthRing.module.css';
 
-export type StrengthTone = 'good' | 'mid' | 'bad';
+type StrengthTone = 'good' | 'mid' | 'bad';
 
 /** Cor do anel pela proporção de adversários vencidos: 2/3 ou mais é bom, 1/3 ou mais é médio. */
 export function strengthTone(wins: number, total: number): StrengthTone {
@@ -13,7 +13,7 @@ export function strengthTone(wins: number, total: number): StrengthTone {
   return 'bad';
 }
 
-export interface StrengthRingProps {
+interface StrengthRingProps {
   speciesId: string;
   formId: string;
   shiny?: boolean | null;

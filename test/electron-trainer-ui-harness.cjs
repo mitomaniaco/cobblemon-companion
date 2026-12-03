@@ -1238,7 +1238,7 @@ async function exerciseDemoSource(window) {
     })()`,
   );
   check(
-    fixedDamage !== null && fixedDamage.includes('Dano fixo') && /\d+%/.test(fixedDamage) && fixedDamage.includes('do HP'),
+    fixedDamage?.includes('Dano fixo') && /\d+%/.test(fixedDamage) && fixedDamage.includes('do HP'),
     `Seismic Toss não mostrou "Dano fixo" junto do dano: ${fixedDamage}`,
   );
   for (const tabLabel of ['Plano de batalha', 'Evoluir e treinar', 'Capturas']) {

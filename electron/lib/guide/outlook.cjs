@@ -5,7 +5,7 @@ const {pokemonFromSpec} = require('../calc-profile.cjs');
 const {COMPATIBILITY} = require('../real-damage.cjs');
 const {assessEligibility} = require('./eligibility.cjs');
 const {averagePercent, effectiveSpeed, matchupOutcome, prepareOpponents, referenceLevelOf} = require('./engine.cjs');
-const {parseVariant} = require('./evolution-plan.cjs');
+const {parsePart, parseVariant} = require('./evolution-plan.cjs');
 const {lookup, pveOpponents, trainerOpponents} = require('./opponents.cjs');
 const {evolutionsOf, learnsetOf} = require('./forms.cjs');
 
@@ -148,20 +148,6 @@ function evaluateAt(entry, speciesId, level, opponents, data, compatibility, cac
   if (!pokemon) return null;
   const {names} = moveNamesAt(entry, speciesId, level, data, compatibility);
   return {pokemon, names, wins: evaluate(pokemon, names, opponents, cache)};
-}
-
-function parsePart(part) {
-  const call = part.match(/^([a-z_]+)\((.*)\)$/);
-  if (!call) {
-    const assignment = part.match(/^([A-Za-z]+)=(.*)$/);
-    return assignment ? {name: assignment[1], args: {value: assignment[2]}} : {name: part, args: {}};
-  }
-  const args = {};
-  for (const pair of call[2].split(/ (?=[A-Za-z]+=)/)) {
-    const index = pair.indexOf('=');
-    if (index > 0) args[pair.slice(0, index)] = pair.slice(index + 1);
-  }
-  return {name: call[1], args};
 }
 
 /** Frase curta da condição para o selo e a dica; o id técnico nunca aparece. */

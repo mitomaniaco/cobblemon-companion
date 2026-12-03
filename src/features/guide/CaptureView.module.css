@@ -30,17 +30,6 @@
   gap: calc(0.35 * var(--u));
 }
 
-.group h4,
-.replace h4,
-.where h4 {
-  display: flex;
-  align-items: center;
-  gap: calc(0.3 * var(--u));
-  margin: 0;
-  font-size: calc(0.9 * var(--u));
-  line-height: 1.2;
-}
-
 .cards {
   display: grid;
   min-height: 0;
@@ -72,39 +61,12 @@
   cursor: pointer;
 }
 
-.card[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--color-highlight);
-}
-
 .art {
   position: relative;
   display: flex;
   min-height: 0;
   align-items: center;
   justify-content: center;
-}
-
-.art figure,
-.art img {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-}
-
-.art figure {
-  position: absolute;
-  inset: 0;
-}
-
-.art[data-pair="true"] {
-  justify-content: space-between;
-}
-
-.art[data-pair="true"] figure {
-  position: relative;
-  inset: auto;
-  width: 47%;
-  height: 100%;
 }
 
 .artFinal {
@@ -134,14 +96,6 @@
   display: grid;
   min-width: 0;
   gap: calc(0.1 * var(--u));
-}
-
-.cardName strong {
-  overflow: hidden;
-  font-size: calc(0.9 * var(--u));
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .cardTypes {
@@ -178,15 +132,6 @@
   background: var(--color-control-border);
 }
 
-.levelBar u {
-  position: absolute;
-  top: calc(-0.2 * var(--u));
-  width: calc(0.2 * var(--u));
-  height: calc(0.9 * var(--u));
-  border-radius: var(--radius-pill);
-  background: var(--color-highlight);
-}
-
 .cardFooter {
   display: flex;
   min-width: 0;
@@ -213,14 +158,6 @@
   background: var(--color-sunken);
   overflow: hidden;
 }
-
-.coverArt figure,
-.coverArt img {
-  width: 100%;
-  height: 100%;
-}
-
-/* Direita */
 .detailBanner {
   display: grid;
   flex: 1 1 auto;
@@ -241,45 +178,6 @@
   align-items: flex-end;
   justify-content: center;
   gap: calc(0.4 * var(--u));
-}
-
-.evolutionLine > div {
-  position: relative;
-  display: grid;
-  min-width: 0;
-  justify-items: center;
-  gap: calc(0.1 * var(--u));
-  grid-template-rows: auto auto auto;
-}
-
-.evolutionLine i {
-  position: absolute;
-  top: calc(4 * var(--u));
-  left: calc(-0.2 * var(--u));
-  z-index: 1;
-  padding: 0 calc(0.3 * var(--u));
-  border-radius: var(--radius-pill);
-  background: var(--color-sunken);
-  color: var(--color-success);
-  font-size: calc(0.68 * var(--u));
-  font-style: normal;
-  line-height: 1.3;
-  transform: translate(-50%, -50%);
-}
-
-.evolutionLine figure,
-.evolutionLine img {
-  width: calc(8.6 * var(--u));
-  height: calc(8 * var(--u));
-}
-
-.evolutionLine figure {
-  position: relative;
-}
-
-.evolutionLine span {
-  font-size: calc(0.76 * var(--u));
-  white-space: nowrap;
 }
 
 .types {
@@ -308,11 +206,6 @@
   height: 100%;
 }
 
-.chartLines line {
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
 .chartOutLine {
   stroke: var(--color-error);
 }
@@ -336,14 +229,6 @@
   transform: translate(-50%, -50%);
 }
 
-.chartNumber[data-tone="out"] {
-  color: var(--color-error);
-}
-
-.chartNumber[data-tone="in"] {
-  color: var(--color-success);
-}
-
 .chartArt {
   position: absolute;
   z-index: 2;
@@ -355,16 +240,6 @@
   box-shadow: 0 0 0 calc(0.12 * var(--u)) var(--color-error);
   overflow: hidden;
   transform: translate(-50%, -50%);
-}
-
-.chartArt[data-tone="in"] {
-  box-shadow: 0 0 0 calc(0.12 * var(--u)) var(--color-success);
-}
-
-.chartArt figure,
-.chartArt img {
-  width: 100%;
-  height: 100%;
 }
 
 .chartAxis {
@@ -409,17 +284,6 @@
   background: var(--color-surface);
 }
 
-.result p {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: calc(0.78 * var(--u));
-}
-
-.result strong {
-  color: var(--color-text);
-  font-size: calc(1.1 * var(--u));
-}
-
 .catchStatus {
   padding: 0 calc(0.5 * var(--u));
   border-radius: var(--radius-pill);
@@ -431,39 +295,12 @@
   white-space: nowrap;
 }
 
-.catchStatus[data-status="depende-do-nível"] {
-  background: color-mix(in oklab, var(--color-warning) 22%, var(--color-surface));
-  color: var(--color-warning);
-}
-
 .requirements {
   display: grid;
   gap: calc(0.2 * var(--u));
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.requirements li {
-  display: flex;
-  align-items: center;
-  gap: calc(0.3 * var(--u));
-  font-size: calc(0.74 * var(--u));
-  color: var(--color-muted);
-}
-
-.requirements li[data-tone="ok"] {
-  color: var(--color-success);
-}
-
-.requirements li[data-tone="warn"] {
-  color: var(--color-warning);
-}
-
-.requirements svg {
-  width: calc(0.9 * var(--u));
-  height: calc(0.9 * var(--u));
-  flex: 0 0 auto;
 }
 
 .state {
@@ -476,17 +313,178 @@
   text-align: center;
 }
 
-.state p {
-  margin: 0;
-  color: var(--color-muted);
-}
-
 .skeleton {
   width: calc(30 * var(--u));
   height: calc(6 * var(--u));
   border-radius: calc(1 * var(--u));
   background: var(--color-raised);
   animation: captures-pulse 1.4s ease-in-out infinite;
+}
+
+.group h4,
+.replace h4,
+.where h4 {
+  display: flex;
+  align-items: center;
+  gap: calc(0.3 * var(--u));
+  margin: 0;
+  font-size: calc(0.9 * var(--u));
+  line-height: 1.2;
+}
+
+.art figure,
+.art img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.art figure {
+  position: absolute;
+  inset: 0;
+}
+
+.cardName strong {
+  overflow: hidden;
+  font-size: calc(0.9 * var(--u));
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.levelBar u {
+  position: absolute;
+  top: calc(-0.2 * var(--u));
+  width: calc(0.2 * var(--u));
+  height: calc(0.9 * var(--u));
+  border-radius: var(--radius-pill);
+  background: var(--color-highlight);
+}
+
+.coverArt figure,
+.coverArt img {
+  width: 100%;
+  height: 100%;
+}
+
+.evolutionLine > div {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: calc(0.1 * var(--u));
+  grid-template-rows: auto auto auto;
+}
+
+.evolutionLine i {
+  position: absolute;
+  top: calc(4 * var(--u));
+  left: calc(-0.2 * var(--u));
+  z-index: 1;
+  padding: 0 calc(0.3 * var(--u));
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  color: var(--color-success);
+  font-size: calc(0.68 * var(--u));
+  font-style: normal;
+  line-height: 1.3;
+  transform: translate(-50%, -50%);
+}
+
+.evolutionLine figure,
+.evolutionLine img {
+  width: calc(8.6 * var(--u));
+  height: calc(8 * var(--u));
+}
+
+.evolutionLine figure {
+  position: relative;
+}
+
+.evolutionLine span {
+  font-size: calc(0.76 * var(--u));
+  white-space: nowrap;
+}
+
+.chartLines line {
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.chartArt figure,
+.chartArt img {
+  width: 100%;
+  height: 100%;
+}
+
+.result p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: calc(0.78 * var(--u));
+}
+
+.result strong {
+  color: var(--color-text);
+  font-size: calc(1.1 * var(--u));
+}
+
+.requirements li {
+  display: flex;
+  align-items: center;
+  gap: calc(0.3 * var(--u));
+  font-size: calc(0.74 * var(--u));
+  color: var(--color-muted);
+}
+
+.requirements svg {
+  width: calc(0.9 * var(--u));
+  height: calc(0.9 * var(--u));
+  flex: 0 0 auto;
+}
+
+.state p {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.card[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--color-highlight);
+}
+
+.art[data-pair="true"] {
+  justify-content: space-between;
+}
+
+.chartNumber[data-tone="out"] {
+  color: var(--color-error);
+}
+
+.chartNumber[data-tone="in"] {
+  color: var(--color-success);
+}
+
+.chartArt[data-tone="in"] {
+  box-shadow: 0 0 0 calc(0.12 * var(--u)) var(--color-success);
+}
+
+.catchStatus[data-status="depende-do-nível"] {
+  background: color-mix(in oklab, var(--color-warning) 22%, var(--color-surface));
+  color: var(--color-warning);
+}
+
+.art[data-pair="true"] figure {
+  position: relative;
+  inset: auto;
+  width: 47%;
+  height: 100%;
+}
+
+.requirements li[data-tone="ok"] {
+  color: var(--color-success);
+}
+
+.requirements li[data-tone="warn"] {
+  color: var(--color-warning);
 }
 
 @keyframes captures-pulse {

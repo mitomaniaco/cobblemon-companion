@@ -8,7 +8,7 @@ export function richTipContent(key: string): ReactNode | null {
   return contents.get(key) ?? null;
 }
 
-export interface RichTipProps {
+interface RichTipProps {
   content: ReactNode;
   /** Nome acessível do balão (a frase que resume a dica). */
   label: string;

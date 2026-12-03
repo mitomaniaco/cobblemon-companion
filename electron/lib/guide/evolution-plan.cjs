@@ -248,4 +248,4 @@ async function buildEvolutionPlan({snapshot, request, data, checkpoint = async (
   };
 }
 
-module.exports = {buildEvolutionPlan, parseVariant};
+module.exports = {buildEvolutionPlan, parsePart, parseVariant};

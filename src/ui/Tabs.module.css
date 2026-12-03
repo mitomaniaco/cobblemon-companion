@@ -46,26 +46,6 @@
   cursor: not-allowed;
 }
 
-.tabPanels {
-  min-width: 0;
-}
-
-.tabPanel {
-  min-width: 0;
-  padding-top: var(--space-4);
-}
-
-@keyframes tabPanelEnter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-.tabPanel {
-  animation: tabPanelEnter var(--duration-enter) var(--ease-out);
-}
-
 @media (hover: hover) and (pointer: fine) {
   .tab:not([data-disabled]):not([data-selected]):hover {
     color: var(--color-text);

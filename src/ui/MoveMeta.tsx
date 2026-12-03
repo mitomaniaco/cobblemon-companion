@@ -1,7 +1,7 @@
 import styles from './MoveMeta.module.css';
 import {MovePpMeta} from './MovePpMeta';
 
-export interface MoveMetaProps {
+interface MoveMetaProps {
   pp: number | null | undefined;
   ppUps: number | null;
   /** Precisão em %; `null` esconde o número (nunca mostra 0%). */

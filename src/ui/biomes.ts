@@ -19,7 +19,7 @@ export type BiomeIconName =
   | 'TreePalm'
   | 'Waves';
 
-export type BiomeInfo = {
+type BiomeInfo = {
   /** `null` quando a tag não está na tabela: quem usa mostra o texto que veio do motor. */
   label: string | null;
   short: string | null;

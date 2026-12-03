@@ -16,7 +16,3 @@ export const EV_SHORTCUTS: Record<TrainingStatKey, EvShortcut> = {
   spd: {heldItemId: 'cobblemon:power_band', vitaminId: 'cobblemon:zinc'},
   spe: {heldItemId: 'cobblemon:power_anklet', vitaminId: 'cobblemon:carbos'},
 };
-
-export function evShortcut(stat: TrainingStatKey): EvShortcut {
-  return EV_SHORTCUTS[stat];
-}

@@ -1,6 +1,6 @@
 import {dexId} from '../../domain/dex';
 import {getActivePackTexts} from '../../platform/pack-store';
-import {chanceForEffect, type EffectKey, type MoveEffectFact} from '../../ui/keywords';
+import type {MoveEffectFact} from '../../ui/keywords';
 
 type MoveText = {
   pp: number | null;
@@ -18,11 +18,6 @@ export function moveText(moveId: string): MoveText {
   const moves = getActivePackTexts().moves;
   const key = dexId(moveId);
   return Object.hasOwn(moves, key) ? moves[key] : NO_TEXT;
-}
-
-/** Chance do efeito no golpe, em %; `null` quando o modpack não traz o dado. */
-export function moveEffectChance(moveId: string, effect: EffectKey): number | null {
-  return chanceForEffect(moveText(moveId).effects, effect);
 }
 
 export function abilityDescription(abilityId: string): string | null {
