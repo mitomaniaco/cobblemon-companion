@@ -200,6 +200,21 @@ describe('dados versionados do perfil society-sunlit-cobblemon', () => {
     expect(Object.keys(spawnData.biomes.tags).length).toBeGreaterThan(50);
   });
 
+  it('EV por espécie e efeitos dos golpes chegam nos dados do perfil', () => {
+    expect(guideData.evYields).not.toBeNull();
+    expect(Object.keys(guideData.evYields).sort()).toEqual(Object.keys(guideData.learnsets).sort());
+    for (const [slug, yieldByStat] of Object.entries(guideData.evYields)) {
+      for (const [stat, value] of Object.entries(yieldByStat)) {
+        expect(STATS).toContain(stat);
+        expect(value > 0, `${slug} ${stat}`).toBe(true);
+      }
+    }
+    expect(guideData.evYields.abra).toMatchObject({spa: 1});
+    expect(context.texts.moves.ember?.effects).toEqual([{chance: 10, status: 'brn'}]);
+    expect(context.texts.moves.growl?.effects).toEqual([{chance: 100, boosts: {atk: -1}}]);
+    expect(context.texts.moves.agility?.effects).toEqual([{chance: 100, selfBoosts: {spe: 2}}]);
+  });
+
   it('executa lista de treinadores, próximo objetivo, guia, plano de batalha e capturas no perfil Sunlit', async () => {
     const trainers = listGuideTrainers(guideData);
     expect(trainers.length).toBe(955);

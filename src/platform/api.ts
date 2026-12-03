@@ -431,6 +431,10 @@ export type CapturePlanRequest = {
 /** Onde, quando e em que nível a espécie nasce, em texto legível (biomas resolvidos, sem tags cruas). */
 export type CaptureSpawn = {
   biomes: string[];
+  /** Tags cruas dos biomas (`#cobblemon:is_ocean`), para o ícone; vazio quando o spawn não declara. */
+  biomeIds: string[];
+  /** `timeRange` do spawn, quando o arquivo traz. */
+  time: string | null;
   /** Horário, clima, luz, estrutura, altura e demais condições, já em texto. */
   conditions: string[];
   levelMin: number;
@@ -517,6 +521,8 @@ export type TrainingEvPlan = {
   suggestedEvs: Partial<Record<TrainingStatKey, number>>;
   /** De 1 a 3 espécies que rendem os EVs sugeridos; vazio quando não há rendimento conhecido ou não-determinado. */
   sources: TrainingEvSource[];
+  /** Atributo real hoje e com 252 de EV nele, no nível atual; `null` quando falta IV, EV, natureza ou habilidade. */
+  stats: Record<TrainingStatKey, {now: number; max: number}> | null;
 };
 
 export type TrainingPlanMemberResult = {

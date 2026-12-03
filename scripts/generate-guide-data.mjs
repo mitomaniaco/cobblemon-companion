@@ -14,9 +14,11 @@ import {
   deriveAdvancements,
   deriveArtworkSources,
   deriveCampaign,
+  deriveEvYield,
   deriveEvolutions,
   deriveForms,
   deriveLearnset,
+  deriveMoveEffects,
   deriveSeries,
   deriveTexts,
   deriveTrainer,
@@ -89,10 +91,12 @@ function main() {
   const learnsets = {};
   const evolutions = {};
   const forms = {};
+  const evYields = {};
   for (const slug of slugs) {
     if (!Object.hasOwn(species, slug)) fail(`espécie do manifesto ausente nos dados do jogo: ${slug}`);
     learnsets[slug] = deriveLearnset(species[slug].moves);
     evolutions[slug] = deriveEvolutions(species[slug].evolutions, species);
+    evYields[slug] = deriveEvYield(species[slug]);
     const derived = deriveForms(species[slug], species);
     if (Object.keys(derived).length > 0) forms[slug] = derived;
   }
@@ -170,10 +174,18 @@ function main() {
   const {bytes: showdownZip} = readShowdownZip(cobblemonJarPath);
   const movesJs = unzipSync(showdownZip, {filter: (entry) => entry.name === 'data/moves.js'})['data/moves.js'];
   if (!movesJs) fail('data/moves.js ausente no showdown.zip do Cobblemon');
-  const moveFacts = showdownMoveFacts(strFromU8(movesJs), {extraKeys: ['pp', 'accuracy']});
+  const moveFacts = showdownMoveFacts(strFromU8(movesJs), {
+    extraKeys: ['pp', 'accuracy', 'status', 'volatileStatus', 'priority', 'critRatio'],
+    literalKeys: ['secondary', 'secondaries', 'boosts', 'self', 'drain'],
+  });
   const movePp = Object.fromEntries(Object.entries(moveFacts).map(([id, facts]) => [id, typeof facts.pp === 'number' ? facts.pp : null]));
   const moveAccuracy = Object.fromEntries(
     Object.entries(moveFacts).map(([id, facts]) => [id, typeof facts.accuracy === 'number' ? facts.accuracy : null]),
+  );
+  const moveEffects = Object.fromEntries(
+    Object.entries(moveFacts)
+      .map(([id, facts]) => [id, deriveMoveEffects(facts)])
+      .filter(([, effects]) => effects.length > 0),
   );
 
   const hasCampaignSeries = Object.keys(series).length > 0;
@@ -182,6 +194,7 @@ function main() {
 
   const outputs = [
     ['learnsets.json', jsonText(learnsets)],
+    ['ev-yields.json', jsonText(evYields)],
     ['evolutions.json', jsonText(evolutions)],
     ['forms.json', jsonText(forms)],
     ['trainers.json', jsonText(trainers)],
@@ -189,7 +202,7 @@ function main() {
     ['campaign.json', jsonText(hasCampaignSeries ? deriveCampaign({series, trainers, levelCapConfig}) : {})],
     ['advancements.json', jsonText(deriveAdvancements(advancementFiles))],
     ['artwork-sources.json', jsonText(deriveArtworkSources(species, slugs, trainers))],
-    ['texts.json', jsonText(deriveTexts({lang: parseJsonBytes(langBytes, 'pt_br.json'), movePp, moveAccuracy}))],
+    ['texts.json', jsonText(deriveTexts({lang: parseJsonBytes(langBytes, 'pt_br.json'), movePp, moveAccuracy, moveEffects}))],
   ].map(([name, text]) => [path.join(outputDirectory, name), text]);
 
   if (options.write) {

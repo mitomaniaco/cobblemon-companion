@@ -10,6 +10,8 @@ import type {CaptureCandidate, CaptureGap, CaptureSpawn} from '../src/platform/a
 
 const spawn = (patch: Partial<CaptureSpawn>): CaptureSpawn => ({
   biomes: ['River'],
+  biomeIds: ['#cobblemon:is_freshwater'],
+  time: null,
   conditions: [],
   levelMin: 10,
   levelMax: 20,

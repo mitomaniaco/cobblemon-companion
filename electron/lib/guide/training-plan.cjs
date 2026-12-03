@@ -1,22 +1,28 @@
 'use strict';
 
 const calc = require('@smogon/calc');
-const {COMPATIBILITY} = require('../real-damage.cjs');
+const {pokemonFromSpec} = require('../calc-profile.cjs');
+const {COMPATIBILITY, baseActorProfile} = require('../real-damage.cjs');
 const {knownMoves} = require('./eligibility.cjs');
 const {lookup} = require('./opponents.cjs');
+const {referenceLevelOf} = require('./engine.cjs');
 const {learnsetOf} = require('./forms.cjs');
+const {usableSpawns} = require('./capture-plan.cjs');
 
 const generation = calc.Generations.get(9);
 const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 const MAX_TEAM = 6;
+const MAX_SOURCES = 3;
+const MAX_SOURCE_SPAWNS = 4;
+const SOURCE_EV_MIN = 100;
 const EV_STAT_MAX = 252;
 const EV_TOTAL_MAX = 510;
 const LIMITS = Object.freeze([
   'O nível-alvo nunca passa do level cap informado; sem cap, não há nível-alvo.',
   'Não lê inventário (vitaminas, itens de EV, bottle caps) nem a experiência atual: esforço de subida não é estimado.',
   'Os golpes consideram só o aprendizado por nível da espécie atual, sem evolução.',
+  'As fontes de EV são espécies comuns com spawn natural conhecido até o nível de referência; encontros raros, eventos e condições especiais ficam de fora.',
 ]);
-const NO_YIELD_REASON = 'o rendimento de EV por espécie (evYield) ainda não está nos dados do jogo, então não há espécies para treinar EVs';
 
 /** Papel do membro: ataque pelo lado em que seus golpes e atributos mais pesam, velocidade ou resistência. */
 function roleOf(individual, known, compatibility = COMPATIBILITY) {
@@ -62,7 +68,70 @@ function currentEvsOf(individual) {
   return {current, unknown};
 }
 
-function evPlanOf(individual, known, compatibility = COMPATIBILITY) {
+/** Atributo real hoje e com 252 de EV nele, no nível atual, com os IVs e a natureza do indivíduo; `null` se faltar dado. */
+function statsOf(individual, compatibility = COMPATIBILITY) {
+  try {
+    const profile = baseActorProfile(individual, compatibility);
+    const stats = {};
+    for (const stat of STATS) {
+      const now = pokemonFromSpec({...profile, evs: profile.evs}).stats[stat];
+      const max = pokemonFromSpec({...profile, evs: {...profile.evs, [stat]: EV_STAT_MAX}}).stats[stat];
+      if (!Number.isSafeInteger(now) || !Number.isSafeInteger(max)) return null;
+      stats[stat] = {now, max};
+    }
+    return stats;
+  } catch {
+    return null;
+  }
+}
+
+const slugOf = (speciesId) => speciesId.replace(/^[^:]+:/, '');
+const publicSpawnOf = ({weight: _weight, ...spawn}) => spawn;
+
+/**
+ * Espécies que rendem o EV de cada atributo principal, na ordem do protótipo: maior rendimento, depois maior peso
+ * de spawn, depois slug. Só spawn comum, com nível conhecido que caiba no nível de referência, sem bloco próximo,
+ * sem estrutura e com pelo menos um bioma. O próprio membro nunca é fonte.
+ */
+function evSources(individual, suggested, context) {
+  const {compatibility = COMPATIBILITY, evYields, spawns, referenceLevel} = context;
+  if (!evYields || !spawns || !Number.isSafeInteger(referenceLevel)) return [];
+  const ownSlug = slugOf(individual.speciesId);
+  const sources = [];
+  for (const [stat, target] of Object.entries(suggested)) {
+    if (target < SOURCE_EV_MIN || !STATS.includes(stat)) continue;
+    const candidates = [];
+    for (const [slug, entries] of Object.entries(spawns.pools.species)) {
+      if (slug === ownSlug) continue;
+      const speciesId = `cobblemon:${slug}`;
+      if (!lookup(compatibility.species, speciesId)) continue;
+      const amount = evYields[slug]?.[stat];
+      if (!Number.isFinite(amount) || amount <= 0) continue;
+      const usable = usableSpawns(entries, spawns.biomes, {
+        accept: (entry) =>
+          entry.bucket === 'common' &&
+          entry.level.min <= referenceLevel &&
+          !(entry.condition.neededNearbyBlocks?.length > 0) &&
+          !(entry.condition.structures?.length > 0),
+      }).filter((spawn) => spawn.biomeIds.length > 0);
+      if (usable.length === 0) continue;
+      candidates.push({slug, amount, weight: Math.max(...usable.map((spawn) => spawn.weight)), spawns: usable});
+    }
+    candidates.sort((left, right) => right.amount - left.amount || right.weight - left.weight || (left.slug < right.slug ? -1 : 1));
+    for (const candidate of candidates.slice(0, MAX_SOURCES)) {
+      sources.push({
+        speciesId: `cobblemon:${candidate.slug}`,
+        stat,
+        amount: candidate.amount,
+        spawns: candidate.spawns.slice(0, MAX_SOURCE_SPAWNS).map(publicSpawnOf),
+      });
+    }
+  }
+  return sources;
+}
+
+function evPlanOf(individual, known, context) {
+  const compatibility = context.compatibility ?? COMPATIBILITY;
   const profile = roleOf(individual, known, compatibility);
   const {current, unknown} = currentEvsOf(individual);
   if (!profile) {
@@ -73,6 +142,7 @@ function evPlanOf(individual, known, compatibility = COMPATIBILITY) {
       currentEvs: current,
       suggestedEvs: {},
       sources: [],
+      stats: null,
     };
   }
   const {role, side, base} = profile;
@@ -84,6 +154,7 @@ function evPlanOf(individual, known, compatibility = COMPATIBILITY) {
       currentEvs: current,
       suggestedEvs: {},
       sources: [],
+      stats: null,
     };
   }
   const suggested = targetEvs(role, side, base);
@@ -99,10 +170,11 @@ function evPlanOf(individual, known, compatibility = COMPATIBILITY) {
   return {
     role,
     status: 'sugerido',
-    reason: `${reached ? 'EVs já atingem a sugestão' : 'Sugestão'} para o papel ${role}: ${list}; ${NO_YIELD_REASON}.`,
+    reason: `${reached ? 'EVs já atingem a sugestão' : 'Sugestão'} para o papel ${role}: ${list}.`,
     currentEvs: current,
     suggestedEvs: suggested,
-    sources: [],
+    sources: evSources(individual, suggested, context),
+    stats: statsOf(individual, compatibility),
   };
 }
 
@@ -119,10 +191,11 @@ function movesOnTheWay(data, individual, target, useful, compatibility = COMPATI
   return output.sort((left, right) => left.level - right.level || (left.moveId < right.moveId ? -1 : 1));
 }
 
-function memberPlan(individual, useful, levelCap, capOrigin, data, compatibility = COMPATIBILITY) {
+function memberPlan(individual, useful, levelCap, capOrigin, data, context) {
+  const compatibility = context.compatibility ?? COMPATIBILITY;
   const known = knownMoves(individual, compatibility);
   const base = {uuid: individual.uuid, speciesId: individual.speciesId, level: individual.level, levelCap, capOrigin};
-  const evs = evPlanOf(individual, known, compatibility);
+  const evs = evPlanOf(individual, known, context);
   if (!Number.isSafeInteger(individual.level)) {
     return {...base, targetLevel: null, targetNote: 'nível não capturado', moves: [], evs};
   }
@@ -140,8 +213,9 @@ function memberPlan(individual, useful, levelCap, capOrigin, data, compatibility
 }
 
 /**
- * Treino até o level cap: nível-alvo (nunca acima do cap), golpes por nível no caminho e EVs coerentes com o papel.
- * Cap desconhecido não gera alvo; EV desconhecido não vira zero.
+ * Treino até o level cap: nível-alvo (nunca acima do cap), golpes por nível no caminho, EVs coerentes com o papel,
+ * fontes de EV do modpack (quando há `evYields`) e o atributo real hoje e no 252. Cap desconhecido não gera alvo;
+ * EV desconhecido não vira zero.
  */
 async function buildTrainingPlan({snapshot, request, data, checkpoint = async () => {}}) {
   const compatibility = data?.compatibility ?? COMPATIBILITY;
@@ -153,6 +227,12 @@ async function buildTrainingPlan({snapshot, request, data, checkpoint = async ()
   const capOrigin = request.capOrigin;
   if (capOrigin !== 'informado' && capOrigin !== 'desconhecida') throw new Error('capOrigin inválido');
   if ((capOrigin === 'informado') !== (levelCap !== null)) throw new Error('capOrigin e levelCap não combinam');
+  const context = {
+    compatibility,
+    evYields: data?.evYields ?? null,
+    spawns: data?.spawns ?? null,
+    referenceLevel: referenceLevelOf(snapshot.individuals, []),
+  };
   const seen = new Set();
   const members = [];
   for (const member of team) {
@@ -161,7 +241,7 @@ async function buildTrainingPlan({snapshot, request, data, checkpoint = async ()
     seen.add(member.uuid);
     const individual = snapshot.individuals.find((candidate) => candidate.uuid === member.uuid);
     if (!individual) throw new Error(`membro ${member.uuid} não está no snapshot atual`);
-    members.push(memberPlan(individual, new Set(member.usefulMoveIds ?? []), levelCap, capOrigin, data, compatibility));
+    members.push(memberPlan(individual, new Set(member.usefulMoveIds ?? []), levelCap, capOrigin, data, context));
   }
   return {
     members,
@@ -169,6 +249,7 @@ async function buildTrainingPlan({snapshot, request, data, checkpoint = async ()
       'O papel de cada membro vem dos atributos base e dos golpes que ele conhece (físicos contra especiais).',
       'EVs sugeridos são o total desejado por atributo (252 por atributo, 510 no total), não o que falta somar.',
       'Os golpes marcados como úteis são os que o guia recomendou para o objetivo.',
+      'As fontes de EV são as espécies comuns do modpack que rendem o atributo; o app não sabe quais você já derrotou.',
     ],
     limits: [...LIMITS],
   };

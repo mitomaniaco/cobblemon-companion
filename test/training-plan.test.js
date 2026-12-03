@@ -15,6 +15,8 @@ function individual(species, level, moves, evs = 0) {
   counter += 1;
   const speciesId = `cobblemon:${species}`;
   const evFacts = Object.fromEntries(STATS.map((stat) => [stat, typeof evs === 'object' ? evs[stat] : known(evs)]));
+  const ivFacts = Object.fromEntries(STATS.map((stat) => [stat, known(31)]));
+  const hyperFacts = Object.fromEntries(STATS.map((stat) => [stat, known(null)]));
   return {
     uuid: `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
     speciesId,
@@ -26,7 +28,7 @@ function individual(species, level, moves, evs = 0) {
     learnedMoves: [],
     learnedMovesKnown: true,
     observed: {nature: 'cobblemon:modest', ability: COMPATIBILITY.species[speciesId].abilities[0], heldItem: null},
-    battleStats: {evs: evFacts},
+    battleStats: {ivs: ivFacts, hyperTrainedIvs: hyperFacts, evs: evFacts},
   };
 }
 
@@ -86,8 +88,36 @@ describe('plano de treino até o level cap', () => {
       expect(Math.max(...values)).toBeLessThanOrEqual(252);
       expect(values.reduce((sum, value) => sum + value, 0)).toBeLessThanOrEqual(510);
     }
-    expect(gardevoir.evs.reason).toContain('evYield');
-    expect(gardevoir.evs.sources).toEqual([]);
+    expect(gardevoir.evs.reason).not.toContain('evYield');
+    expect(gardevoir.evs.reason).toContain('Sugestão para o papel atacante-especial');
+    const spa = gardevoir.evs.sources.filter((source) => source.stat === 'spa').map((source) => source.speciesId);
+    const spe = gardevoir.evs.sources.filter((source) => source.stat === 'spe').map((source) => source.speciesId);
+    expect(spa).toEqual(['cobblemon:golduck', 'cobblemon:psyduck']);
+    expect(spe).toEqual(['cobblemon:starly', 'cobblemon:pidgey', 'cobblemon:rattata']);
+    expect(gardevoir.evs.sources.every((source) => source.spawns.length > 0)).toBe(true);
+    expect(gardevoir.evs.sources[0].spawns[0]).toMatchObject({biomeIds: ['#cobblemon:is_freshwater']});
+    expect(gardevoir.evs.stats?.spa.now).toBeGreaterThan(0);
+    expect(gardevoir.evs.stats?.spa.max).toBeGreaterThan(gardevoir.evs.stats?.spa.now ?? 0);
+  });
+
+  it('fontes de EV excluem o próprio membro, raro, nível alto e condição especial; sem evYields, lista vazia', async () => {
+    const [member] = (await run([individual('gardevoir', 20, ['psychic'])])).members;
+    const slugs = member.evs.sources.map((source) => source.speciesId);
+    expect(slugs).not.toContain('cobblemon:gardevoir');
+    expect(slugs).not.toContain('cobblemon:hoothoot');
+    expect(slugs).not.toContain('cobblemon:wooper');
+    expect(slugs).not.toContain('cobblemon:bidoof');
+    expect(slugs).not.toContain('cobblemon:zigzagoon');
+
+    const individualWithoutYields = individual('gardevoir', 20, ['psychic']);
+    const [withoutYields] = (
+      await buildTrainingPlan({
+        snapshot: {individuals: [individualWithoutYields]},
+        request: {sources: [], team: [{uuid: individualWithoutYields.uuid, usefulMoveIds: []}], levelCap: 30, capOrigin: 'informado'},
+        data: {...data, evYields: null},
+      })
+    ).members;
+    expect(withoutYields.evs.sources).toEqual([]);
   });
 
   it('EV desconhecido não vira zero: o plano de EVs fica não-determinado, sem distribuição', async () => {

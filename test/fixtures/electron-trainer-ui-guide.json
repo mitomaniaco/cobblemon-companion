@@ -457,7 +457,7 @@
         "evs": {
           "role": "atacante-especial",
           "status": "sugerido",
-          "reason": "Sugestão para o papel atacante-especial: 252 em Ataque Especial, 252 em Velocidade, 6 em HP; o rendimento de EV por espécie (evYield) ainda não está nos dados do jogo, então não há espécies para treinar EVs.",
+          "reason": "Sugestão para o papel atacante-especial: 252 em Ataque Especial, 252 em Velocidade, 6 em HP.",
           "currentEvs": {
             "hp": 0,
             "atk": 0,
@@ -471,7 +471,50 @@
             "spe": 252,
             "hp": 6
           },
-          "sources": []
+          "sources": [
+            {
+              "speciesId": "cobblemon:psyduck",
+              "stat": "spa",
+              "amount": 1,
+              "spawns": [
+                {
+                  "biomes": ["Rios e lagos"],
+                  "biomeIds": ["#cobblemon:is_freshwater"],
+                  "time": "day",
+                  "conditions": ["horário: dia"],
+                  "levelMin": 2,
+                  "levelMax": 6,
+                  "bucket": "common",
+                  "position": "surface"
+                }
+              ]
+            },
+            {
+              "speciesId": "cobblemon:starly",
+              "stat": "spe",
+              "amount": 1,
+              "spawns": [
+                {
+                  "biomes": ["Planícies"],
+                  "biomeIds": ["#cobblemon:is_plains"],
+                  "time": null,
+                  "conditions": [],
+                  "levelMin": 2,
+                  "levelMax": 6,
+                  "bucket": "common",
+                  "position": "surface"
+                }
+              ]
+            }
+          ],
+          "stats": {
+            "hp": {"now": 62, "max": 68},
+            "atk": {"now": 35, "max": 35},
+            "def": {"now": 40, "max": 40},
+            "spa": {"now": 98, "max": 132},
+            "spd": {"now": 55, "max": 55},
+            "spe": {"now": 78, "max": 112}
+          }
         }
       }
     ],

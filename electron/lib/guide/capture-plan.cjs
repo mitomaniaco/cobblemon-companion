@@ -83,6 +83,10 @@ function spawnOf(entry, biomes) {
   const names = (entry.condition.biomes ?? []).map((biome) => biomeText(biome, biomes));
   return {
     biomes: names.length > 0 ? names : ['qualquer bioma'],
+    /** Tags cruas do jogo, para o ícone do bioma. */
+    biomeIds: [...(entry.condition.biomes ?? [])],
+    /** `timeRange` do spawn, quando o arquivo traz. */
+    time: entry.condition.timeRange ?? null,
     conditions: conditionTexts(entry.condition),
     levelMin: entry.level.min,
     levelMax: entry.level.max,
@@ -94,10 +98,12 @@ function spawnOf(entry, biomes) {
 
 const publicSpawn = ({weight: _weight, ...spawn}) => spawn;
 
-function usableSpawns(entries, biomes) {
+/** `accept` filtra a entrada crua antes de virar spawn legível (o treino usa nível, bucket e condições). */
+function usableSpawns(entries, biomes, {accept} = {}) {
   return entries
     .filter((entry) => entry.type === 'pokemon' && !(entry.features ?? []).some((feature) => REGIONAL_FEATURE.test(feature)))
     .filter((entry) => entry.level && Number.isSafeInteger(entry.level.min) && Number.isSafeInteger(entry.level.max))
+    .filter((entry) => (accept ? accept(entry) : true))
     .map((entry) => spawnOf(entry, biomes))
     .sort(
       (left, right) =>
@@ -370,4 +376,4 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
   return {firstPartyLevel, gaps, assumptions, limits: [...LIMITS]};
 }
 
-module.exports = {buildCapturePlan};
+module.exports = {buildCapturePlan, spawnOf, usableSpawns};

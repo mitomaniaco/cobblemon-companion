@@ -1861,6 +1861,10 @@ async function exerciseGuideContract(contents) {
     'O treino sintético não respeitou o cap conhecido quando o membro já estava acima dele.',
   );
   check(
+    trained.evs.sources.length > 0 && trained.evs.stats?.spa.max > trained.evs.stats?.spa.now,
+    'A fixture de treino não trouxe fontes de EV nem o atributo real com 252.',
+  );
+  check(
     result.noCap.members[0].targetLevel === null && result.noCap.members[0].targetNote === 'cap não determinado',
     'O plano de treino sem cap calculou um nível-alvo.',
   );
@@ -3047,7 +3051,7 @@ async function exerciseGuideWorkspace(window) {
   );
   await waitFor(
     contents,
-    `(document.querySelector('[role="dialog"][aria-label^="Por que esta distribuição"]')?.innerText || '').includes('não há espécies para treinar EVs')`,
+    `(document.querySelector('[role="dialog"][aria-label^="Por que esta distribuição"]')?.innerText || '').includes('Sugestão para o papel atacante-especial')`,
     'balão com a explicação dos EVs do treino',
   );
   await evaluate(

@@ -66,7 +66,16 @@ describe('plano de capturas recomendadas', () => {
     const swampert = bySpecies['cobblemon:swampert'];
     expect(swampert).toBeDefined();
     expect(swampert.spawns).toEqual([
-      {biomes: ['River'], conditions: ['com chuva'], levelMin: 36, levelMax: 40, bucket: 'uncommon', position: 'grounded'},
+      {
+        biomes: ['River'],
+        biomeIds: ['#cobblemon:is_freshwater'],
+        time: null,
+        conditions: ['com chuva'],
+        levelMin: 36,
+        levelMax: 40,
+        bucket: 'uncommon',
+        position: 'grounded',
+      },
     ]);
     expect(swampert.catchable).toBe('liberada');
     expect(swampert.requirements[0]).toEqual({kind: 'nível', text: expect.stringContaining('alvo até o nível 40'), status: 'cumprido'});

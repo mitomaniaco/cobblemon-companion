@@ -1,0 +1,3172 @@
+{
+  "abomasnow": {
+    "atk": 1,
+    "spa": 1
+  },
+  "abra": {
+    "spa": 1
+  },
+  "absol": {
+    "atk": 2
+  },
+  "accelgor": {
+    "spe": 2
+  },
+  "aegislash": {
+    "def": 2,
+    "spd": 1
+  },
+  "aerodactyl": {
+    "spe": 2
+  },
+  "aggron": {
+    "def": 3
+  },
+  "aipom": {
+    "spe": 1
+  },
+  "alakazam": {
+    "spa": 3
+  },
+  "alcremie": {
+    "spd": 2
+  },
+  "alomomola": {
+    "hp": 2
+  },
+  "altaria": {
+    "spd": 2
+  },
+  "amaura": {
+    "hp": 1
+  },
+  "ambipom": {
+    "spe": 2
+  },
+  "amoonguss": {
+    "hp": 2
+  },
+  "ampharos": {
+    "spa": 3
+  },
+  "annihilape": {
+    "atk": 3
+  },
+  "anorith": {
+    "atk": 1
+  },
+  "appletun": {
+    "hp": 2
+  },
+  "applin": {
+    "def": 1
+  },
+  "araquanid": {
+    "spd": 2
+  },
+  "arbok": {
+    "atk": 2
+  },
+  "arboliva": {
+    "spa": 3
+  },
+  "arcanine": {
+    "atk": 2
+  },
+  "arceus": {
+    "hp": 3
+  },
+  "archaludon": {
+    "def": 3
+  },
+  "archen": {
+    "atk": 1
+  },
+  "archeops": {
+    "atk": 2
+  },
+  "arctibax": {
+    "atk": 2
+  },
+  "arctovish": {
+    "def": 2
+  },
+  "arctozolt": {
+    "atk": 2
+  },
+  "ariados": {
+    "atk": 2
+  },
+  "armaldo": {
+    "atk": 2
+  },
+  "armarouge": {
+    "spa": 2
+  },
+  "aromatisse": {
+    "hp": 2
+  },
+  "aron": {
+    "def": 1
+  },
+  "arrokuda": {
+    "spe": 1
+  },
+  "articuno": {
+    "spd": 3
+  },
+  "audino": {
+    "hp": 2
+  },
+  "aurorus": {
+    "hp": 2
+  },
+  "avalugg": {
+    "def": 2
+  },
+  "axew": {
+    "atk": 1
+  },
+  "azelf": {
+    "atk": 2,
+    "spa": 1
+  },
+  "azumarill": {
+    "hp": 3
+  },
+  "azurill": {
+    "hp": 1
+  },
+  "bagon": {
+    "atk": 1
+  },
+  "baltoy": {
+    "spd": 1
+  },
+  "banette": {
+    "atk": 2
+  },
+  "barbaracle": {
+    "atk": 2
+  },
+  "barboach": {
+    "hp": 1
+  },
+  "barraskewda": {
+    "spe": 2
+  },
+  "basculegion": {
+    "hp": 3
+  },
+  "basculin": {
+    "spe": 2
+  },
+  "bastiodon": {
+    "def": 2
+  },
+  "baxcalibur": {
+    "atk": 3
+  },
+  "bayleef": {
+    "def": 1,
+    "spd": 1
+  },
+  "beartic": {
+    "atk": 2
+  },
+  "beautifly": {
+    "spa": 3
+  },
+  "beedrill": {
+    "atk": 2,
+    "spd": 1
+  },
+  "beheeyem": {
+    "spa": 2
+  },
+  "beldum": {
+    "def": 1
+  },
+  "bellibolt": {
+    "hp": 2
+  },
+  "bellossom": {
+    "spd": 3
+  },
+  "bellsprout": {
+    "atk": 1
+  },
+  "bergmite": {
+    "def": 1
+  },
+  "bewear": {
+    "atk": 2
+  },
+  "bibarel": {
+    "atk": 2
+  },
+  "bidoof": {
+    "hp": 1
+  },
+  "binacle": {
+    "atk": 1
+  },
+  "bisharp": {
+    "atk": 2
+  },
+  "blacephalon": {
+    "spa": 3
+  },
+  "blastoise": {
+    "spd": 3
+  },
+  "blaziken": {
+    "atk": 3
+  },
+  "blipbug": {
+    "spd": 1
+  },
+  "blissey": {
+    "hp": 3
+  },
+  "blitzle": {
+    "spe": 1
+  },
+  "boldore": {
+    "atk": 1,
+    "def": 1
+  },
+  "boltund": {
+    "spe": 2
+  },
+  "bombirdier": {
+    "atk": 2
+  },
+  "bonsly": {
+    "def": 1
+  },
+  "bouffalant": {
+    "atk": 2
+  },
+  "bounsweet": {
+    "hp": 1
+  },
+  "braixen": {
+    "spa": 2
+  },
+  "brambleghast": {
+    "atk": 2
+  },
+  "bramblin": {
+    "atk": 1
+  },
+  "braviary": {
+    "atk": 2
+  },
+  "breloom": {
+    "atk": 2
+  },
+  "brionne": {
+    "spa": 2
+  },
+  "bronzong": {
+    "def": 1,
+    "spd": 1
+  },
+  "bronzor": {
+    "def": 1
+  },
+  "brutebonnet": {
+    "atk": 3
+  },
+  "bruxish": {
+    "atk": 2
+  },
+  "budew": {
+    "spa": 1
+  },
+  "buizel": {
+    "spe": 1
+  },
+  "bulbasaur": {
+    "spa": 1
+  },
+  "buneary": {
+    "spe": 1
+  },
+  "bunnelby": {
+    "spe": 1
+  },
+  "burmy": {
+    "spd": 1
+  },
+  "butterfree": {
+    "spa": 2,
+    "spd": 1
+  },
+  "buzzwole": {
+    "atk": 1,
+    "def": 2
+  },
+  "cacnea": {
+    "spa": 1
+  },
+  "cacturne": {
+    "atk": 1,
+    "spa": 1
+  },
+  "calyrex": {
+    "hp": 3
+  },
+  "camerupt": {
+    "atk": 1,
+    "spa": 1
+  },
+  "capsakid": {
+    "atk": 1
+  },
+  "carbink": {
+    "def": 1,
+    "spd": 1
+  },
+  "carkol": {
+    "def": 2
+  },
+  "carnivine": {
+    "atk": 2
+  },
+  "carracosta": {
+    "def": 2
+  },
+  "carvanha": {
+    "atk": 1
+  },
+  "cascoon": {
+    "def": 2
+  },
+  "castform": {
+    "hp": 1
+  },
+  "caterpie": {
+    "hp": 1
+  },
+  "celebi": {
+    "hp": 3
+  },
+  "celesteela": {
+    "atk": 1,
+    "def": 1,
+    "spa": 1
+  },
+  "centiskorch": {
+    "atk": 2
+  },
+  "ceruledge": {
+    "atk": 2
+  },
+  "cetitan": {
+    "hp": 2
+  },
+  "cetoddle": {
+    "hp": 1
+  },
+  "chandelure": {
+    "spa": 3
+  },
+  "chansey": {
+    "hp": 2
+  },
+  "charcadet": {
+    "spa": 1
+  },
+  "charizard": {
+    "spa": 3
+  },
+  "charjabug": {
+    "def": 2
+  },
+  "charmander": {
+    "spe": 1
+  },
+  "charmeleon": {
+    "spa": 1,
+    "spe": 1
+  },
+  "chatot": {
+    "atk": 1
+  },
+  "cherrim": {
+    "spa": 2
+  },
+  "cherubi": {
+    "spa": 1
+  },
+  "chesnaught": {
+    "def": 3
+  },
+  "chespin": {
+    "def": 1
+  },
+  "chewtle": {
+    "atk": 1
+  },
+  "chienpao": {
+    "spe": 3
+  },
+  "chikorita": {
+    "spd": 1
+  },
+  "chimchar": {
+    "spe": 1
+  },
+  "chimecho": {
+    "spa": 1,
+    "spd": 1
+  },
+  "chinchou": {
+    "hp": 1
+  },
+  "chingling": {
+    "spa": 1
+  },
+  "chiyu": {
+    "spa": 3
+  },
+  "cinccino": {
+    "spe": 2
+  },
+  "cinderace": {
+    "spe": 3
+  },
+  "clamperl": {
+    "def": 1
+  },
+  "clauncher": {
+    "spa": 1
+  },
+  "clawitzer": {
+    "spa": 2
+  },
+  "claydol": {
+    "spd": 2
+  },
+  "clefable": {
+    "hp": 3
+  },
+  "clefairy": {
+    "hp": 2
+  },
+  "cleffa": {
+    "spd": 1
+  },
+  "clobbopus": {
+    "atk": 1
+  },
+  "clodsire": {
+    "hp": 2
+  },
+  "cloyster": {
+    "def": 2
+  },
+  "coalossal": {
+    "def": 3
+  },
+  "cobalion": {
+    "def": 3
+  },
+  "cofagrigus": {
+    "def": 2
+  },
+  "combee": {
+    "spe": 1
+  },
+  "combusken": {
+    "atk": 1,
+    "spa": 1
+  },
+  "comfey": {
+    "spd": 2
+  },
+  "conkeldurr": {
+    "atk": 3
+  },
+  "copperajah": {
+    "atk": 2
+  },
+  "corphish": {
+    "atk": 1
+  },
+  "corsola": {
+    "def": 1,
+    "spd": 1
+  },
+  "corviknight": {
+    "def": 3
+  },
+  "corvisquire": {
+    "spe": 2
+  },
+  "cosmoem": {
+    "def": 1,
+    "spd": 1
+  },
+  "cosmog": {
+    "hp": 1
+  },
+  "cottonee": {
+    "spe": 1
+  },
+  "crabominable": {
+    "atk": 2
+  },
+  "crabrawler": {
+    "atk": 1
+  },
+  "cradily": {
+    "spd": 2
+  },
+  "cramorant": {
+    "spd": 2
+  },
+  "cranidos": {
+    "atk": 1
+  },
+  "crawdaunt": {
+    "atk": 2
+  },
+  "cresselia": {
+    "spd": 3
+  },
+  "croagunk": {
+    "atk": 1
+  },
+  "crobat": {
+    "spe": 3
+  },
+  "crocalor": {
+    "spa": 2
+  },
+  "croconaw": {
+    "atk": 1,
+    "def": 1
+  },
+  "crustle": {
+    "def": 2
+  },
+  "cryogonal": {
+    "spd": 2
+  },
+  "cubchoo": {
+    "atk": 1
+  },
+  "cubone": {
+    "def": 1
+  },
+  "cufant": {
+    "atk": 1
+  },
+  "cursola": {
+    "spa": 2
+  },
+  "cutiefly": {
+    "spe": 1
+  },
+  "cyclizar": {
+    "spe": 2
+  },
+  "cyndaquil": {
+    "spe": 1
+  },
+  "dachsbun": {
+    "spe": 2
+  },
+  "darkrai": {
+    "spa": 2,
+    "spe": 1
+  },
+  "darmanitan": {
+    "atk": 2
+  },
+  "dartrix": {
+    "hp": 2
+  },
+  "darumaka": {
+    "atk": 1
+  },
+  "decidueye": {
+    "atk": 3
+  },
+  "dedenne": {
+    "spe": 2
+  },
+  "deerling": {
+    "spe": 1
+  },
+  "deino": {
+    "atk": 1
+  },
+  "delcatty": {
+    "hp": 1,
+    "spe": 1
+  },
+  "delibird": {
+    "spe": 1
+  },
+  "delphox": {
+    "spa": 3
+  },
+  "deoxys": {
+    "atk": 1,
+    "spa": 1,
+    "spe": 1
+  },
+  "dewgong": {
+    "spd": 2
+  },
+  "dewott": {
+    "spa": 2
+  },
+  "dewpider": {
+    "spd": 1
+  },
+  "dhelmise": {
+    "atk": 2
+  },
+  "dialga": {
+    "spa": 3
+  },
+  "diancie": {
+    "def": 1,
+    "spd": 2
+  },
+  "diggersby": {
+    "hp": 2
+  },
+  "diglett": {
+    "spe": 1
+  },
+  "dipplin": {
+    "def": 2
+  },
+  "ditto": {
+    "hp": 1
+  },
+  "dodrio": {
+    "atk": 2
+  },
+  "doduo": {
+    "atk": 1
+  },
+  "dolliv": {
+    "spa": 2
+  },
+  "dondozo": {
+    "hp": 3
+  },
+  "donphan": {
+    "atk": 1,
+    "def": 1
+  },
+  "dottler": {
+    "spd": 2
+  },
+  "doublade": {
+    "def": 2
+  },
+  "dracovish": {
+    "def": 2
+  },
+  "dracozolt": {
+    "atk": 2
+  },
+  "dragalge": {
+    "spd": 2
+  },
+  "dragapult": {
+    "spe": 3
+  },
+  "dragonair": {
+    "atk": 2
+  },
+  "dragonite": {
+    "atk": 3
+  },
+  "drakloak": {
+    "spe": 2
+  },
+  "drampa": {
+    "spa": 2
+  },
+  "drapion": {
+    "def": 2
+  },
+  "dratini": {
+    "atk": 1
+  },
+  "drednaw": {
+    "atk": 2
+  },
+  "dreepy": {
+    "spe": 1
+  },
+  "drifblim": {
+    "hp": 2
+  },
+  "drifloon": {
+    "hp": 1
+  },
+  "drilbur": {
+    "atk": 1
+  },
+  "drizzile": {
+    "spa": 2
+  },
+  "drowzee": {
+    "spd": 1
+  },
+  "druddigon": {
+    "atk": 2
+  },
+  "dubwool": {
+    "def": 2
+  },
+  "ducklett": {
+    "hp": 1
+  },
+  "dudunsparce": {
+    "hp": 2
+  },
+  "dugtrio": {
+    "spe": 2
+  },
+  "dunsparce": {
+    "hp": 1
+  },
+  "duosion": {
+    "spa": 2
+  },
+  "duraludon": {
+    "spa": 2
+  },
+  "durant": {
+    "def": 2
+  },
+  "dusclops": {
+    "def": 1,
+    "spd": 1
+  },
+  "dusknoir": {
+    "def": 1,
+    "spd": 2
+  },
+  "duskull": {
+    "spd": 1
+  },
+  "dustox": {
+    "spd": 3
+  },
+  "dwebble": {
+    "def": 1
+  },
+  "eelektrik": {
+    "atk": 2
+  },
+  "eelektross": {
+    "atk": 3
+  },
+  "eevee": {
+    "spd": 1
+  },
+  "eiscue": {
+    "def": 2
+  },
+  "ekans": {
+    "atk": 1
+  },
+  "eldegoss": {
+    "spd": 2
+  },
+  "electabuzz": {
+    "spe": 2
+  },
+  "electivire": {
+    "atk": 3
+  },
+  "electrike": {
+    "spe": 1
+  },
+  "electrode": {
+    "spe": 2
+  },
+  "elekid": {
+    "spe": 1
+  },
+  "elgyem": {
+    "spa": 1
+  },
+  "emboar": {
+    "atk": 3
+  },
+  "emolga": {
+    "spe": 2
+  },
+  "empoleon": {
+    "spa": 3
+  },
+  "enamorus": {
+    "spa": 3
+  },
+  "entei": {
+    "hp": 1,
+    "atk": 2
+  },
+  "escavalier": {
+    "atk": 2
+  },
+  "espathra": {
+    "spe": 2
+  },
+  "espeon": {
+    "spa": 2
+  },
+  "espurr": {
+    "spe": 1
+  },
+  "eternatus": {
+    "hp": 3
+  },
+  "excadrill": {
+    "atk": 2
+  },
+  "exeggcute": {
+    "def": 1
+  },
+  "exeggutor": {
+    "spa": 2
+  },
+  "exploud": {
+    "hp": 3
+  },
+  "falinks": {
+    "atk": 2,
+    "spd": 1
+  },
+  "farfetchd": {
+    "atk": 1
+  },
+  "farigiraf": {
+    "hp": 3
+  },
+  "fearow": {
+    "spe": 2
+  },
+  "feebas": {
+    "spe": 1
+  },
+  "fennekin": {
+    "spa": 1
+  },
+  "feraligatr": {
+    "atk": 2,
+    "def": 1
+  },
+  "ferroseed": {
+    "def": 1
+  },
+  "ferrothorn": {
+    "def": 2
+  },
+  "fezandipiti": {
+    "spd": 3
+  },
+  "fidough": {
+    "spe": 1
+  },
+  "finizen": {
+    "spe": 1
+  },
+  "finneon": {
+    "spe": 1
+  },
+  "flaaffy": {
+    "spa": 2
+  },
+  "flabebe": {
+    "spd": 1
+  },
+  "flamigo": {
+    "atk": 2
+  },
+  "flapple": {
+    "atk": 2
+  },
+  "flareon": {
+    "atk": 2
+  },
+  "fletchinder": {
+    "spe": 2
+  },
+  "fletchling": {
+    "spe": 1
+  },
+  "flittle": {
+    "spe": 1
+  },
+  "floatzel": {
+    "spe": 2
+  },
+  "floette": {
+    "spd": 2
+  },
+  "floragato": {
+    "spe": 2
+  },
+  "florges": {
+    "spd": 3
+  },
+  "fluttermane": {
+    "spa": 1,
+    "spd": 1,
+    "spe": 1
+  },
+  "flygon": {
+    "atk": 1,
+    "spe": 2
+  },
+  "fomantis": {
+    "atk": 1
+  },
+  "foongus": {
+    "hp": 1
+  },
+  "forretress": {
+    "def": 2
+  },
+  "fraxure": {
+    "atk": 2
+  },
+  "frigibax": {
+    "atk": 1
+  },
+  "frillish": {
+    "spd": 1
+  },
+  "froakie": {
+    "spe": 1
+  },
+  "frogadier": {
+    "spe": 2
+  },
+  "froslass": {
+    "spe": 2
+  },
+  "frosmoth": {
+    "spa": 2
+  },
+  "fuecoco": {
+    "hp": 1
+  },
+  "furfrou": {
+    "spe": 1
+  },
+  "furret": {
+    "spe": 2
+  },
+  "gabite": {
+    "atk": 2
+  },
+  "gallade": {
+    "atk": 3
+  },
+  "galvantula": {
+    "spe": 2
+  },
+  "garbodor": {
+    "atk": 2
+  },
+  "garchomp": {
+    "atk": 3
+  },
+  "gardevoir": {
+    "spa": 3
+  },
+  "garganacl": {
+    "def": 3
+  },
+  "gastly": {
+    "spa": 1
+  },
+  "gastrodon": {
+    "hp": 2
+  },
+  "genesect": {
+    "atk": 1,
+    "spa": 1,
+    "spe": 1
+  },
+  "gengar": {
+    "spa": 3
+  },
+  "geodude": {
+    "def": 1
+  },
+  "gholdengo": {
+    "spa": 2
+  },
+  "gible": {
+    "atk": 1
+  },
+  "gigalith": {
+    "atk": 3
+  },
+  "gimmighoul": {
+    "spa": 1
+  },
+  "girafarig": {
+    "spa": 2
+  },
+  "giratina": {
+    "hp": 3
+  },
+  "glaceon": {
+    "spa": 2
+  },
+  "glalie": {
+    "hp": 2
+  },
+  "glameow": {
+    "spe": 1
+  },
+  "glastrier": {
+    "atk": 3
+  },
+  "gligar": {
+    "def": 1
+  },
+  "glimmet": {
+    "spa": 1
+  },
+  "glimmora": {
+    "spa": 2
+  },
+  "gliscor": {
+    "def": 2
+  },
+  "gloom": {
+    "spa": 2
+  },
+  "gogoat": {
+    "hp": 2
+  },
+  "golbat": {
+    "spe": 2
+  },
+  "goldeen": {
+    "atk": 1
+  },
+  "golduck": {
+    "spa": 2
+  },
+  "golem": {
+    "def": 3
+  },
+  "golett": {
+    "atk": 1
+  },
+  "golisopod": {
+    "def": 2
+  },
+  "golurk": {
+    "atk": 2
+  },
+  "goodra": {
+    "spd": 3
+  },
+  "goomy": {
+    "spd": 1
+  },
+  "gorebyss": {
+    "spa": 2
+  },
+  "gossifleur": {
+    "spd": 1
+  },
+  "gothita": {
+    "spd": 1
+  },
+  "gothitelle": {
+    "spd": 3
+  },
+  "gothorita": {
+    "spd": 2
+  },
+  "gougingfire": {
+    "def": 3
+  },
+  "gourgeist": {
+    "def": 2
+  },
+  "grafaiai": {
+    "spe": 2
+  },
+  "granbull": {
+    "atk": 2
+  },
+  "grapploct": {
+    "atk": 2
+  },
+  "graveler": {
+    "def": 2
+  },
+  "greattusk": {
+    "atk": 3
+  },
+  "greavard": {
+    "atk": 1
+  },
+  "greedent": {
+    "hp": 2
+  },
+  "greninja": {
+    "spe": 3
+  },
+  "grimer": {
+    "hp": 1
+  },
+  "grimmsnarl": {
+    "atk": 3
+  },
+  "grookey": {
+    "atk": 1
+  },
+  "grotle": {
+    "atk": 1,
+    "def": 1
+  },
+  "groudon": {
+    "atk": 3
+  },
+  "grovyle": {
+    "spe": 2
+  },
+  "growlithe": {
+    "atk": 1
+  },
+  "grubbin": {
+    "atk": 1
+  },
+  "grumpig": {
+    "spd": 2
+  },
+  "gulpin": {
+    "hp": 1
+  },
+  "gumshoos": {
+    "atk": 2
+  },
+  "gurdurr": {
+    "atk": 2
+  },
+  "guzzlord": {
+    "hp": 3
+  },
+  "gyarados": {
+    "atk": 2
+  },
+  "hakamoo": {
+    "def": 2
+  },
+  "happiny": {
+    "hp": 1
+  },
+  "hariyama": {
+    "hp": 2
+  },
+  "hatenna": {
+    "spa": 1
+  },
+  "hatterene": {
+    "spa": 3
+  },
+  "hattrem": {
+    "spa": 2
+  },
+  "haunter": {
+    "spa": 2
+  },
+  "hawlucha": {
+    "atk": 2
+  },
+  "haxorus": {
+    "atk": 3
+  },
+  "heatmor": {
+    "spa": 2
+  },
+  "heatran": {
+    "spa": 3
+  },
+  "heliolisk": {
+    "spa": 1,
+    "spe": 1
+  },
+  "helioptile": {
+    "spe": 1
+  },
+  "heracross": {
+    "atk": 2
+  },
+  "herdier": {
+    "atk": 2
+  },
+  "hippopotas": {
+    "def": 1
+  },
+  "hippowdon": {
+    "def": 2
+  },
+  "hitmonchan": {
+    "spd": 2
+  },
+  "hitmonlee": {
+    "atk": 2
+  },
+  "hitmontop": {
+    "spd": 2
+  },
+  "honchkrow": {
+    "atk": 2
+  },
+  "honedge": {
+    "def": 1
+  },
+  "hooh": {
+    "spd": 3
+  },
+  "hoopa": {
+    "spa": 3
+  },
+  "hoothoot": {
+    "hp": 1
+  },
+  "hoppip": {
+    "spd": 1
+  },
+  "horsea": {
+    "spa": 1
+  },
+  "houndoom": {
+    "spa": 2
+  },
+  "houndour": {
+    "spa": 1
+  },
+  "houndstone": {
+    "atk": 2
+  },
+  "huntail": {
+    "atk": 1,
+    "def": 1
+  },
+  "hydrapple": {
+    "spa": 3
+  },
+  "hydreigon": {
+    "spa": 3
+  },
+  "hypno": {
+    "spd": 2
+  },
+  "igglybuff": {
+    "hp": 1
+  },
+  "illumise": {
+    "spe": 1
+  },
+  "impidimp": {
+    "spa": 1
+  },
+  "incineroar": {
+    "atk": 3
+  },
+  "indeedee": {
+    "spa": 2
+  },
+  "infernape": {
+    "atk": 1,
+    "spa": 1,
+    "spe": 1
+  },
+  "inkay": {
+    "atk": 1
+  },
+  "inteleon": {
+    "spe": 3
+  },
+  "ironboulder": {
+    "spe": 3
+  },
+  "ironbundle": {
+    "spe": 3
+  },
+  "ironcrown": {
+    "spa": 3
+  },
+  "ironhands": {
+    "atk": 3
+  },
+  "ironjugulis": {
+    "spa": 3
+  },
+  "ironleaves": {
+    "atk": 3
+  },
+  "ironmoth": {
+    "spa": 3
+  },
+  "ironthorns": {
+    "atk": 3
+  },
+  "irontreads": {
+    "def": 3
+  },
+  "ironvaliant": {
+    "atk": 3
+  },
+  "ivysaur": {
+    "spa": 1,
+    "spd": 1
+  },
+  "jangmoo": {
+    "def": 1
+  },
+  "jellicent": {
+    "spd": 2
+  },
+  "jigglypuff": {
+    "hp": 2
+  },
+  "jirachi": {
+    "hp": 3
+  },
+  "jolteon": {
+    "spe": 2
+  },
+  "joltik": {
+    "spe": 1
+  },
+  "jumpluff": {
+    "spe": 3
+  },
+  "jynx": {
+    "spa": 2
+  },
+  "kabuto": {
+    "def": 1
+  },
+  "kabutops": {
+    "atk": 2
+  },
+  "kadabra": {
+    "spa": 2
+  },
+  "kakuna": {
+    "def": 2
+  },
+  "kangaskhan": {
+    "hp": 2
+  },
+  "karrablast": {
+    "atk": 1
+  },
+  "kartana": {
+    "atk": 3
+  },
+  "kecleon": {
+    "spd": 1
+  },
+  "keldeo": {
+    "spa": 3
+  },
+  "kilowattrel": {
+    "spe": 2
+  },
+  "kingambit": {
+    "atk": 3
+  },
+  "kingdra": {
+    "atk": 1,
+    "spa": 1,
+    "spd": 1
+  },
+  "kingler": {
+    "atk": 2
+  },
+  "kirlia": {
+    "spa": 2
+  },
+  "klang": {
+    "def": 2
+  },
+  "klawf": {
+    "def": 2
+  },
+  "kleavor": {
+    "atk": 3
+  },
+  "klefki": {
+    "def": 1
+  },
+  "klink": {
+    "def": 1
+  },
+  "klinklang": {
+    "def": 3
+  },
+  "koffing": {
+    "def": 1
+  },
+  "komala": {
+    "atk": 2
+  },
+  "kommoo": {
+    "def": 3
+  },
+  "koraidon": {
+    "atk": 3
+  },
+  "krabby": {
+    "atk": 1
+  },
+  "kricketot": {
+    "def": 1
+  },
+  "kricketune": {
+    "atk": 2
+  },
+  "krokorok": {
+    "atk": 2
+  },
+  "krookodile": {
+    "atk": 3
+  },
+  "kubfu": {
+    "atk": 1
+  },
+  "kyogre": {
+    "spa": 3
+  },
+  "kyurem": {
+    "hp": 1,
+    "atk": 1,
+    "spa": 1
+  },
+  "lairon": {
+    "def": 2
+  },
+  "lampent": {
+    "spa": 2
+  },
+  "landorus": {
+    "spa": 3
+  },
+  "lanturn": {
+    "hp": 2
+  },
+  "lapras": {
+    "hp": 2
+  },
+  "larvesta": {
+    "atk": 1
+  },
+  "larvitar": {
+    "atk": 1
+  },
+  "latias": {
+    "spd": 3
+  },
+  "latios": {
+    "spa": 3
+  },
+  "leafeon": {
+    "def": 2
+  },
+  "leavanny": {
+    "atk": 3
+  },
+  "lechonk": {
+    "hp": 1
+  },
+  "ledian": {
+    "spd": 2
+  },
+  "ledyba": {
+    "spd": 1
+  },
+  "lickilicky": {
+    "hp": 3
+  },
+  "lickitung": {
+    "hp": 2
+  },
+  "liepard": {
+    "spe": 2
+  },
+  "lileep": {
+    "spd": 1
+  },
+  "lilligant": {
+    "spa": 2
+  },
+  "lillipup": {
+    "atk": 1
+  },
+  "linoone": {
+    "spe": 2
+  },
+  "litleo": {
+    "spa": 1
+  },
+  "litten": {
+    "spe": 1
+  },
+  "litwick": {
+    "spa": 1
+  },
+  "lokix": {
+    "atk": 2
+  },
+  "lombre": {
+    "spd": 2
+  },
+  "lopunny": {
+    "spe": 2
+  },
+  "lotad": {
+    "spd": 1
+  },
+  "loudred": {
+    "hp": 2
+  },
+  "lucario": {
+    "atk": 1,
+    "spa": 1
+  },
+  "ludicolo": {
+    "spd": 3
+  },
+  "lugia": {
+    "spd": 3
+  },
+  "lumineon": {
+    "spe": 2
+  },
+  "lunala": {
+    "spa": 3
+  },
+  "lunatone": {
+    "spa": 2
+  },
+  "lurantis": {
+    "atk": 2
+  },
+  "luvdisc": {
+    "spe": 1
+  },
+  "luxio": {
+    "atk": 2
+  },
+  "luxray": {
+    "atk": 3
+  },
+  "lycanroc": {
+    "atk": 2
+  },
+  "mabosstiff": {
+    "atk": 2
+  },
+  "machamp": {
+    "atk": 3
+  },
+  "machoke": {
+    "atk": 2
+  },
+  "machop": {
+    "atk": 1
+  },
+  "magby": {
+    "spe": 1
+  },
+  "magcargo": {
+    "def": 2
+  },
+  "magearna": {
+    "spa": 3
+  },
+  "magikarp": {
+    "spe": 1
+  },
+  "magmar": {
+    "spa": 2
+  },
+  "magmortar": {
+    "spa": 3
+  },
+  "magnemite": {
+    "spa": 1
+  },
+  "magneton": {
+    "spa": 2
+  },
+  "magnezone": {
+    "spa": 3
+  },
+  "makuhita": {
+    "hp": 1
+  },
+  "malamar": {
+    "atk": 2
+  },
+  "mamoswine": {
+    "atk": 3
+  },
+  "manaphy": {
+    "hp": 3
+  },
+  "mandibuzz": {
+    "spa": 2
+  },
+  "manectric": {
+    "spe": 2
+  },
+  "mankey": {
+    "atk": 1
+  },
+  "mantine": {
+    "spd": 2
+  },
+  "mantyke": {
+    "spd": 1
+  },
+  "maractus": {
+    "spa": 2
+  },
+  "mareanie": {
+    "def": 1
+  },
+  "mareep": {
+    "spa": 1
+  },
+  "marill": {
+    "hp": 2
+  },
+  "marowak": {
+    "def": 2
+  },
+  "marshadow": {
+    "atk": 2,
+    "spe": 1
+  },
+  "marshtomp": {
+    "atk": 2
+  },
+  "maschiff": {
+    "atk": 1
+  },
+  "masquerain": {
+    "spa": 1,
+    "spd": 1
+  },
+  "maushold": {
+    "spe": 2
+  },
+  "mawile": {
+    "atk": 1,
+    "def": 1
+  },
+  "medicham": {
+    "spe": 2
+  },
+  "meditite": {
+    "spe": 1
+  },
+  "meganium": {
+    "def": 1,
+    "spd": 2
+  },
+  "melmetal": {
+    "atk": 3
+  },
+  "meloetta": {
+    "spa": 1,
+    "spd": 1,
+    "spe": 1
+  },
+  "meltan": {
+    "atk": 1
+  },
+  "meowscarada": {
+    "spe": 3
+  },
+  "meowstic": {
+    "spe": 2
+  },
+  "meowth": {
+    "spe": 1
+  },
+  "mesprit": {
+    "atk": 1,
+    "spa": 1,
+    "spd": 1
+  },
+  "metagross": {
+    "def": 3
+  },
+  "metang": {
+    "def": 2
+  },
+  "metapod": {
+    "def": 2
+  },
+  "mew": {
+    "hp": 3
+  },
+  "mewtwo": {
+    "spa": 3
+  },
+  "mienfoo": {
+    "atk": 1
+  },
+  "mienshao": {
+    "atk": 2
+  },
+  "mightyena": {
+    "atk": 2
+  },
+  "milcery": {
+    "spd": 1
+  },
+  "milotic": {
+    "spd": 2
+  },
+  "miltank": {
+    "def": 2
+  },
+  "mimejr": {
+    "spd": 1
+  },
+  "mimikyu": {
+    "spd": 2
+  },
+  "minccino": {
+    "spe": 1
+  },
+  "minior": {
+    "atk": 1,
+    "spa": 1
+  },
+  "minun": {
+    "spe": 1
+  },
+  "miraidon": {
+    "spa": 3
+  },
+  "misdreavus": {
+    "spd": 1
+  },
+  "mismagius": {
+    "spa": 1,
+    "spd": 1
+  },
+  "moltres": {
+    "spa": 3
+  },
+  "monferno": {
+    "spa": 1,
+    "spe": 1
+  },
+  "morelull": {
+    "spd": 1
+  },
+  "morgrem": {
+    "spa": 2
+  },
+  "morpeko": {
+    "spe": 2
+  },
+  "mothim": {
+    "atk": 1,
+    "spa": 1
+  },
+  "mrmime": {
+    "spd": 2
+  },
+  "mrrime": {
+    "spa": 3
+  },
+  "mudbray": {
+    "atk": 1
+  },
+  "mudkip": {
+    "atk": 1
+  },
+  "mudsdale": {
+    "atk": 2
+  },
+  "muk": {
+    "hp": 1,
+    "atk": 1
+  },
+  "munchlax": {
+    "hp": 1
+  },
+  "munkidori": {
+    "spa": 3
+  },
+  "munna": {
+    "hp": 1
+  },
+  "murkrow": {
+    "spe": 1
+  },
+  "musharna": {
+    "hp": 2
+  },
+  "nacli": {
+    "def": 1
+  },
+  "naclstack": {
+    "def": 2
+  },
+  "naganadel": {
+    "spa": 3
+  },
+  "natu": {
+    "spa": 1
+  },
+  "necrozma": {
+    "atk": 1,
+    "spa": 2
+  },
+  "nickit": {
+    "spd": 1
+  },
+  "nidoking": {
+    "atk": 3
+  },
+  "nidoqueen": {
+    "hp": 3
+  },
+  "nidoranf": {
+    "hp": 1
+  },
+  "nidoranm": {
+    "atk": 1
+  },
+  "nidorina": {
+    "hp": 2
+  },
+  "nidorino": {
+    "atk": 2
+  },
+  "nihilego": {
+    "spd": 3
+  },
+  "nincada": {
+    "def": 1
+  },
+  "ninetales": {
+    "spd": 1,
+    "spe": 1
+  },
+  "ninjask": {
+    "spe": 2
+  },
+  "noctowl": {
+    "hp": 2
+  },
+  "noibat": {
+    "spe": 1
+  },
+  "noivern": {
+    "spe": 2
+  },
+  "nosepass": {
+    "def": 1
+  },
+  "numel": {
+    "spa": 1
+  },
+  "nuzleaf": {
+    "atk": 2
+  },
+  "nymble": {
+    "atk": 1
+  },
+  "obstagoon": {
+    "def": 3
+  },
+  "octillery": {
+    "atk": 1,
+    "spa": 1
+  },
+  "oddish": {
+    "spa": 1
+  },
+  "ogerpon": {
+    "atk": 3
+  },
+  "oinkologne": {
+    "hp": 2
+  },
+  "okidogi": {
+    "atk": 3
+  },
+  "omanyte": {
+    "def": 1
+  },
+  "omastar": {
+    "def": 2
+  },
+  "onix": {
+    "def": 1
+  },
+  "oranguru": {
+    "spd": 2
+  },
+  "orbeetle": {
+    "spd": 3
+  },
+  "oricorio": {
+    "spa": 2
+  },
+  "orthworm": {
+    "def": 2
+  },
+  "oshawott": {
+    "spa": 1
+  },
+  "overqwil": {
+    "atk": 2
+  },
+  "pachirisu": {
+    "spe": 1
+  },
+  "palafin": {
+    "hp": 2
+  },
+  "palkia": {
+    "spa": 3
+  },
+  "palossand": {
+    "def": 2
+  },
+  "palpitoad": {
+    "hp": 2
+  },
+  "pancham": {
+    "atk": 1
+  },
+  "pangoro": {
+    "atk": 2
+  },
+  "panpour": {
+    "spe": 1
+  },
+  "pansage": {
+    "spe": 1
+  },
+  "pansear": {
+    "spe": 1
+  },
+  "paras": {
+    "atk": 1
+  },
+  "parasect": {
+    "atk": 2,
+    "def": 1
+  },
+  "passimian": {
+    "atk": 2
+  },
+  "patrat": {
+    "atk": 1
+  },
+  "pawmi": {
+    "spe": 1
+  },
+  "pawmo": {
+    "spe": 2
+  },
+  "pawmot": {
+    "atk": 3
+  },
+  "pawniard": {
+    "atk": 1
+  },
+  "pecharunt": {
+    "def": 3
+  },
+  "pelipper": {
+    "def": 2
+  },
+  "perrserker": {
+    "atk": 2
+  },
+  "persian": {
+    "spe": 2
+  },
+  "petilil": {
+    "spa": 1
+  },
+  "phanpy": {
+    "hp": 1
+  },
+  "phantump": {
+    "atk": 1
+  },
+  "pheromosa": {
+    "spe": 3
+  },
+  "phione": {
+    "hp": 1
+  },
+  "pichu": {
+    "spe": 1
+  },
+  "pidgeot": {
+    "spe": 3
+  },
+  "pidgeotto": {
+    "spe": 2
+  },
+  "pidgey": {
+    "spe": 1
+  },
+  "pidove": {
+    "atk": 1
+  },
+  "pignite": {
+    "atk": 2
+  },
+  "pikachu": {
+    "spe": 2
+  },
+  "pikipek": {
+    "atk": 1
+  },
+  "piloswine": {
+    "hp": 1,
+    "atk": 1
+  },
+  "pincurchin": {
+    "atk": 2
+  },
+  "pineco": {
+    "def": 1
+  },
+  "pinsir": {
+    "atk": 2
+  },
+  "piplup": {
+    "spa": 1
+  },
+  "plusle": {
+    "spe": 1
+  },
+  "poipole": {
+    "spe": 1
+  },
+  "politoed": {
+    "spd": 3
+  },
+  "poliwag": {
+    "spe": 1
+  },
+  "poliwhirl": {
+    "spe": 2
+  },
+  "poliwrath": {
+    "def": 3
+  },
+  "poltchageist": {
+    "spa": 1
+  },
+  "polteageist": {
+    "spa": 2
+  },
+  "ponyta": {
+    "spe": 1
+  },
+  "poochyena": {
+    "atk": 1
+  },
+  "popplio": {
+    "spa": 1
+  },
+  "porygon": {
+    "spa": 1
+  },
+  "porygon2": {
+    "spa": 2
+  },
+  "porygonz": {
+    "spa": 3
+  },
+  "primarina": {
+    "spa": 3
+  },
+  "primeape": {
+    "atk": 2
+  },
+  "prinplup": {
+    "spa": 2
+  },
+  "probopass": {
+    "def": 1,
+    "spd": 2
+  },
+  "psyduck": {
+    "spa": 1
+  },
+  "pumpkaboo": {
+    "def": 1
+  },
+  "pupitar": {
+    "atk": 2
+  },
+  "purrloin": {
+    "spe": 1
+  },
+  "purugly": {
+    "spe": 2
+  },
+  "pyroar": {
+    "spa": 2
+  },
+  "pyukumuku": {
+    "spd": 2
+  },
+  "quagsire": {
+    "hp": 2
+  },
+  "quaquaval": {
+    "atk": 3
+  },
+  "quaxly": {
+    "atk": 1
+  },
+  "quaxwell": {
+    "atk": 2
+  },
+  "quilava": {
+    "spa": 1,
+    "spe": 1
+  },
+  "quilladin": {
+    "def": 2
+  },
+  "qwilfish": {
+    "atk": 1
+  },
+  "raboot": {
+    "spe": 2
+  },
+  "rabsca": {
+    "spa": 2
+  },
+  "ragingbolt": {
+    "spa": 3
+  },
+  "raichu": {
+    "spe": 3
+  },
+  "raikou": {
+    "spa": 1,
+    "spe": 2
+  },
+  "ralts": {
+    "spa": 1
+  },
+  "rampardos": {
+    "atk": 2
+  },
+  "rapidash": {
+    "spe": 2
+  },
+  "raticate": {
+    "spe": 2
+  },
+  "rattata": {
+    "spe": 1
+  },
+  "rayquaza": {
+    "atk": 2,
+    "spa": 1
+  },
+  "regice": {
+    "spd": 3
+  },
+  "regidrago": {
+    "hp": 3
+  },
+  "regieleki": {
+    "spe": 3
+  },
+  "regigigas": {
+    "atk": 3
+  },
+  "regirock": {
+    "def": 3
+  },
+  "registeel": {
+    "def": 2,
+    "spd": 1
+  },
+  "relicanth": {
+    "hp": 1,
+    "def": 1
+  },
+  "rellor": {
+    "def": 1
+  },
+  "remoraid": {
+    "spa": 1
+  },
+  "reshiram": {
+    "spa": 3
+  },
+  "reuniclus": {
+    "spa": 3
+  },
+  "revavroom": {
+    "atk": 2
+  },
+  "rhydon": {
+    "atk": 2
+  },
+  "rhyhorn": {
+    "def": 1
+  },
+  "rhyperior": {
+    "atk": 3
+  },
+  "ribombee": {
+    "spe": 2
+  },
+  "rillaboom": {
+    "atk": 3
+  },
+  "riolu": {
+    "atk": 1
+  },
+  "roaringmoon": {
+    "atk": 3
+  },
+  "rockruff": {
+    "atk": 1
+  },
+  "roggenrola": {
+    "def": 1
+  },
+  "rolycoly": {
+    "def": 1
+  },
+  "rookidee": {
+    "spe": 1
+  },
+  "roselia": {
+    "spa": 2
+  },
+  "roserade": {
+    "spa": 3
+  },
+  "rotom": {
+    "spa": 1,
+    "spe": 1
+  },
+  "rowlet": {
+    "hp": 1
+  },
+  "rufflet": {
+    "atk": 1
+  },
+  "runerigus": {
+    "def": 2
+  },
+  "sableye": {
+    "atk": 1,
+    "def": 1
+  },
+  "salamence": {
+    "atk": 3
+  },
+  "salandit": {
+    "spe": 1
+  },
+  "salazzle": {
+    "spe": 2
+  },
+  "samurott": {
+    "spa": 3
+  },
+  "sandaconda": {
+    "def": 2
+  },
+  "sandile": {
+    "atk": 1
+  },
+  "sandshrew": {
+    "def": 1
+  },
+  "sandslash": {
+    "def": 2
+  },
+  "sandygast": {
+    "def": 1
+  },
+  "sandyshocks": {
+    "spa": 3
+  },
+  "sawk": {
+    "atk": 2
+  },
+  "sawsbuck": {
+    "atk": 2
+  },
+  "scatterbug": {
+    "def": 1
+  },
+  "sceptile": {
+    "spe": 3
+  },
+  "scizor": {
+    "atk": 2
+  },
+  "scolipede": {
+    "spe": 3
+  },
+  "scorbunny": {
+    "spe": 1
+  },
+  "scovillain": {
+    "atk": 2
+  },
+  "scrafty": {
+    "def": 1,
+    "spd": 1
+  },
+  "scraggy": {
+    "atk": 1
+  },
+  "screamtail": {
+    "hp": 3
+  },
+  "scyther": {
+    "atk": 1
+  },
+  "seadra": {
+    "def": 1,
+    "spa": 1
+  },
+  "seaking": {
+    "atk": 2
+  },
+  "sealeo": {
+    "hp": 2
+  },
+  "seedot": {
+    "def": 1
+  },
+  "seel": {
+    "spd": 1
+  },
+  "seismitoad": {
+    "hp": 3
+  },
+  "sentret": {
+    "atk": 1
+  },
+  "serperior": {
+    "spe": 3
+  },
+  "servine": {
+    "spe": 2
+  },
+  "seviper": {
+    "atk": 1,
+    "spa": 1
+  },
+  "sewaddle": {
+    "def": 1
+  },
+  "sharpedo": {
+    "atk": 2
+  },
+  "shaymin": {
+    "hp": 3
+  },
+  "shedinja": {
+    "hp": 2
+  },
+  "shelgon": {
+    "def": 2
+  },
+  "shellder": {
+    "def": 1
+  },
+  "shellos": {
+    "hp": 1
+  },
+  "shelmet": {
+    "def": 1
+  },
+  "shieldon": {
+    "def": 1
+  },
+  "shiftry": {
+    "atk": 3
+  },
+  "shiinotic": {
+    "spd": 2
+  },
+  "shinx": {
+    "atk": 1
+  },
+  "shroodle": {
+    "spe": 1
+  },
+  "shroomish": {
+    "hp": 1
+  },
+  "shuckle": {
+    "def": 1,
+    "spd": 1
+  },
+  "shuppet": {
+    "atk": 1
+  },
+  "sigilyph": {
+    "spa": 2
+  },
+  "silcoon": {
+    "def": 2
+  },
+  "silicobra": {
+    "def": 1
+  },
+  "silvally": {
+    "hp": 3
+  },
+  "simipour": {
+    "spe": 2
+  },
+  "simisage": {
+    "spe": 2
+  },
+  "simisear": {
+    "spe": 2
+  },
+  "sinistcha": {
+    "spa": 2
+  },
+  "sinistea": {
+    "spa": 1
+  },
+  "sirfetchd": {
+    "atk": 2
+  },
+  "sizzlipede": {
+    "atk": 1
+  },
+  "skarmory": {
+    "def": 2
+  },
+  "skeledirge": {
+    "spa": 3
+  },
+  "skiddo": {
+    "hp": 1
+  },
+  "skiploom": {
+    "spe": 2
+  },
+  "skitty": {
+    "spe": 1
+  },
+  "skorupi": {
+    "def": 1
+  },
+  "skrelp": {
+    "spd": 1
+  },
+  "skuntank": {
+    "hp": 2
+  },
+  "skwovet": {
+    "hp": 1
+  },
+  "slaking": {
+    "hp": 3
+  },
+  "slakoth": {
+    "hp": 1
+  },
+  "sliggoo": {
+    "spd": 2
+  },
+  "slitherwing": {
+    "atk": 3
+  },
+  "slowbro": {
+    "def": 2
+  },
+  "slowking": {
+    "spd": 2
+  },
+  "slowpoke": {
+    "hp": 1
+  },
+  "slugma": {
+    "spa": 1
+  },
+  "slurpuff": {
+    "def": 2
+  },
+  "smeargle": {
+    "spe": 1
+  },
+  "smoliv": {
+    "spa": 1
+  },
+  "smoochum": {
+    "spa": 1
+  },
+  "sneasel": {
+    "spe": 1
+  },
+  "sneasler": {
+    "atk": 2
+  },
+  "snivy": {
+    "spe": 1
+  },
+  "snom": {
+    "spa": 1
+  },
+  "snorlax": {
+    "hp": 2
+  },
+  "snorunt": {
+    "hp": 1
+  },
+  "snover": {
+    "atk": 1
+  },
+  "snubbull": {
+    "atk": 1
+  },
+  "sobble": {
+    "spd": 1,
+    "spe": 1
+  },
+  "solgaleo": {
+    "atk": 3
+  },
+  "solosis": {
+    "spa": 1
+  },
+  "solrock": {
+    "atk": 2
+  },
+  "spearow": {
+    "spe": 1
+  },
+  "spectrier": {
+    "spa": 3
+  },
+  "spewpa": {
+    "def": 2
+  },
+  "spheal": {
+    "hp": 1
+  },
+  "spidops": {
+    "def": 2
+  },
+  "spinarak": {
+    "atk": 1
+  },
+  "spinda": {
+    "spa": 1
+  },
+  "spiritomb": {
+    "def": 1,
+    "spd": 1
+  },
+  "spoink": {
+    "spd": 1
+  },
+  "sprigatito": {
+    "spe": 1
+  },
+  "spritzee": {
+    "hp": 1
+  },
+  "squawkabilly": {
+    "atk": 1
+  },
+  "squirtle": {
+    "def": 1
+  },
+  "stakataka": {
+    "def": 3
+  },
+  "stantler": {
+    "atk": 1
+  },
+  "staraptor": {
+    "atk": 3
+  },
+  "staravia": {
+    "spe": 2
+  },
+  "starly": {
+    "spe": 1
+  },
+  "starmie": {
+    "spe": 2
+  },
+  "staryu": {
+    "spe": 1
+  },
+  "steelix": {
+    "def": 2
+  },
+  "steenee": {
+    "spe": 2
+  },
+  "stonjourner": {
+    "def": 2
+  },
+  "stoutland": {
+    "atk": 3
+  },
+  "stufful": {
+    "atk": 1
+  },
+  "stunfisk": {
+    "hp": 2
+  },
+  "stunky": {
+    "spe": 1
+  },
+  "sudowoodo": {
+    "def": 2
+  },
+  "suicune": {
+    "def": 1,
+    "spd": 2
+  },
+  "sunflora": {
+    "spa": 2
+  },
+  "sunkern": {
+    "spa": 1
+  },
+  "surskit": {
+    "spe": 1
+  },
+  "swablu": {
+    "spd": 1
+  },
+  "swadloon": {
+    "def": 2
+  },
+  "swalot": {
+    "hp": 2
+  },
+  "swampert": {
+    "atk": 3
+  },
+  "swanna": {
+    "spe": 2
+  },
+  "swellow": {
+    "spe": 2
+  },
+  "swinub": {
+    "atk": 1
+  },
+  "swirlix": {
+    "def": 1
+  },
+  "swoobat": {
+    "spe": 2
+  },
+  "sylveon": {
+    "spd": 2
+  },
+  "tadbulb": {
+    "hp": 1
+  },
+  "taillow": {
+    "spe": 1
+  },
+  "talonflame": {
+    "spe": 3
+  },
+  "tandemaus": {
+    "spe": 1
+  },
+  "tangela": {
+    "def": 1
+  },
+  "tangrowth": {
+    "def": 2
+  },
+  "tapubulu": {
+    "atk": 3
+  },
+  "tapufini": {
+    "spd": 3
+  },
+  "tapukoko": {
+    "spe": 3
+  },
+  "tapulele": {
+    "spa": 3
+  },
+  "tarountula": {
+    "def": 1
+  },
+  "tatsugiri": {
+    "spa": 2
+  },
+  "tauros": {
+    "atk": 1,
+    "spe": 1
+  },
+  "teddiursa": {
+    "atk": 1
+  },
+  "tentacool": {
+    "spd": 1
+  },
+  "tentacruel": {
+    "spd": 2
+  },
+  "tepig": {
+    "hp": 1
+  },
+  "terapagos": {
+    "def": 1
+  },
+  "terrakion": {
+    "atk": 3
+  },
+  "thievul": {
+    "spd": 2
+  },
+  "throh": {
+    "hp": 2
+  },
+  "thundurus": {
+    "atk": 3
+  },
+  "thwackey": {
+    "atk": 2
+  },
+  "timburr": {
+    "atk": 1
+  },
+  "tinglu": {
+    "def": 3
+  },
+  "tinkatink": {
+    "spd": 1
+  },
+  "tinkaton": {
+    "spd": 3
+  },
+  "tinkatuff": {
+    "spd": 2
+  },
+  "tirtouga": {
+    "def": 1
+  },
+  "toedscool": {
+    "spd": 1
+  },
+  "toedscruel": {
+    "spd": 2
+  },
+  "togedemaru": {
+    "atk": 2
+  },
+  "togekiss": {
+    "spa": 2,
+    "spd": 1
+  },
+  "togepi": {
+    "spd": 1
+  },
+  "togetic": {
+    "spd": 2
+  },
+  "torchic": {
+    "spa": 1
+  },
+  "torkoal": {
+    "def": 2
+  },
+  "tornadus": {
+    "atk": 3
+  },
+  "torracat": {
+    "spe": 2
+  },
+  "torterra": {
+    "atk": 2,
+    "def": 1
+  },
+  "totodile": {
+    "atk": 1
+  },
+  "toucannon": {
+    "atk": 3
+  },
+  "toxapex": {
+    "def": 2
+  },
+  "toxel": {
+    "spa": 1
+  },
+  "toxicroak": {
+    "atk": 2
+  },
+  "toxtricity": {
+    "spa": 2
+  },
+  "tranquill": {
+    "atk": 2
+  },
+  "trapinch": {
+    "atk": 1
+  },
+  "treecko": {
+    "spe": 1
+  },
+  "trevenant": {
+    "atk": 2
+  },
+  "tropius": {
+    "hp": 2
+  },
+  "trubbish": {
+    "spe": 1
+  },
+  "trumbeak": {
+    "atk": 2
+  },
+  "tsareena": {
+    "atk": 3
+  },
+  "turtonator": {
+    "def": 2
+  },
+  "turtwig": {
+    "atk": 1
+  },
+  "tympole": {
+    "spe": 1
+  },
+  "tynamo": {
+    "spe": 1
+  },
+  "typenull": {
+    "hp": 2
+  },
+  "typhlosion": {
+    "spa": 3
+  },
+  "tyranitar": {
+    "atk": 3
+  },
+  "tyrantrum": {
+    "atk": 2
+  },
+  "tyrogue": {
+    "atk": 1
+  },
+  "tyrunt": {
+    "atk": 1
+  },
+  "umbreon": {
+    "spd": 2
+  },
+  "unfezant": {
+    "atk": 3
+  },
+  "unown": {
+    "atk": 1,
+    "spa": 1
+  },
+  "ursaluna": {
+    "atk": 3
+  },
+  "ursaring": {
+    "atk": 2
+  },
+  "urshifu": {
+    "atk": 3
+  },
+  "uxie": {
+    "def": 2,
+    "spd": 1
+  },
+  "vanillish": {
+    "spa": 2
+  },
+  "vanillite": {
+    "spa": 1
+  },
+  "vanilluxe": {
+    "spa": 3
+  },
+  "vaporeon": {
+    "hp": 2
+  },
+  "varoom": {
+    "atk": 1
+  },
+  "veluza": {
+    "atk": 2
+  },
+  "venipede": {
+    "def": 1
+  },
+  "venomoth": {
+    "spa": 1,
+    "spe": 1
+  },
+  "venonat": {
+    "spd": 1
+  },
+  "venusaur": {
+    "spa": 2,
+    "spd": 1
+  },
+  "vespiquen": {
+    "def": 1,
+    "spd": 1
+  },
+  "vibrava": {
+    "atk": 1,
+    "spe": 1
+  },
+  "victini": {
+    "hp": 3
+  },
+  "victreebel": {
+    "atk": 3
+  },
+  "vigoroth": {
+    "spe": 2
+  },
+  "vikavolt": {
+    "spa": 3
+  },
+  "vileplume": {
+    "spa": 3
+  },
+  "virizion": {
+    "spd": 3
+  },
+  "vivillon": {
+    "hp": 1,
+    "spa": 1,
+    "spe": 1
+  },
+  "volbeat": {
+    "spe": 1
+  },
+  "volcanion": {
+    "spa": 3
+  },
+  "volcarona": {
+    "spa": 3
+  },
+  "voltorb": {
+    "spe": 1
+  },
+  "vullaby": {
+    "def": 1
+  },
+  "vulpix": {
+    "spe": 1
+  },
+  "wailmer": {
+    "hp": 1
+  },
+  "wailord": {
+    "hp": 2
+  },
+  "walkingwake": {
+    "spa": 3
+  },
+  "walrein": {
+    "hp": 3
+  },
+  "wartortle": {
+    "def": 1,
+    "spd": 1
+  },
+  "watchog": {
+    "atk": 2
+  },
+  "wattrel": {
+    "spe": 1
+  },
+  "weavile": {
+    "atk": 1,
+    "spe": 1
+  },
+  "weedle": {
+    "spe": 1
+  },
+  "weepinbell": {
+    "atk": 2
+  },
+  "weezing": {
+    "def": 2
+  },
+  "whimsicott": {
+    "spe": 2
+  },
+  "whirlipede": {
+    "def": 2
+  },
+  "whiscash": {
+    "hp": 2
+  },
+  "whismur": {
+    "hp": 1
+  },
+  "wigglytuff": {
+    "hp": 3
+  },
+  "wiglett": {
+    "spe": 1
+  },
+  "wimpod": {
+    "spe": 1
+  },
+  "wingull": {
+    "spe": 1
+  },
+  "wishiwashi": {
+    "hp": 1
+  },
+  "wobbuffet": {
+    "hp": 2
+  },
+  "wochien": {
+    "spd": 3
+  },
+  "woobat": {
+    "spe": 1
+  },
+  "wooloo": {
+    "def": 1
+  },
+  "wooper": {
+    "hp": 1
+  },
+  "wormadam": {
+    "spd": 2
+  },
+  "wugtrio": {
+    "spe": 2
+  },
+  "wurmple": {
+    "hp": 1
+  },
+  "wynaut": {
+    "hp": 1
+  },
+  "wyrdeer": {
+    "atk": 1,
+    "spa": 1
+  },
+  "xatu": {
+    "spa": 1,
+    "spe": 1
+  },
+  "xerneas": {
+    "hp": 3
+  },
+  "xurkitree": {
+    "spa": 3
+  },
+  "yamask": {
+    "def": 1
+  },
+  "yamper": {
+    "hp": 1
+  },
+  "yanma": {
+    "spe": 1
+  },
+  "yanmega": {
+    "atk": 2
+  },
+  "yungoos": {
+    "atk": 1
+  },
+  "yveltal": {
+    "hp": 3
+  },
+  "zacian": {
+    "spe": 3
+  },
+  "zamazenta": {
+    "spe": 3
+  },
+  "zangoose": {
+    "atk": 2
+  },
+  "zapdos": {
+    "spa": 3
+  },
+  "zarude": {
+    "atk": 3
+  },
+  "zebstrika": {
+    "spe": 2
+  },
+  "zekrom": {
+    "atk": 3
+  },
+  "zeraora": {
+    "spe": 3
+  },
+  "zigzagoon": {
+    "spe": 1
+  },
+  "zoroark": {
+    "spa": 2
+  },
+  "zorua": {
+    "spa": 1
+  },
+  "zubat": {
+    "spe": 1
+  },
+  "zweilous": {
+    "atk": 2
+  },
+  "zygarde": {
+    "hp": 3
+  }
+}

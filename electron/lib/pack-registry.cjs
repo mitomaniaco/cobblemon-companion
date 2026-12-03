@@ -101,6 +101,10 @@ function loadPackFromDisk(packId, packsRoot = PACKS_ROOT, allowedIds = REGISTERE
   const loadGuideData = () => {
     if (guideCache) return guideCache;
     const read = (name) => readJson(path.join(paths.guideDir, `${name}.json`), `${name}.json (${packId})`);
+    const readOptional = (name) => {
+      const file = path.join(paths.guideDir, `${name}.json`);
+      return fs.existsSync(file) ? readJson(file, `${name}.json (${packId})`) : null;
+    };
     guideCache = {
       trainers: read('trainers'),
       series: read('series'),
@@ -108,6 +112,7 @@ function loadPackFromDisk(packId, packsRoot = PACKS_ROOT, allowedIds = REGISTERE
       learnsets: read('learnsets'),
       evolutions: read('evolutions'),
       forms: read('forms'),
+      evYields: readOptional('ev-yields'),
       compatibility: catalog,
       pack: meta,
     };
