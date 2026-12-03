@@ -647,12 +647,15 @@ function ToolDock({
   tool,
   onToolChange,
   status,
+  pve,
 }: {
   tool: GuideTab;
   onToolChange(tab: GuideTab): void;
   status: Record<GuideTab, GuideToolStatus>;
+  pve: boolean;
 }) {
-  const disabledKeys = DOCK_TABS.filter((entry) => status[entry.key].disabledReason !== undefined).map((entry) => entry.key);
+  const tabs = DOCK_TABS.filter((entry) => !(pve && (entry.key === 'moves' || entry.key === 'battle')));
+  const disabledKeys = tabs.filter((entry) => status[entry.key].disabledReason !== undefined).map((entry) => entry.key);
   return (
     <Tabs
       className={styles.dockRoot}
@@ -661,7 +664,7 @@ function ToolDock({
       onSelectionChange={(key) => onToolChange(key as GuideTab)}
     >
       <TabList className={styles.dock} aria-label="Ferramentas do guia">
-        {DOCK_TABS.map(({key, label, Icon: TabIcon}) => {
+        {tabs.map(({key, label, Icon: TabIcon}) => {
           const entry = status[key];
           return (
             <Tab
@@ -1531,7 +1534,7 @@ export function TrainerCard({
         </section>
       )}
 
-      <ToolDock tool={tool} onToolChange={onToolChange} status={toolStatus} />
+      <ToolDock tool={tool} onToolChange={onToolChange} status={toolStatus} pve={pveMode} />
       <Dialog isOpen={noticesOpen} onOpenChange={setNoticesOpen} title="Avisos do guia">
         {notices.body}
       </Dialog>

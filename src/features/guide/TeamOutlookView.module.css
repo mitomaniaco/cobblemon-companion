@@ -68,7 +68,7 @@
   overflow: hidden;
   border: 0;
   border-radius: calc(0.8 * var(--u, 14px));
-  background: color-mix(in oklab, var(--color-raised) 55%, var(--color-surface));
+  background: #ffffff0a;
   cursor: default;
 }
 
@@ -80,7 +80,7 @@
 }
 
 .cell[data-state="covered"] figure {
-  opacity: 0.42;
+  opacity: 0.5;
 }
 
 .cell[data-state="selected"] {
@@ -574,6 +574,13 @@
 .freeHalf {
   color: var(--color-muted);
   font-size: calc(0.86 * var(--u, 14px));
+}
+
+.gain {
+  color: var(--color-success);
+  font-size: calc(0.78 * var(--u, 14px));
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 /* Estados */

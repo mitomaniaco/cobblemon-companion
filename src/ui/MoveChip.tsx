@@ -14,6 +14,8 @@ export interface MoveChipProps {
   category: MoveChipCategory | null;
   power?: number | null;
   variant: 'chip' | 'tile';
+  /** Conteúdo extra ao lado do nome (por exemplo o ganho de dano do golpe ideal). */
+  aside?: ReactNode;
   /** Metadados extras exibidos na linha de apoio do tile. */
   children?: ReactNode;
 }
@@ -24,7 +26,7 @@ const CATEGORY_ICONS = {
   Status: {Icon: CircleDashed, label: 'Status'},
 } as const;
 
-export function MoveChip({name, type, category, power, variant, children}: MoveChipProps) {
+export function MoveChip({name, type, category, power, variant, aside, children}: MoveChipProps) {
   const style = {'--move-type': typeColorVar(type), '--move-ink': typeInkVar(type)} as CSSProperties;
   const hasTypeIcon = type !== null && typeIconPath(type) !== null;
 
@@ -57,7 +59,10 @@ export function MoveChip({name, type, category, power, variant, children}: MoveC
         )}
       </span>
       <span className={styles.tileBody}>
-        <span className={styles.tileName}>{name}</span>
+        <span className={styles.tileTitle}>
+          <span className={styles.tileName}>{name}</span>
+          {aside !== undefined && <span className={styles.tileAside}>{aside}</span>}
+        </span>
         <span className={styles.tileMeta}>
           {category && categoryImage ? (
             <img src={categoryImage} width={32} height={14} alt={CATEGORY_ICONS[category].label} />
