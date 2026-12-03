@@ -102,16 +102,33 @@ test('party ausente nomeia a fonte party', () => {
   assertMissingSource(() => readPlayerSnapshotFromConfig({configPath}), 'ERR_IMPORT_SOURCE_MISSING', 'party', root);
 });
 
-test('PC ausente nomeia a fonte pc quando a party existe', () => {
+test('PC ausente (ENOENT) permite importar apenas a party com aviso explícito', () => {
   const root = makeRoot();
   const serverRoot = path.join(root, 'servidor');
   writeServer(serverRoot, WORLD_NAME);
   const worldRoot = path.join(serverRoot, WORLD_NAME);
   const partyPath = playerFile(worldRoot, 'playerpartystore');
   fs.mkdirSync(path.dirname(partyPath), {recursive: true});
-  fs.writeFileSync(partyPath, Buffer.alloc(0));
+  // Compound NBT vazio (TAG_Compound + nome "" + TAG_End)
+  fs.writeFileSync(partyPath, Buffer.from([0x0a, 0x00, 0x00, 0x00]));
   const configPath = writeConfig(root, serverRoot);
-  assertMissingSource(() => readPlayerSnapshotFromConfig({configPath}), 'ERR_IMPORT_SOURCE_MISSING', 'pc', root);
+  const snapshot = readPlayerSnapshotFromConfig({configPath});
+  assert.deepEqual(
+    snapshot.sources.map((source: {kind: string}) => source.kind),
+    ['party'],
+  );
+  assert.ok(snapshot.warnings?.some((warning: string) => /PC ainda não existe/i.test(warning)));
+  for (const warning of snapshot.warnings ?? []) assertNoLocalLeak(warning, root);
+});
+
+test('pasta da instância ausente nomeia a fonte instanceRoot', () => {
+  const root = makeRoot();
+  const configPath = path.join(root, 'config.json');
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify({instanceRoot: path.join(root, 'instancia-inexistente'), worldName: WORLD_NAME, playerUuid: PLAYER_UUID}),
+  );
+  assertMissingSource(() => readPlayerSnapshotFromConfig({configPath}), 'ERR_IMPORT_SOURCE_MISSING', 'instanceRoot', root);
 });
 
 test('ENOENT sem fonte conhecida cai em mensagem genérica, sem nomear fonte', () => {

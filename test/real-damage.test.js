@@ -441,9 +441,15 @@ describe('versioned real damage adapter', () => {
     ).toThrow(/inválido ou repetido/);
   });
 
-  it('rejects missing source kinds', () => {
+  it('rejects missing party source kind', () => {
+    expect(() => calculateRealDamage(makeSnapshot(), makeRequest({sources: [{kind: 'pc', sha256: 'b'.repeat(64)}]}))).toThrow(
+      /identific.*party/,
+    );
+  });
+
+  it('rejects missing pc when snapshot includes pc', () => {
     expect(() => calculateRealDamage(makeSnapshot(), makeRequest({sources: [{kind: 'party', sha256: 'a'.repeat(64)}]}))).toThrow(
-      /identific.*party e PC/,
+      /mudou desde a captura/,
     );
   });
 
@@ -930,14 +936,23 @@ describe('fontes e frescor do snapshot', () => {
   const run = (sources, snapshot = makeSnapshot()) => calculateRealDamage(snapshot, makeRequest({sources}));
   const [party, pc] = sourceHashes;
 
-  it('exige exatamente party e PC, sem repetição, tipo desconhecido ou chave extra', () => {
-    expect(() => run([party])).toThrow('Cálculo real: request.sources');
+  it('exige party (com PC opcional), sem repetição, tipo desconhecido ou chave extra', () => {
+    expect(() => run([])).toThrow('Cálculo real: request.sources');
+    expect(() => run([pc])).toThrow('Cálculo real: request.sources');
     expect(() => run([party, pc, pc])).toThrow('Cálculo real: request.sources');
     expect(() => run('x')).toThrow('Cálculo real: request.sources');
     expect(() => run(null)).toThrow('Cálculo real: request.sources');
     expect(() => run([party, {...pc, kind: 'outro'}])).toThrow('Cálculo real: request.sources[1].kind');
     expect(() => run([party, {...party}])).toThrow('Cálculo real: request.sources[1].kind');
     expect(() => run([party, {...pc, extra: 1}])).toThrow('Cálculo real: request.sources[1].extra');
+  });
+
+  it('aceita snapshot só com party quando o PC ainda não existe e recusa divergência de presença do PC', () => {
+    const partyOnlySnapshot = {...makeSnapshot(), sources: makeSnapshot().sources.slice(0, 1)};
+    const result = run([party], partyOnlySnapshot);
+    expect(result.snapshot.sources.map((source) => source.kind)).toEqual(['party']);
+    expect(() => run([party], makeSnapshot())).toThrow('Cálculo real: snapshot mudou');
+    expect(() => run(sourceHashes, partyOnlySnapshot)).toThrow('Cálculo real: snapshot mudou');
   });
 
   it.each([
@@ -959,7 +974,8 @@ describe('fontes e frescor do snapshot', () => {
   it('recusa snapshot sem fontes, com fontes incompletas ou com hash diferente', () => {
     const snapshot = makeSnapshot();
     expect(() => run(sourceHashes, {...snapshot, sources: null})).toThrow('Cálculo real: snapshot.sources');
-    expect(() => run(sourceHashes, {...snapshot, sources: snapshot.sources.slice(0, 1)})).toThrow('Cálculo real: snapshot.sources');
+    expect(() => run(sourceHashes, {...snapshot, sources: snapshot.sources.slice(1)})).toThrow('Cálculo real: snapshot.sources');
+    expect(() => run(sourceHashes, {...snapshot, sources: snapshot.sources.slice(0, 1)})).toThrow('Cálculo real: snapshot mudou');
     const changed = {...snapshot, sources: [{...snapshot.sources[0], sha256: 'c'.repeat(64)}, snapshot.sources[1]]};
     expect(() => run(sourceHashes, changed)).toThrow('Cálculo real: snapshot mudou');
     const changedPc = {...snapshot, sources: [snapshot.sources[0], {...snapshot.sources[1], sha256: 'c'.repeat(64)}]};

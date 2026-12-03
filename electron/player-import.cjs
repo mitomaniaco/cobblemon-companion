@@ -1,14 +1,16 @@
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const {parseNbt} = require('./lib/nbt.cjs');
+const {
+  MAX_CONFIG_BYTES,
+  MAX_PROPERTIES_BYTES,
+  PlayerImportError,
+  locateSaveSource,
+  readStableSource,
+  sameObservation,
+} = require('./lib/save-source.cjs');
 
-const DEFAULT_CONFIG_PATH = path.join(__dirname, '..', 'config.json');
-const MAX_CONFIG_BYTES = 1024 * 1024;
-const MAX_PROPERTIES_BYTES = 1024 * 1024;
 const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 const MAX_NBT_BYTES = 16 * 1024 * 1024;
 const MAX_INDIVIDUALS = 10_000;
@@ -18,25 +20,6 @@ const MAX_LEARNED_MOVES = 128;
 const MAX_OUTPUT_BYTES = 5 * 1024 * 1024;
 const MAX_SOURCE_ID_LENGTH = 256;
 const SOURCE_ID_PATTERN = /^(?:[a-z0-9_.-]+:)?[a-z0-9/._-]+$/;
-
-class PlayerImportError extends Error {
-  constructor(code, message, source) {
-    super(message);
-    this.name = 'PlayerImportError';
-    this.code = code;
-    this.source = source;
-  }
-}
-
-/** Mensagens das fontes ausentes. Nunca contêm caminho, nome de mundo ou UUID. */
-const SOURCE_MISSING_MESSAGES = Object.freeze({
-  config: 'Não encontramos o config.json. Confira se o arquivo existe e se o caminho do servidor está configurado.',
-  serverRoot: 'Não encontramos a pasta do servidor configurada. Confira o caminho do servidor no config.json.',
-  'server.properties': 'Não encontramos o server.properties na pasta do servidor. Confira se o servidor já foi iniciado nessa pasta.',
-  world: 'Não encontramos o mundo ativo do servidor. Confira se o mundo ainda existe e se o server.properties aponta para ele.',
-  party: 'Ainda não há dados da party deste jogador neste mundo. Entre no mundo e salve o jogo.',
-  pc: 'Ainda não há dados do PC deste jogador neste mundo. Entre no mundo e salve o jogo.',
-});
 
 /** Fallback para ENOENT sem fonte conhecida: não nomeia fonte alguma. */
 const GENERIC_SOURCE_MISSING =
@@ -51,127 +34,6 @@ function sourceLabel(kind) {
   if (kind === 'pc') return 'PC';
   if (kind === 'server.properties') return 'server.properties';
   return 'configuração local';
-}
-
-function readStableSource(filePath, kind, maxBytes) {
-  let fd;
-  try {
-    fd = fs.openSync(filePath, 'r');
-    const before = fs.fstatSync(fd);
-    if (!before.isFile()) fail('ERR_IMPORT_SOURCE_TYPE', `A fonte de ${sourceLabel(kind)} não é um arquivo regular.`);
-    if (before.size > maxBytes) fail('ERR_IMPORT_TOO_LARGE', `A fonte de ${sourceLabel(kind)} excede o limite seguro de leitura.`);
-    if (before.size < 0) fail('ERR_IMPORT_SOURCE_SIZE', `O tamanho da fonte de ${sourceLabel(kind)} é inválido.`);
-
-    const bytes = Buffer.allocUnsafe(before.size);
-    let offset = 0;
-    while (offset < bytes.length) {
-      const read = fs.readSync(fd, bytes, offset, bytes.length - offset, offset);
-      if (read === 0) fail('ERR_IMPORT_CHANGED', 'Os arquivos mudaram durante a leitura; atualize novamente após o servidor estabilizar.');
-      offset += read;
-    }
-
-    const after = fs.fstatSync(fd);
-    if (before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs || before.ino !== after.ino) {
-      fail('ERR_IMPORT_CHANGED', 'Os arquivos mudaram durante a leitura; atualize novamente após o servidor estabilizar.');
-    }
-    const modifiedAt = after.mtime.toISOString();
-    return {
-      bytes,
-      source: {
-        kind,
-        sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
-        modifiedAt,
-        size: bytes.length,
-      },
-      observed: {mtimeMs: after.mtimeMs, ctimeMs: after.ctimeMs, ino: after.ino},
-    };
-  } catch (error) {
-    if (error instanceof PlayerImportError) throw error;
-    if (error && error.code === 'ENOENT') {
-      if (kind === 'party' || kind === 'pc') fail('ERR_IMPORT_SOURCE_MISSING', SOURCE_MISSING_MESSAGES[kind], kind);
-      if (kind === 'server.properties') fail('ERR_IMPORT_SERVER_CONFIG', SOURCE_MISSING_MESSAGES['server.properties'], 'server.properties');
-      fail('ERR_IMPORT_CONFIG', SOURCE_MISSING_MESSAGES.config, 'config');
-    }
-    fail('ERR_IMPORT_READ', `Falha ao ler a fonte de ${sourceLabel(kind)}.`);
-  } finally {
-    if (fd !== undefined) {
-      try {
-        fs.closeSync(fd);
-      } catch {
-        /* fechamento best-effort */
-      }
-    }
-  }
-}
-
-function sameObservation(left, right) {
-  return (
-    left.source.sha256 === right.source.sha256 &&
-    left.source.modifiedAt === right.source.modifiedAt &&
-    left.source.size === right.source.size &&
-    left.observed.mtimeMs === right.observed.mtimeMs &&
-    left.observed.ctimeMs === right.observed.ctimeMs &&
-    left.observed.ino === right.observed.ino
-  );
-}
-
-function ensureWithin(parent, candidate, label) {
-  const relative = path.relative(parent, candidate);
-  if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-    fail('ERR_IMPORT_PATH', `${label} precisa estar dentro do diretório configurado.`);
-  }
-  return candidate;
-}
-
-function realDirectory(parent, candidate, label) {
-  try {
-    const parentReal = fs.realpathSync(parent);
-    const candidateReal = fs.realpathSync(candidate);
-    ensureWithin(parentReal, candidateReal, label);
-    if (!fs.statSync(candidateReal).isDirectory()) fail('ERR_IMPORT_PATH', `${label} não é uma pasta válida.`);
-    return {parentReal, candidateReal};
-  } catch (error) {
-    if (error instanceof PlayerImportError) throw error;
-    if (error?.code === 'ENOENT') fail('ERR_IMPORT_WORLD', SOURCE_MISSING_MESSAGES.world, 'world');
-    fail('ERR_IMPORT_WORLD', `Não foi possível acessar ${label} dentro do diretório configurado.`, 'world');
-  }
-}
-
-function containedFile(directory, parts, label) {
-  const candidate = path.resolve(directory, ...parts);
-  ensureWithin(directory, candidate, label);
-  try {
-    const real = fs.realpathSync(candidate);
-    ensureWithin(directory, real, label);
-    if (!fs.statSync(real).isFile()) fail('ERR_IMPORT_PATH', `${label} não é um arquivo válido.`);
-    return real;
-  } catch (error) {
-    if (error instanceof PlayerImportError) throw error;
-    if (error && error.code === 'ENOENT') return candidate;
-    fail('ERR_IMPORT_PATH', `Não foi possível validar a fonte de ${label}.`);
-  }
-}
-
-function parseJson(bytes, label) {
-  try {
-    const value = JSON.parse(bytes.toString('utf8'));
-    if (!value || typeof value !== 'object' || Array.isArray(value))
-      fail('ERR_IMPORT_CONFIG', `A fonte de ${label} precisa conter um objeto JSON.`);
-    return value;
-  } catch (error) {
-    if (error instanceof PlayerImportError) throw error;
-    fail('ERR_IMPORT_CONFIG', `Não foi possível interpretar ${label}.`);
-  }
-}
-
-function parseWorldName(bytes) {
-  const text = bytes.toString('utf8');
-  const matches = [...text.matchAll(/^\s*level-name\s*=\s*(.*?)\s*$/gm)];
-  const worldName = matches.at(-1)?.[1];
-  if (!worldName || worldName.includes('\0') || path.isAbsolute(worldName)) {
-    fail('ERR_IMPORT_WORLD_NAME', 'server.properties não informa um nome relativo válido para o mundo ativo.');
-  }
-  return worldName;
 }
 
 function parseBoundedNbt(bytes, kind) {
@@ -451,42 +313,15 @@ function warningsFor(counts) {
   return warnings;
 }
 
-function assertConfig(config) {
-  if (typeof config.serverRoot !== 'string' || !path.isAbsolute(config.serverRoot)) {
-    fail('ERR_IMPORT_CONFIG', 'serverRoot precisa ser um caminho absoluto na configuração local.');
-  }
-  if (typeof config.playerUuid !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(config.playerUuid)) {
-    fail('ERR_IMPORT_CONFIG', 'playerUuid precisa ser um UUID válido na configuração local.');
-  }
-  return {serverRoot: path.resolve(config.serverRoot), playerUuid: config.playerUuid.toLowerCase()};
-}
-
-/** Localiza e valida as fontes do jogador (config, server.properties, party e PC) sem lê-las além do necessário. */
-function locateSources(options) {
-  const configPath = options.configPath || DEFAULT_CONFIG_PATH;
-  const readSource = options.readSource || readStableSource;
-  const initialConfigSource = readSource(configPath, 'config', MAX_CONFIG_BYTES);
-  const config = assertConfig(parseJson(initialConfigSource.bytes, 'config.json'));
-
-  let serverRoot;
+function readOptionalPcSource(readSource, pcPath) {
   try {
-    serverRoot = fs.realpathSync(config.serverRoot);
+    return readSource(pcPath, 'pc', MAX_SOURCE_BYTES);
   } catch (error) {
-    if (error?.code === 'ENOENT') fail('ERR_IMPORT_SOURCE_MISSING', SOURCE_MISSING_MESSAGES.serverRoot, 'serverRoot');
+    if (error instanceof PlayerImportError && error.code === 'ERR_IMPORT_SOURCE_MISSING' && error.source === 'pc') {
+      return null;
+    }
     throw error;
   }
-  const propertiesPath = path.join(serverRoot, 'server.properties');
-  const initialProperties = readSource(propertiesPath, 'server.properties', MAX_PROPERTIES_BYTES);
-  const worldName = parseWorldName(initialProperties.bytes);
-  const worldPath = path.resolve(serverRoot, worldName);
-  ensureWithin(serverRoot, worldPath, 'O mundo ativo');
-  const {candidateReal: worldRoot} = realDirectory(serverRoot, worldPath, 'O mundo ativo');
-
-  const shard = config.playerUuid.slice(0, 2);
-  const playerStem = `${config.playerUuid}.dat`;
-  const partyPath = containedFile(worldRoot, ['pokemon', 'playerpartystore', shard, playerStem], 'party');
-  const pcPath = containedFile(worldRoot, ['pokemon', 'pcstore', shard, playerStem], 'PC');
-  return {configPath, propertiesPath, partyPath, pcPath, readSource, initialConfigSource, initialProperties, worldName};
 }
 
 function publicImportFailure(error) {
@@ -498,11 +333,11 @@ function publicImportFailure(error) {
   );
 }
 
-/** Caminhos dos quatro arquivos que compõem o snapshot, para monitoramento. Lança PlayerImportError. */
+/** Caminhos dos arquivos que compõem o snapshot, para monitoramento. Lança PlayerImportError. */
 function resolvePlayerSourcePaths(options = {}) {
   try {
-    const {configPath, propertiesPath, partyPath, pcPath} = locateSources(options);
-    return {configPath, propertiesPath, partyPath, pcPath};
+    const {configPath, propertiesPath, partyPath, pcPath} = locateSaveSource(options);
+    return propertiesPath !== null ? {configPath, propertiesPath, partyPath, pcPath} : {configPath, partyPath, pcPath};
   } catch (error) {
     throw publicImportFailure(error);
   }
@@ -512,42 +347,46 @@ function readPlayerSnapshotFromConfig(options = {}) {
   const now = options.now || (() => new Date());
   try {
     const {configPath, propertiesPath, partyPath, pcPath, readSource, initialConfigSource, initialProperties, worldName} =
-      locateSources(options);
+      locateSaveSource(options);
 
     const partyFirst = readSource(partyPath, 'party', MAX_SOURCE_BYTES);
-    const pcFirst = readSource(pcPath, 'pc', MAX_SOURCE_BYTES);
+    const pcFirst = readOptionalPcSource(readSource, pcPath);
     const partyData = parseBoundedNbt(partyFirst.bytes, 'party');
-    const pcData = parseBoundedNbt(pcFirst.bytes, 'pc');
+    const pcData = pcFirst === null ? {} : parseBoundedNbt(pcFirst.bytes, 'pc');
     const {individuals, unknownCounts} = collectIndividuals(partyData, pcData);
 
     const partyAgain = readSource(partyPath, 'party', MAX_SOURCE_BYTES);
-    const pcAgain = readSource(pcPath, 'pc', MAX_SOURCE_BYTES);
-    const propertiesAgain = readSource(propertiesPath, 'server.properties', MAX_PROPERTIES_BYTES);
+    const pcAgain = readOptionalPcSource(readSource, pcPath);
+    const propertiesAgain = propertiesPath !== null ? readSource(propertiesPath, 'server.properties', MAX_PROPERTIES_BYTES) : null;
     const configAgain = readSource(configPath, 'config', MAX_CONFIG_BYTES);
-    if (
-      !sameObservation(partyFirst, partyAgain) ||
-      !sameObservation(pcFirst, pcAgain) ||
-      !sameObservation(initialProperties, propertiesAgain) ||
-      !sameObservation(initialConfigSource, configAgain)
-    ) {
+    const pcStable = pcFirst === null ? pcAgain === null : pcAgain !== null && sameObservation(pcFirst, pcAgain);
+    const propertiesStable =
+      initialProperties === null
+        ? propertiesAgain === null
+        : propertiesAgain !== null && sameObservation(initialProperties, propertiesAgain);
+    if (!sameObservation(partyFirst, partyAgain) || !pcStable || !propertiesStable || !sameObservation(initialConfigSource, configAgain)) {
       fail(
         'ERR_IMPORT_CHANGED',
         'Party, PC ou configuração do mundo mudou durante a leitura; atualize novamente após o servidor estabilizar.',
       );
     }
 
+    const sources = [{kind: 'party', sha256: partyFirst.source.sha256, modifiedAt: partyFirst.source.modifiedAt}];
+    if (pcFirst !== null) {
+      sources.push({kind: 'pc', sha256: pcFirst.source.sha256, modifiedAt: pcFirst.source.modifiedAt});
+    }
     const snapshot = {
       schemaVersion: 2,
       capturedAt: now().toISOString(),
       worldName,
       consistency: 'best-effort',
-      sources: [
-        {kind: 'party', sha256: partyFirst.source.sha256, modifiedAt: partyFirst.source.modifiedAt},
-        {kind: 'pc', sha256: pcFirst.source.sha256, modifiedAt: pcFirst.source.modifiedAt},
-      ],
+      sources,
       individuals,
     };
     const warnings = warningsFor(unknownCounts);
+    if (pcFirst === null) {
+      warnings.push('Arquivo de PC ainda não existe neste mundo; apenas a party foi importada.');
+    }
     if (warnings.length) snapshot.warnings = warnings;
     if (Buffer.byteLength(JSON.stringify(snapshot), 'utf8') > MAX_OUTPUT_BYTES) {
       fail('ERR_IMPORT_LIMIT', 'O snapshot excede o limite seguro de resposta.');
