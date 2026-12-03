@@ -50,7 +50,9 @@ function integer(value, pathName, min, max) {
 }
 
 function sourceHashes(raw, pathName) {
-  if (!Array.isArray(raw) || raw.length !== SOURCE_KINDS.length) fail(pathName, 'precisa identificar party e PC');
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > SOURCE_KINDS.length) {
+    fail(pathName, 'precisa identificar a party (e opcionalmente o PC)');
+  }
   const found = new Map();
   for (const [index, source] of raw.entries()) {
     exactKeys(source, ['kind', 'sha256'], `${pathName}[${index}]`);
@@ -59,8 +61,8 @@ function sourceHashes(raw, pathName) {
       fail(`${pathName}[${index}].sha256`, 'precisa ser SHA-256 hexadecimal');
     found.set(source.kind, source.sha256);
   }
-  if (SOURCE_KINDS.some((kind) => !found.has(kind))) fail(pathName, 'precisa identificar party e PC');
-  return SOURCE_KINDS.map((kind) => ({kind, sha256: found.get(kind)}));
+  if (!found.has('party')) fail(pathName, 'precisa identificar a party');
+  return SOURCE_KINDS.filter((kind) => found.has(kind)).map((kind) => ({kind, sha256: found.get(kind)}));
 }
 
 function assertFreshSources(requested, current) {
@@ -70,7 +72,10 @@ function assertFreshSources(requested, current) {
     current.map((source) => ({kind: source.kind, sha256: source.sha256})),
     'snapshot.sources',
   );
-  if (expected.some((source, index) => source.sha256 !== actual[index].sha256)) {
+  if (
+    expected.length !== actual.length ||
+    expected.some((source, index) => source.kind !== actual[index].kind || source.sha256 !== actual[index].sha256)
+  ) {
     fail('snapshot', 'mudou desde a captura; atualize o save antes de calcular');
   }
   return actual;

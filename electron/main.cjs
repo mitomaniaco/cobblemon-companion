@@ -716,7 +716,14 @@ const saveWatcher = TRAINER_UI_TEST_MODE
   ? null
   : createSaveWatcher({
       watch: (file, listener) => fs.watch(file, listener),
-      resolvePaths: resolvePlayerSourcePaths,
+      resolvePaths: () => {
+        const paths = resolvePlayerSourcePaths();
+        if (!fs.existsSync(paths.pcPath)) {
+          const pokemonDir = path.resolve(paths.pcPath, '..', '..', '..');
+          if (fs.existsSync(pokemonDir)) return {...paths, pokemonDir};
+        }
+        return paths;
+      },
       readSnapshot: readPlayerSnapshotFromConfig,
       onChange: notifySnapshotChanged,
     });

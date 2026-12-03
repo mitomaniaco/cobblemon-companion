@@ -3,8 +3,8 @@
 // Busca da skin do jogador na API da Mojang (D17). Só o UUID do config sai do app; nunca é registrado em log nem gravado em claro.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const {readConfiguredPlayerUuid} = require('./save-source.cjs');
 
-const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const PROFILE_URL = 'https://sessionserver.mojang.com/session/minecraft/profile/';
 const SKIN_HOST = 'textures.minecraft.net';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -15,12 +15,7 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 const dataUrlOf = (pngBase64) => ({dataUrl: `data:image/png;base64,${pngBase64}`});
 
 function readConfigUuid(configPath) {
-  try {
-    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    return typeof config?.playerUuid === 'string' && UUID_PATTERN.test(config.playerUuid) ? config.playerUuid.toLowerCase() : null;
-  } catch {
-    return null;
-  }
+  return readConfiguredPlayerUuid(configPath);
 }
 
 function readCache(cachePath, uuidHash) {

@@ -6,10 +6,9 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const {parseNbt} = require('./nbt.cjs');
 const {loadDefeatAdvancements} = require('./guide/data.cjs');
+const {DEFAULT_CONFIG_PATH, locateSaveSource} = require('./save-source.cjs');
 
-const DEFAULT_CONFIG_PATH = path.join(__dirname, '..', '..', 'config.json');
 const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea'];
-const MAX_CONFIG_BYTES = 1024 * 1024;
 const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 const MAX_NBT_BYTES = 16 * 1024 * 1024;
 
@@ -122,34 +121,17 @@ function containedSource(worldRoot, candidate) {
 function resolveProgressSourcePaths(options = {}) {
   try {
     const configPath = path.resolve(options.configPath || DEFAULT_CONFIG_PATH);
-    const configSource = readStable(configPath, MAX_CONFIG_BYTES);
-    const config = JSON.parse(configSource.bytes.toString('utf8'));
-    if (
-      !isRecord(config) ||
-      typeof config.serverRoot !== 'string' ||
-      !path.isAbsolute(config.serverRoot) ||
-      typeof config.playerUuid !== 'string' ||
-      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(config.playerUuid)
-    )
-      fail('ERR_IMPORT_CONFIG', 'Progress configuration is invalid.');
-    const root = fs.realpathSync(path.resolve(config.serverRoot));
-    const propertiesPath = path.join(root, 'server.properties');
-    const propertiesSource = readStable(propertiesPath, MAX_CONFIG_BYTES);
-    const properties = propertiesSource.bytes.toString('utf8');
-    const name = [...properties.matchAll(/^\s*level-name\s*=\s*(.*?)\s*$/gm)].at(-1)?.[1];
-    if (!name || name.includes('\0') || path.isAbsolute(name)) fail('ERR_IMPORT_WORLD_NAME', 'Active world name is invalid.');
-    const candidate = path.resolve(root, name);
-    if (!within(root, candidate)) fail('ERR_IMPORT_PATH', 'Active world is outside server root.');
-    const worldRoot = fs.realpathSync(candidate);
-    if (!within(root, worldRoot) || !fs.statSync(worldRoot).isDirectory()) fail('ERR_IMPORT_PATH', 'Active world is outside server root.');
-    const uuid = config.playerUuid.toLowerCase();
+    const located = locateSaveSource({configPath});
     return {
-      worldRoot,
-      configPath,
-      propertiesPath,
-      statsPath: path.join(worldRoot, 'data', `rctmod.player.${uuid}.stat.dat`),
-      pikaPath: path.join(worldRoot, 'advancements', `${uuid}.json`),
-      resolution: {configSha256: configSource.sha256, propertiesSha256: propertiesSource.sha256},
+      worldRoot: located.worldRoot,
+      configPath: located.configPath,
+      propertiesPath: located.propertiesPath,
+      statsPath: path.join(located.worldRoot, 'data', `rctmod.player.${located.playerUuid}.stat.dat`),
+      pikaPath: path.join(located.worldRoot, 'advancements', `${located.playerUuid}.json`),
+      resolution: {
+        configSha256: located.initialConfigSource.source.sha256,
+        propertiesSha256: located.initialProperties ? located.initialProperties.source.sha256 : null,
+      },
     };
   } catch (error) {
     throw publicProgressError(error);
