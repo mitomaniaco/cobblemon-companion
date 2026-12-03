@@ -315,14 +315,19 @@ async function selectIndividual(contents, uuid) {
 
 async function clickTab(contents, label) {
   if (label !== 'Golpes') return;
-  // A folha única não tem abas: "Golpes" agora abre a prévia de troca dentro da própria ficha.
+  // A folha única não tem abas: "Golpes" agora abre a prévia de troca no diálogo "Trocar golpe".
   await evaluate(
     contents,
     `(() => {
-    const details = document.querySelector('[data-testid="individual-details"] details');
-    if (!details) return;
-    if (!details.open) details.querySelector('summary')?.click();
+    const button = [...document.querySelectorAll('[data-testid="individual-details"] button')]
+      .find((node) => node.textContent.trim() === 'Trocar golpe');
+    button?.click();
   })()`,
+  );
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[role="dialog"] [aria-label="Prévia da troca planejada"], [role="dialog"]'))`,
+    'diálogo Trocar golpe',
   );
 }
 
@@ -701,10 +706,7 @@ async function exerciseCollectionAndDamage(window, snapshot) {
     contents,
     `document.querySelector('[data-testid="individual-details"] section[aria-label="Golpes"]')?.innerText || ''`,
   );
-  check(
-    unknownMoveState.includes('Lista de golpes não capturada.'),
-    'Listas desconhecidas não foram apresentadas como desconhecidas.',
-  );
+  check(unknownMoveState.includes('Lista de golpes não capturada.'), 'Listas desconhecidas não foram apresentadas como desconhecidas.');
 
   await navigate(contents, 'PC');
   await waitFor(
@@ -779,8 +781,11 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   const plannerText = () =>
     evaluate(
       contents,
-      `(() => [...document.querySelectorAll('[data-testid="individual-details"] section')]
-      .find(section => section.querySelector('h4')?.textContent?.trim() === 'Planejar troca')?.innerText || '')()`,
+      `(() => {
+        const root = document.querySelector('[role="dialog"]') || document.querySelector('[data-testid="individual-details"]');
+        return [...(root?.querySelectorAll('section') ?? [])]
+          .find(section => section.querySelector('h4')?.textContent?.trim() === 'Planejar troca')?.innerText || '';
+      })()`,
     );
   check(
     (await plannerText()).includes('1. Clique no golpe equipado que sairia.'),
@@ -1029,6 +1034,7 @@ async function exerciseDemoSource(window) {
       `As seis linhas do PvE em ${layout.width}x${layout.height} não têm altura.`,
     );
     check(metrics.boardCells > 0, `A grade de adversários do PvE em ${layout.width}x${layout.height} ficou vazia.`);
+    await assertScreenStructure(contents, 'equipe', `${layout.width}x${layout.height}`);
     await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Objetivo PvE"]');
   }
   const selection = await evaluate(
@@ -1066,6 +1072,7 @@ async function exerciseDemoSource(window) {
   ]) {
     window.setContentSize(layout.width, layout.height);
     await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport das capturas ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'captures', `${layout.width}x${layout.height}`);
     await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Trainer Card"]');
   }
   console.log('PASS Capturas da demonstração em 1568x742 e 1280x680');
@@ -1100,6 +1107,7 @@ async function exerciseDemoSource(window) {
     check(metrics.toolOverflow <= 1, `Evoluir e treinar em ${layout.width}x${layout.height} estourou na horizontal.`);
     check(!metrics.pageScroll, `Evoluir e treinar em ${layout.width}x${layout.height} gerou rolagem na página.`);
     check(metrics.rows === 6, `A trilha em ${layout.width}x${layout.height} mostrou ${metrics.rows} linhas.`);
+    await assertScreenStructure(contents, 'growth', `${layout.width}x${layout.height}`);
     await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Trilha de evolução e treino"]');
   }
   const pinTip = await evaluate(
@@ -1155,9 +1163,14 @@ async function exerciseDemoSource(window) {
   }
   // Captura da tela de golpes com os dados cheios da demonstração (não a fixture).
   await selectGuideTab(contents, 'Golpes');
-  await waitFor(contents, `Boolean(document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]'))`, 'Golpes da demonstração para captura');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]'))`,
+    'Golpes da demonstração para captura',
+  );
   window.setContentSize(1568, 742);
   await waitFor(contents, 'window.innerWidth === 1568', 'viewport dos golpes da demonstração');
+  await assertScreenStructure(contents, 'golpes', '1568x742');
   await capture(window, path.join(runDirectory, 'golpes-demo-1568x742.png'), '[aria-label="Trainer Card"]');
   console.log('PASS Guia em demonstração: Trainer Card, Golpes e plano/evolução/captura/treino abrem sem erro, com selo');
 
@@ -1168,6 +1181,7 @@ async function exerciseDemoSource(window) {
     'equipe da demonstração',
   );
   await assertDemoSeal(contents, 'Equipe');
+  await assertScreenStructure(contents, 'colecao', 'demonstração');
   await capture(window, screenshotPaths.demoTeam, '[data-testid="collection"]');
 
   await navigate(contents, 'PC');
@@ -1188,6 +1202,7 @@ async function exerciseDemoSource(window) {
     /^Caixa \d+/.test(boxState.title) && boxState.arrows === 2 && boxState.cells > 0,
     `O PC da demonstração não mostrou uma caixa com setas (título: ${boxState.title}).`,
   );
+  await assertScreenStructure(contents, 'pc', 'demonstração');
   await capture(window, screenshotPaths.demoPc, '[data-testid="collection"]');
 
   const firstUuid = await evaluate(
@@ -1196,6 +1211,7 @@ async function exerciseDemoSource(window) {
   );
   await selectIndividual(contents, firstUuid);
   await assertDemoSeal(contents, 'Ficha');
+  await assertScreenStructure(contents, 'ficha', 'demonstração');
   console.log('PASS Equipe, PC (uma caixa com setas) e Ficha em demonstração com selo');
 
   await navigate(contents, 'Dano');
@@ -1238,6 +1254,7 @@ async function exerciseDemoSource(window) {
     'O cálculo de dano na demonstração falhou.',
   );
   await assertDemoSeal(contents, 'resultado do Dano');
+  await assertScreenStructure(contents, 'dano', 'demonstração');
   await capture(window, screenshotPaths.demoDamage, '.real-damage-result');
   console.log('PASS Dano em demonstração: cinco confirmações e cálculo concluído, com selo');
 
@@ -2135,6 +2152,142 @@ async function logMatchupLayout(contents, label) {
   return layout;
 }
 
+/** Estrutura da tela: sem rolagem, nomes inteiros, selos contidos, imagens carregadas e textos sem sobreposição. */
+async function assertScreenStructure(contents, screen, label) {
+  await evaluate(
+    contents,
+    `(() => {
+      for (const img of document.images) {
+        if (img.complete && img.naturalWidth > 0) continue;
+        const src = img.getAttribute('src');
+        if (!src) continue;
+        img.loading = 'eager';
+        img.removeAttribute('src');
+        void img.offsetWidth;
+        img.setAttribute('src', src);
+      }
+    })()`,
+  );
+  await waitFor(
+    contents,
+    `(() => {
+      const root = document.querySelector('[data-screen="${screen}"]');
+      if (!root) return false;
+      return [...root.querySelectorAll('img')].every((img) => {
+        const rect = img.getBoundingClientRect();
+        if (rect.width < 2 || rect.height < 2) return true;
+        return img.complete && img.naturalWidth > 0;
+      });
+    })()`,
+    `imagens da tela ${screen} (${label})`,
+  );
+  const result = await evaluate(
+    contents,
+    `(() => {
+      const root = document.querySelector('[data-screen="${screen}"]');
+      if (!root) return {missing: true};
+      const clippedOut = (node) => {
+        const rect = node.getBoundingClientRect();
+        let parent = node.parentElement;
+        while (parent && parent !== root.parentElement) {
+          const style = getComputedStyle(parent);
+          if (/(hidden|clip|auto|scroll)/.test(style.overflow + ' ' + style.overflowY + ' ' + style.overflowX)) {
+            const box = parent.getBoundingClientRect();
+            if (rect.bottom <= box.top || rect.top >= box.bottom || rect.right <= box.left || rect.left >= box.right) return true;
+          }
+          parent = parent.parentElement;
+        }
+        return false;
+      };
+      const visible = (node) => {
+        if (!(node instanceof HTMLElement)) return false;
+        if (!node.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) return false;
+        const rect = node.getBoundingClientRect();
+        return rect.width > 1 && rect.height > 1 && getComputedStyle(node).visibility !== 'hidden' && !clippedOut(node);
+      };
+      const columns = [...root.querySelectorAll('[data-column]')]
+        .filter(visible)
+        .map((column) => {
+          const last = [...column.children]
+            .filter((child) => visible(child) && getComputedStyle(child).position !== 'absolute')
+            .at(-1);
+          const padding = Number.parseFloat(getComputedStyle(column).paddingBottom) || 0;
+          return {
+            name: column.dataset.column,
+            scroll: column.scrollHeight - column.clientHeight,
+            gap: last ? Math.round(column.getBoundingClientRect().bottom - padding - last.getBoundingClientRect().bottom) : 0,
+            unit: Number.parseFloat(getComputedStyle(column).getPropertyValue('--u')) || 14,
+          };
+        });
+      const names = [...root.querySelectorAll('[data-pokemon-name], [class*="tileName"], [class*="chipName"]')]
+        .filter(visible)
+        .map((node) => ({text: node.textContent.trim(), cut: node.scrollWidth > node.clientWidth + 1}));
+      const seals = [...root.querySelectorAll('[data-strength-ring]')]
+        .filter(visible)
+        .map((ring) => {
+          const badge = ring.querySelector('b');
+          return {ratio: badge ? badge.getBoundingClientRect().width / ring.getBoundingClientRect().width : 0};
+        });
+      const images = [...root.querySelectorAll('img')]
+        .filter(visible)
+        .map((img) => ({src: img.getAttribute('src'), broken: !img.complete || img.naturalWidth === 0}));
+      const rects = [];
+      for (const node of root.querySelectorAll('p, strong, b, small, dd, dt, h2, h3, h4, h5, span')) {
+        if (!visible(node) || node.closest('[data-overlap="ok"]') || node.closest('figure') || node.closest('svg')) continue;
+        if (![...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim() !== '')) continue;
+        rects.push({node, rect: node.getBoundingClientRect(), text: node.textContent.trim().slice(0, 40)});
+      }
+      const overlaps = [];
+      for (let i = 0; i < rects.length; i += 1) {
+        for (let j = i + 1; j < rects.length; j += 1) {
+          if (rects[i].node.contains(rects[j].node) || rects[j].node.contains(rects[i].node)) continue;
+          const a = rects[i].rect;
+          const b = rects[j].rect;
+          const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (width > 2 && height > 2) overlaps.push({size: [Math.round(width), Math.round(height)], a: rects[i].text, b: rects[j].text});
+        }
+      }
+      const arts = [...root.querySelectorAll('figure[data-artwork]')]
+        .filter((node) => visible(node) && !node.closest('[data-overlap="ok"]'))
+        .map((node) => node.getBoundingClientRect());
+      for (const text of rects) {
+        for (const art of arts) {
+          const width = Math.min(text.rect.right, art.right) - Math.max(text.rect.left, art.left);
+          const height = Math.min(text.rect.bottom, art.bottom) - Math.max(text.rect.top, art.top);
+          if (width > 2 && height > 2)
+            overlaps.push({size: [Math.round(width), Math.round(height)], a: text.text, b: 'arte'});
+        }
+      }
+      const page = document.documentElement;
+      return {
+        missing: false,
+        pageScroll: page.scrollHeight > page.clientHeight + 1,
+        columns,
+        names,
+        seals,
+        images,
+        overlaps: overlaps.slice(0, 5),
+        overlapCount: overlaps.length,
+      };
+    })()`,
+  );
+  check(!result.missing, `A tela ${screen} não está montada (${label}).`);
+  check(!result.pageScroll, `A página da tela ${screen} rola (${label}).`);
+  for (const column of result.columns) {
+    check(column.scroll <= 1, `A coluna ${column.name} da tela ${screen} rola ${column.scroll}px (${label}).`);
+    check(
+      column.gap <= 1.5 * column.unit + 2,
+      `A coluna ${column.name} da tela ${screen} termina ${column.gap}px antes do fim (${label}).`,
+    );
+  }
+  for (const name of result.names) check(!name.cut, `"${name.text}" está cortado na tela ${screen} (${label}).`);
+  for (const seal of result.seals)
+    check(seal.ratio <= 0.6, `O selo do anel ocupa ${Math.round(seal.ratio * 100)}% na tela ${screen} (${label}).`);
+  for (const image of result.images) check(!image.broken, `Imagem vazia na tela ${screen}: ${image.src} (${label}).`);
+  check(result.overlapCount === 0, `Textos sobrepostos na tela ${screen}: ${JSON.stringify(result.overlaps)} (${label}).`);
+}
+
 /** Coluna central da tela de golpes: sem rolagem e sem texto cortado no estado medido. */
 async function assertMatchupColumnFits(contents, label) {
   const layout = await logMatchupLayout(contents, label);
@@ -2216,16 +2369,7 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
 
   // Gardevoir contra Gengar: super eficaz, imunidade, status e golpe fora do catálogo.
   const rows = await text('[aria-label="Lista de golpes"]');
-  for (const expected of [
-    'Super eficaz',
-    'Sem efeito',
-    '0%',
-    'Golpe de status',
-    'não tira HP',
-    'Fora do catálogo',
-    'Sem cálculo',
-    '2×',
-  ]) {
+  for (const expected of ['Super eficaz', 'Sem efeito', '0%', 'Golpe de status', 'não tira HP', 'Fora do catálogo', 'Sem cálculo', '2×']) {
     check(rows.includes(expected), `A lista de golpes não mostrou "${expected}".`);
   }
   const verdict = await text('section[aria-label="Veredito"]');
@@ -2373,12 +2517,19 @@ async function exerciseRichTip(contents) {
   await evaluate(
     contents,
     `(() => {
-      const el = document.querySelector('[data-rich-tip]');
+      const el = [...document.querySelectorAll('[data-rich-tip]')]
+        .find((node) => node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0);
+      if (!el) throw new Error('Nenhuma dica rica visível na tela.');
+      el.dataset.harnessTip = '1';
       el.scrollIntoView({block: 'nearest'});
-      el.dispatchEvent(new PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}));
     })()`,
   );
-  await delay(450);
+  await delay(250);
+  await evaluate(
+    contents,
+    `document.querySelector('[data-harness-tip="1"]')?.dispatchEvent(new PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}))`,
+  );
+  await delay(900);
   const hover = await evaluate(
     contents,
     `(() => {
@@ -2403,7 +2554,9 @@ async function exerciseRichTip(contents) {
   const focusable = await evaluate(
     contents,
     `(() => {
-      const el = document.querySelector('[data-rich-tip]');
+      const el = [...document.querySelectorAll('[data-rich-tip][tabindex="0"]')]
+        .find((node) => node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0);
+      if (!el) throw new Error('Nenhuma dica rica focável na tela.');
       el.focus({focusVisible: true});
       return {tabIndex: el.tabIndex, visible: el.matches(':focus-visible')};
     })()`,

@@ -492,8 +492,7 @@ export function TrainerApp() {
     const first = session.snapshot.individuals
       .filter((individual) => individual.location.container === target)
       .sort((left, right) => {
-        if (left.location.container === 'party' && right.location.container === 'party')
-          return left.location.slot - right.location.slot;
+        if (left.location.container === 'party' && right.location.container === 'party') return left.location.slot - right.location.slot;
         if (left.location.container === 'pc' && right.location.container === 'pc')
           return left.location.box - right.location.box || left.location.slot - right.location.slot;
         return 0;

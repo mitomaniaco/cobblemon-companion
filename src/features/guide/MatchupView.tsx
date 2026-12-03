@@ -24,8 +24,6 @@ import {MoveCardTip} from './MoveTip';
 import {moveText} from './texts';
 import {useTrainerDetails} from './useTrainerDetails';
 
-type Opponent = GuideResult['opponents'][number];
-
 function TypeDots({types}: {types: readonly string[]}) {
   return (
     <>
@@ -49,10 +47,6 @@ function ResultMark({outcome}: {outcome: 'vence' | 'perde'}) {
 function orderedTeam(result: GuideResult): GuideTeamMember[] {
   const ordered = result.partyPlan.slots.flatMap((slot) => result.team.filter((member) => member.uuid === slot.uuid));
   return ordered.length > 0 ? ordered : result.team;
-}
-
-function opponentIndex(opponent: Opponent): number {
-  return Number(opponent.id.slice(opponent.id.lastIndexOf('#') + 1));
 }
 
 function teamTint(speciesId: string, formId: string | undefined): CSSProperties {
@@ -165,9 +159,15 @@ export function MatchupView({api, result, individuals}: MatchupViewProps) {
   const matchup: GuideMatchup | undefined = member.matchups.find((entry) => entry.opponentId === opponent.id);
   const memberSpecies = speciesDisplay(member.speciesId, individual?.formId ?? 'normal');
   const opponentSpecies = speciesDisplay(opponent.speciesId, 'normal');
-  const opponentDetail = detail?.team[opponentIndex(opponent)];
   const rows = member.moves
-    .map((move) => moveRow(move, matchup?.damage.find((entry) => entry.moveId === move.id), moveDisplay(move.id).category, matchup?.moveId ?? null))
+    .map((move) =>
+      moveRow(
+        move,
+        matchup?.damage.find((entry) => entry.moveId === move.id),
+        moveDisplay(move.id).category,
+        matchup?.moveId ?? null,
+      ),
+    )
     .sort((left, right) => {
       const damage = (row: MoveRow) => (row.kind === 'damage' ? (row.minPercent + row.maxPercent) / 2 : -1);
       return damage(right) - damage(left);
@@ -192,8 +192,8 @@ export function MatchupView({api, result, individuals}: MatchupViewProps) {
         })();
 
   return (
-    <div className={styles.view}>
-      <section className={styles.column} aria-label="Seu time">
+    <div className={styles.view} data-screen="golpes">
+      <section className={styles.column} data-column="time" aria-label="Seu time">
         <h2 className={styles.cap}>Seu time</h2>
         <ol className={styles.side}>
           {team.map((entry) => {
@@ -213,7 +213,7 @@ export function MatchupView({api, result, individuals}: MatchupViewProps) {
                     <PokemonArtwork speciesId={entry.speciesId} formId={entryIndividual?.formId ?? 'normal'} variant="fill" />
                   </span>
                   <span className={styles.nm}>
-                    <strong>{species.name}</strong>
+                    <strong data-pokemon-name>{species.name}</strong>
                     <span>
                       <TypeDots types={species.types} /> Nv {entry.level}
                     </span>
@@ -226,7 +226,7 @@ export function MatchupView({api, result, individuals}: MatchupViewProps) {
         </ol>
       </section>
 
-      <div className={styles.center}>
+      <div className={styles.center} data-column="confronto">
         <section className={styles.vs} aria-label="Veredito" style={teamTint(member.speciesId, individual?.formId)}>
           <span className={styles.vsArt}>
             <PokemonArtwork speciesId={member.speciesId} formId={individual?.formId ?? 'normal'} variant="fill" />
@@ -292,14 +292,15 @@ export function MatchupView({api, result, individuals}: MatchupViewProps) {
           </Button>
           <Dialog isOpen={calcOpen} onOpenChange={setCalcOpen} title="Como calculamos">
             <p className={styles.note}>
-              Cada golpe é simulado com os atributos reais do seu Pokémon e do adversário, no nível atual, com o HP cheio e sem golpe crítico. A
-              faixa vai do menor ao maior dano possível entre as variações do jogo, em % do HP do adversário. É uma estimativa de 1 contra 1.
+              Cada golpe é simulado com os atributos reais do seu Pokémon e do adversário, no nível atual, com o HP cheio e sem golpe
+              crítico. A faixa vai do menor ao maior dano possível entre as variações do jogo, em % do HP do adversário. É uma estimativa de
+              1 contra 1.
             </p>
           </Dialog>
         </div>
       </div>
 
-      <section className={styles.column} aria-label="Adversário">
+      <section className={styles.column} data-column="adversario" aria-label="Adversário">
         <h2 className={styles.cap}>
           {detail?.name ?? (result.goal.kind === 'trainer' ? 'Treinador' : 'Treinadores')} <span>melhor resposta</span>
         </h2>
@@ -324,7 +325,7 @@ export function MatchupView({api, result, individuals}: MatchupViewProps) {
                     <PokemonArtwork speciesId={entry.speciesId} formId="normal" variant="fill" />
                   </span>
                   <span className={styles.nm}>
-                    <strong>{species.name}</strong>
+                    <strong data-pokemon-name>{species.name}</strong>
                     <span>
                       <TypeDots types={species.types} /> Nv {entry.level}
                     </span>

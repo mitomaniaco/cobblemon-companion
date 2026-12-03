@@ -205,9 +205,9 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
     : [];
 
   return (
-    <div className={styles.outlook}>
+    <div className={styles.outlook} data-screen="equipe">
       {/* biome-ignore lint/a11y/useSemanticElements: a coluna é uma região de conteúdo, não um formulário */}
-      <div className={`${styles.column} ${styles.left}`} role="group" aria-label="Adversários da faixa">
+      <div className={`${styles.column} ${styles.left}`} data-column="adversarios" role="group" aria-label="Adversários da faixa">
         <div className={styles.cover}>
           <b>{covered}</b>
           <p>dos {result.opponents.length} adversários da sua faixa a equipe vence</p>
@@ -245,8 +245,8 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                   onClick={cell.state === 'gap' ? () => onOpenCaptures(cell.opponent.id) : undefined}
                 >
                   <PokemonArtwork speciesId={cell.opponent.speciesId} formId="normal" variant="fill" />
-                  {cell.state === 'selected' && <Check className={styles.cellMark} weight="bold" aria-hidden="true" />}
-                  {cell.state === 'gap' && <X className={styles.cellMark} weight="bold" aria-hidden="true" />}
+                  {cell.state === 'selected' && <Check className={styles.cellMark} weight="bold" aria-hidden="true" data-overlap="ok" />}
+                  {cell.state === 'gap' && <X className={styles.cellMark} weight="bold" aria-hidden="true" data-overlap="ok" />}
                 </button>
               </RichTip>
             );
@@ -254,7 +254,7 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
         </div>
       </div>
 
-      <div className={`${styles.column} ${styles.middle}`}>
+      <div className={`${styles.column} ${styles.middle}`} data-column="linhas">
         <div className={styles.rowsHead}>
           <span>Hoje</span>
           <span>Próximo passo</span>
@@ -278,7 +278,7 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                       <PokemonArtwork speciesId={individual?.speciesId ?? ''} formId={individual?.formId ?? 'normal'} variant="fill" />
                     </span>
                     <span className={styles.rowName}>
-                      <strong>{species.name}</strong>
+                      <strong data-pokemon-name>{species.name}</strong>
                       <small>Sem cálculo</small>
                     </span>
                   </span>
@@ -331,7 +331,7 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                     when="hoje"
                   />
                   <span className={styles.rowName}>
-                    <strong>{species.name}</strong>
+                    <strong data-pokemon-name>{species.name}</strong>
                     <span className={styles.rowTypes}>
                       {species.types.map((type) => (
                         <span key={type} className={styles.rowType} style={{background: typeColorVar(type), color: typeInkVar(type)}}>
@@ -357,7 +357,7 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
         </ol>
       </div>
 
-      <div className={`${styles.column} ${styles.right}`}>
+      <div className={`${styles.column} ${styles.right}`} data-column="detalhe">
         {selected && selectedSpecies ? (
           <>
             <div className={styles.banner} style={selectedStyle}>
@@ -512,7 +512,9 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                         )}
                       </RichTip>
                     </div>
-                    <span className={styles.duoSeal}>↓ {label}</span>
+                    <span className={styles.duoSeal} data-overlap="ok">
+                      ↓ {label}
+                    </span>
                     <div className={`${styles.duoHalf} ${styles.duoIdeal}`}>
                       <RichTip
                         focusable={false}

@@ -129,9 +129,9 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
   } as CSSProperties;
 
   return (
-    <div className={styles.growth}>
+    <div className={styles.growth} data-screen="growth">
       {/* biome-ignore lint/a11y/useSemanticElements: a trilha é uma região de conteúdo, não um formulário */}
-      <div className={styles.left} role="group" aria-label="Trilha de evolução e treino">
+      <div className={styles.left} data-column="trilha" role="group" aria-label="Trilha de evolução e treino">
         <div className={styles.axis} aria-hidden="true">
           <span />
           <div>
@@ -164,7 +164,7 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                   style={rowTint}
                 >
                   <span className={styles.who}>
-                    <strong>{species.name}</strong>
+                    <strong data-pokemon-name>{species.name}</strong>
                     <span>
                       {species.types.map((type) => (
                         <span key={type} className={styles.typeDot} style={{background: typeColorVar(type), color: typeInkVar(type)}}>
@@ -183,18 +183,18 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                       <span className={styles.art}>
                         <PokemonArtwork speciesId={member.speciesId} formId={member.formId} shiny={individual?.shiny} variant="fill" />
                       </span>
-                      <b>{member.level}</b>
+                      <b data-overlap="ok">{member.level}</b>
                     </span>
                     {hasNext && (
                       <span className={styles.evolved} style={{left: `${nextX}%`}}>
                         <span className={styles.art}>
                           <PokemonArtwork speciesId={member.next.speciesId} formId={member.next.formId} variant="fill" />
                         </span>
-                        <b>{member.next.level}</b>
+                        <b data-overlap="ok">{member.next.level}</b>
                       </span>
                     )}
                     {pins.map((pin) => (
-                      <span key={pin.id} className={styles.pin} style={{left: `${pin.x}%`, top: `${50 + pin.row * 42}%`}}>
+                      <span key={pin.id} className={styles.pin} style={{left: `${pin.x}%`, top: `${50 + pin.row * 42}%`}} data-overlap="ok">
                         <MoveTag moveId={pin.ideal.moveId} />
                       </span>
                     ))}
@@ -206,7 +206,7 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
         </ol>
       </div>
 
-      <div className={styles.right}>
+      <div className={styles.right} data-column="detalhe">
         {selected ? (
           <>
             <section className={styles.evolution} aria-label="Evolução" style={selectedStyle}>

@@ -34,7 +34,7 @@ export function eventLabel(event: ProgressEvent): string {
 export function EventBadge({event}: {event: ProgressEvent}) {
   const tooltip = eventLabel(event);
   return (
-    <span className={styles.badge} data-kind={event.kind} role="img" aria-label={tooltip} data-tooltip={tooltip}>
+    <span className={styles.badge} data-kind={event.kind} role="img" aria-label={tooltip} data-tooltip={tooltip} data-overlap="ok">
       {event.kind === 'level' && (
         <>
           <ArrowUp weight="bold" aria-hidden="true" />

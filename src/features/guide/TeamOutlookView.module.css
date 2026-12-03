@@ -467,7 +467,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  --move-tile-icon: calc(2.5 * var(--u, 14px));
+  --move-tile-icon: calc(2.2 * var(--u, 14px));
+}
+
+.moveCard :global([class*="tileMeta"]) {
+  flex-wrap: nowrap;
+  gap: calc(0.2 * var(--u, 14px)) calc(0.3 * var(--u, 14px));
+  font-size: calc(0.78 * var(--u, 14px));
 }
 
 .moveCard {

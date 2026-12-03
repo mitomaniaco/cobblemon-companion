@@ -48,7 +48,11 @@
   padding: 0 calc(0.8 * var(--u, 14px));
   border: 0;
   border-radius: calc(1.2 * var(--u, 14px));
-  background: linear-gradient(90deg, color-mix(in oklab, var(--c1, var(--color-control-border)) 30%, var(--color-surface)), var(--color-surface) 80%);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--c1, var(--color-control-border)) 30%, var(--color-surface)),
+    var(--color-surface) 80%
+  );
   color: var(--color-text);
   cursor: pointer;
   outline: none;

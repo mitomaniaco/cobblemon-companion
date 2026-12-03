@@ -1,6 +1,8 @@
 import {describe, expect, it} from 'vitest';
+import type {GuideTeamMember} from '../src/platform/api';
 import {
   acquireRouteText,
+  bestResponder,
   efficacyView,
   focusReasons,
   hitsToKnockOut,
@@ -107,5 +109,21 @@ describe('textos', () => {
   it('o ovo avisa que precisa de um Pokémon novo', () => {
     expect(acquireRouteText({kind: 'ovo', level: null})).toContain('precisa de um Pokémon novo');
     expect(acquireRouteText({kind: 'nível', level: 35})).toBe('Nível 35');
+  });
+});
+
+
+describe('bestResponder', () => {
+  const member = (uuid: string, outcome: 'vence' | 'perde', ourTurns: number, theirTurns: number) =>
+    ({
+      uuid,
+      matchups: [{opponentId: 'o#1', outcome, ourTurns, theirTurns, holds: false, faster: false, moveId: null, theirBest: null, damage: []}],
+    }) as unknown as GuideTeamMember;
+
+  it('prefere quem vence; sem vitória, devolve quem mais resiste', () => {
+    const winner = member('winner', 'vence', 3, 2);
+    const loser = member('loser', 'perde', 2, 4);
+    expect(bestResponder([loser, winner], 'o#1')?.uuid).toBe('winner');
+    expect(bestResponder([member('quick', 'perde', 1, 2), loser], 'o#1')?.uuid).toBe('loser');
   });
 });

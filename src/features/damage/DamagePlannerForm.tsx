@@ -122,9 +122,7 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
     if (state.result !== null) resultRef.current?.scrollIntoView({block: 'nearest'});
   }, [state.result]);
 
-  const currentMove = individual.equippedMoves[state.currentSlotIndex];
   const candidateMove = individual.learnedMoves.find((move) => move.id === state.candidateMoveId);
-  const currentSupported = currentMove !== undefined && damageMoveSupported(currentMove.id);
   const candidateSupported = state.candidateMoveId !== '' && view.candidateMoves.some((move) => move.id === state.candidateMoveId);
   const slotItems = individual.equippedMoves.map((move, index) => {
     const display = moveDisplay(move.id);
@@ -220,7 +218,7 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
   }
 
   const team = (
-    <section className={styles.panel} aria-label="Seu time">
+    <section className={styles.panel} data-column="time" aria-label="Seu time">
       <h3 className={styles.cap}>Seu time</h3>
       <ol className={styles.team}>
         {party.map(({member, slot}) => {
@@ -236,7 +234,7 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
                 onClick={() => onSelectIndividual(member.uuid)}
               >
                 <span className={styles.memberArt}>
-                  <PokemonArtwork speciesId={member.speciesId} formId={member.formId} shiny={member.shiny === true} variant="collection" />
+                  <PokemonArtwork speciesId={member.speciesId} formId={member.formId} shiny={member.shiny === true} variant="fill" />
                 </span>
                 <span className={styles.memberText}>
                   <strong>{memberSpecies.name}</strong>
@@ -318,9 +316,7 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
     pp: move.pp,
     ppUps: move.ppUps,
     supported: damageMoveSupported(move.id),
-    damage:
-      batchBySlot.get(index)?.current ??
-      (index === state.currentSlotIndex ? (state.result?.current ?? null) : null),
+    damage: batchBySlot.get(index)?.current ?? (index === state.currentSlotIndex ? (state.result?.current ?? null) : null),
   }));
   const candidateRow =
     state.candidateMoveId === ''
@@ -340,7 +336,7 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
   const diff = result ? differenceLine(result.current, result.candidate) : null;
 
   const moves = (
-    <section className={`${styles.panel} ${styles.movesPanel}`} aria-label="Golpes comparados">
+    <section className={`${styles.panel} ${styles.movesPanel}`} data-column="golpes" aria-label="Golpes comparados">
       <div className={styles.movesHead}>
         <h3 className={styles.cap}>Golpes de {actor.name}</h3>
         {result && (
@@ -447,7 +443,7 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
   );
 
   const inputs = (
-    <fieldset className={`${styles.inputs} real-damage-inputs`} disabled={calculating}>
+    <fieldset className={`${styles.inputs} real-damage-inputs`} data-column="ajustes" disabled={calculating}>
       <legend className={styles.visuallyHidden}>Alvo e situação da batalha</legend>
       <ComboBox
         className={styles.formField}
@@ -583,9 +579,9 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
           </section>
         </div>
       ) : (
-        <form className={`${styles.layout} real-damage-form`} onSubmit={submit} noValidate>
+        <form className={`${styles.layout} real-damage-form`} data-screen="dano" onSubmit={submit} noValidate>
           {team}
-          <section className={styles.battle} aria-label="Painel de batalha">
+          <section className={styles.battle} data-column="confronto" aria-label="Painel de batalha">
             {band}
             {moves}
           </section>

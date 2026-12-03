@@ -11,6 +11,7 @@ import {MovePreparation} from '../damage/MovePreparation';
 import type {PackContext, PlayerIndividual, PlayerSnapshot, PlayerStat} from '../../platform/api';
 import {
   Button,
+  Dialog,
   Disclosure,
   ItemIcon,
   KeywordText,
@@ -84,15 +85,19 @@ function StatRow({
   nature: 'up' | 'down' | null;
 }) {
   return (
-    <div className={styles.statRow} data-stat={stat.key} data-value={value ?? 'unknown'} data-iv={potential ?? 'unknown'} data-ev={ev ?? 'unknown'}>
+    <div
+      className={styles.statRow}
+      data-stat={stat.key}
+      data-value={value ?? 'unknown'}
+      data-iv={potential ?? 'unknown'}
+      data-ev={ev ?? 'unknown'}
+    >
       <span className={styles.statLabel}>
         {stat.label}
         {nature === 'up' && <CaretUp weight="bold" aria-label="aumentado pela natureza" />}
         {nature === 'down' && <CaretDown weight="bold" aria-label="reduzido pela natureza" />}
       </span>
-      <span className={styles.statBar}>
-        {fill !== null && <i style={{'--fill': fill} as CSSProperties} />}
-      </span>
+      <span className={styles.statBar}>{fill !== null && <i style={{'--fill': fill} as CSSProperties} />}</span>
       <b>{value ?? '—'}</b>
       <span
         className={styles.potential}
@@ -139,6 +144,7 @@ export function IndividualWorkspace({
 }: IndividualWorkspaceProps) {
   const titleId = useId();
   const [limitsOpen, setLimitsOpen] = useState(false);
+  const [swapOpen, setSwapOpen] = useState(false);
   const species = speciesDisplay(individual.speciesId, individual.formId);
   const chipText = formChipLabel(individual.speciesId, individual.formId);
   const nature = individual.observed.nature === null ? null : natureDisplay(individual.observed.nature);
@@ -168,7 +174,7 @@ export function IndividualWorkspace({
     '--c1': typeColorVar(species.types[0] ?? null),
     '--c2': typeColorVar(species.types[1] ?? species.types[0] ?? null),
   } as CSSProperties;
-  const extraLearned = individual.learnedMoves.slice(3);
+  const extraLearned = individual.learnedMoves.slice(2);
   const extraNames = extraLearned.map((move) => moveDisplay(move.id).name).join(', ');
 
   let equippedPicker: ReactNode = null;
@@ -239,7 +245,7 @@ export function IndividualWorkspace({
         </Button>
       )}
 
-      <section className={styles.sheet}>
+      <section className={styles.sheet} data-screen="ficha">
         <header className={styles.band} style={bandStyle}>
           <span className={styles.bandArt}>
             <PokemonArtwork
@@ -251,7 +257,7 @@ export function IndividualWorkspace({
             />
           </span>
           <div className={styles.bandMain}>
-            <h2 id={titleId} tabIndex={-1}>
+            <h2 id={titleId} tabIndex={-1} data-pokemon-name>
               {species.name}
             </h2>
             <div className={styles.bandTypes}>
@@ -261,6 +267,11 @@ export function IndividualWorkspace({
               <span className={styles.pill}>Nv. {individual.level ?? '?'}</span>
               {chipText && <span className={styles.pill}>{chipText}</span>}
               <span className={styles.pill}>{placeLabel}</span>
+              {equippedPicker !== null && learnedPicker !== null && (
+                <Button variant="quiet" className={styles.swapButton} onPress={() => setSwapOpen(true)}>
+                  Trocar golpe
+                </Button>
+              )}
             </div>
             <div className={styles.bandFacts}>
               <span className={styles.nature} data-tooltip={nature === null ? 'Natureza não capturada' : `Natureza ${nature.name}`}>
@@ -302,7 +313,11 @@ export function IndividualWorkspace({
                 const stageSpecies = speciesDisplay(stage.speciesId, 'normal');
                 const current = stage.speciesId === individual.speciesId;
                 return (
-                  <div key={`${stage.speciesId}-${stage.level ?? stage.itemId ?? 'x'}`} className={styles.evoStage} data-current={current ? 'true' : undefined}>
+                  <div
+                    key={`${stage.speciesId}-${stage.level ?? stage.itemId ?? 'x'}`}
+                    className={styles.evoStage}
+                    data-current={current ? 'true' : undefined}
+                  >
                     {index > 0 && (
                       <span className={styles.evoLink}>
                         {stage.itemId !== null ? (
@@ -324,7 +339,7 @@ export function IndividualWorkspace({
         </header>
 
         <div className={styles.body}>
-          <section className={styles.movesPanel} aria-label="Golpes">
+          <section className={styles.movesPanel} data-column="golpes" aria-label="Golpes">
             <h3 className={styles.panelTitle}>Golpes</h3>
             {!individual.equippedMovesKnown ? (
               <p className={styles.emptyState} role="status">
@@ -336,17 +351,20 @@ export function IndividualWorkspace({
               </p>
             ) : (
               <ul className={styles.moveRows}>
-                {individual.equippedMoves.slice(0, 4).map((move, index) => {
+                {individual.equippedMoves.slice(0, 4).map((move) => {
                   const display = moveDisplay(move.id);
                   const facts = moveFacts(move.id, packContext.texts);
                   return (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: a lista capturada pode repetir golpes; o índice evita chaves duplicadas
                     <li
-                      key={`${index}-${move.id}`}
+                      key={`${move.id}-${move.pp ?? 'x'}-${move.ppUps ?? 'x'}`}
                       data-move-name={display.name}
                       style={{'--move-card-type': typeColorVar(display.type)} as CSSProperties}
                     >
-                      <RichTip focusable={false} label={`${display.name}: ficha do golpe`} content={<MoveCardTip moveId={move.id} texts={packContext.texts} />}>
+                      <RichTip
+                        focusable={false}
+                        label={`${display.name}: ficha do golpe`}
+                        content={<MoveCardTip moveId={move.id} texts={packContext.texts} />}
+                      >
                         <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
                           <MoveMeta pp={move.pp} ppUps={move.ppUps} accuracy={facts?.accuracy ?? null} />
                         </MoveChip>
@@ -362,13 +380,20 @@ export function IndividualWorkspace({
               </ul>
             )}
             {individual.learnedMoves.length > 0 && (
-              <div className={styles.learned} aria-label="Golpes aprendidos">
+              <section className={styles.learned} aria-label="Golpes aprendidos">
                 <span className={styles.learnedTitle}>Aprendidos</span>
                 <span className={styles.learnedTags}>
-                  {individual.learnedMoves.slice(0, 3).map((move) => {
+                  {individual.learnedMoves.slice(0, 2).map((move) => {
                     const display = moveDisplay(move.id);
                     return (
-                      <MoveChip key={move.id} name={display.name} type={display.type} category={display.category} power={display.power} variant="chip" />
+                      <MoveChip
+                        key={move.id}
+                        name={display.name}
+                        type={display.type}
+                        category={display.category}
+                        power={display.power}
+                        variant="chip"
+                      />
                     );
                   })}
                   {extraLearned.length > 0 && (
@@ -377,21 +402,20 @@ export function IndividualWorkspace({
                     </span>
                   )}
                 </span>
-              </div>
+              </section>
             )}
             {equippedPicker !== null && learnedPicker !== null && (
-              <details className={styles.swap}>
-                <summary>Trocar golpe</summary>
+              <Dialog isOpen={swapOpen} onOpenChange={setSwapOpen} title="Trocar golpe">
                 <div className={styles.swapBody}>
                   {equippedPicker}
                   {learnedPicker}
                   <MovePreparation individual={individual} plan={moveSwapPlan} onOpenDamage={onOpenDamage} />
                 </div>
-              </details>
+              </Dialog>
             )}
           </section>
 
-          <section className={styles.statsPanel} aria-label="Atributos">
+          <section className={styles.statsPanel} data-column="atributos" aria-label="Atributos">
             <h3 className={styles.panelTitle}>
               Atributos <small>{evSummary.text}</small>
             </h3>
@@ -433,7 +457,7 @@ export function IndividualWorkspace({
             </div>
           </section>
 
-          <section className={styles.typesPanel} aria-label="Tipos">
+          <section className={styles.typesPanel} data-column="tipos" aria-label="Tipos">
             <TypeGrid kind="defense" factors={defense} />
             <TypeGrid kind="attack" factors={attack} />
           </section>
@@ -442,9 +466,9 @@ export function IndividualWorkspace({
 
       <Disclosure className={styles.captureDisclosure} title="Como calculamos" isExpanded={limitsOpen} onExpandedChange={setLimitsOpen}>
         <p className={styles.limits}>
-          As barras usam os atributos calculados a partir do potencial, dos pontos de treino e da natureza capturados. As grades de tipo contam
-          os tipos do Pokémon (Recebe) e os tipos dos golpes equipados com poder (Causa); golpe de status não entra. Potencial é a faixa de
-          nascença, de 0 a 31.
+          As barras usam os atributos calculados a partir do potencial, dos pontos de treino e da natureza capturados. As grades de tipo
+          contam os tipos do Pokémon (Recebe) e os tipos dos golpes equipados com poder (Causa); golpe de status não entra. Potencial é a
+          faixa de nascença, de 0 a 31.
         </p>
       </Disclosure>
     </aside>

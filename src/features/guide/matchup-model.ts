@@ -12,8 +12,7 @@ const MULTIPLIERS: Record<number, string> = {4: '×4', 2: '×2', 0.5: '×½', 0.
 
 export function efficacyView(effectiveness: GuideMoveDamage['effectiveness'] | undefined, status = false): EfficacyView {
   if (status) return {kind: 'status', label: 'Golpe de status', multiplier: null, value: null};
-  if (effectiveness === null || effectiveness === undefined)
-    return {kind: 'unknown', label: 'Sem cálculo', multiplier: null, value: null};
+  if (effectiveness === null || effectiveness === undefined) return {kind: 'unknown', label: 'Sem cálculo', multiplier: null, value: null};
   if (effectiveness === 0) return {kind: 'immune', label: 'Sem efeito', multiplier: MULTIPLIERS[0] ?? null, value: 0};
   if (effectiveness > 1)
     return {kind: 'super', label: 'Super eficaz', multiplier: MULTIPLIERS[effectiveness] ?? null, value: effectiveness};
@@ -105,18 +104,21 @@ export function verdictFacts(matchup: GuideMatchup, opponentName: string): Verdi
   ];
 }
 
-/** Melhor membro contra o adversário: segura a troca primeiro, depois derruba em menos turnos e aguenta mais. */
+/** Melhor membro contra o adversário: segura a troca primeiro, depois derruba em menos turnos e aguenta mais; sem vitória, o que mais resiste. */
 export function bestResponder(team: readonly GuideTeamMember[], opponentId: string): GuideTeamMember | null {
+  const entries = [...team]
+    .map((member) => ({member, matchup: member.matchups.find((entry) => entry.opponentId === opponentId)}))
+    .filter((entry): entry is {member: GuideTeamMember; matchup: GuideMatchup} => entry.matchup !== undefined);
+  const winners = entries.filter((entry) => entry.matchup.outcome === 'vence');
+  const pool = winners.length > 0 ? winners : entries;
   return (
-    [...team]
-      .map((member) => ({member, matchup: member.matchups.find((entry) => entry.opponentId === opponentId)}))
-      .filter((entry): entry is {member: GuideTeamMember; matchup: GuideMatchup} => entry.matchup?.outcome === 'vence')
-      .sort(
-        (left, right) =>
-          Number(right.matchup.holds) - Number(left.matchup.holds) ||
+    pool.sort((left, right) =>
+      winners.length > 0
+        ? Number(right.matchup.holds) - Number(left.matchup.holds) ||
           left.matchup.ourTurns - right.matchup.ourTurns ||
-          right.matchup.theirTurns - left.matchup.theirTurns,
-      )[0]?.member ?? null
+          right.matchup.theirTurns - left.matchup.theirTurns
+        : right.matchup.theirTurns - left.matchup.theirTurns || left.matchup.ourTurns - right.matchup.ourTurns,
+    )[0]?.member ?? null
   );
 }
 

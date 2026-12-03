@@ -87,7 +87,7 @@ function TeamCard({individual, selected, onSelect}: {individual: PlayerIndividua
         <PokemonArtwork speciesId={individual.speciesId} formId={individual.formId} shiny={individual.shiny === true} variant="fill" />
       </span>
       <span className={styles.sideText}>
-        <strong>{display.name}</strong>
+        <strong data-pokemon-name>{display.name}</strong>
         <span>
           <TypeDots types={display.types} />
           <small>Nv. {individual.level ?? '?'}</small>
@@ -151,8 +151,15 @@ function BoxBoard({box, selectedUuid, onSelect}: {box: PcBox; selectedUuid: stri
                 } as CSSProperties
               }
             >
-              <PokemonArtwork speciesId={individual.speciesId} formId={individual.formId} shiny={individual.shiny === true} variant="fill" />
-              <span className={styles.levelBadge}>{individual.level ?? '?'}</span>
+              <PokemonArtwork
+                speciesId={individual.speciesId}
+                formId={individual.formId}
+                shiny={individual.shiny === true}
+                variant="fill"
+              />
+              <span className={styles.levelBadge} data-overlap="ok">
+                {individual.level ?? '?'}
+              </span>
             </ListBoxItem>
           );
         }}
@@ -183,17 +190,18 @@ export function CollectionWorkspace({snapshot, view, selectedUuid, onSelect}: Co
     (selectedBox?.container === 'pc' ? boxes.find((box) => box.box === selectedBox.box) : undefined) ??
     boxes[0];
   const boxIndex = activeBox === undefined ? -1 : boxes.findIndex((box) => box.box === activeBox.box);
+  const selectedPcBox = selectedBox?.container === 'pc' ? selectedBox.box : null;
   const heading = view === 'team' ? 'Equipe' : 'PC';
 
   useEffect(() => {
-    if (selectedBox?.container === 'pc') setBoxChoice(selectedBox.box);
-  }, [selectedBox?.container, selectedBox?.container === 'pc' ? selectedBox.box : null]);
+    if (selectedPcBox !== null) setBoxChoice(selectedPcBox);
+  }, [selectedPcBox]);
 
   if (view === 'team') {
     const party = allInView.slice(0, 6);
     const emptySlots = Array.from({length: Math.max(0, 6 - party.length)}, (_, index) => party.length + index);
     return (
-      <section className={styles.root} data-testid="collection" aria-labelledby={headingId}>
+      <section className={styles.root} data-testid="collection" data-screen="colecao" aria-labelledby={headingId}>
         <h2 id={headingId} className={styles.visuallyHidden}>
           {heading}
         </h2>
@@ -232,7 +240,7 @@ export function CollectionWorkspace({snapshot, view, selectedUuid, onSelect}: Co
   }
 
   return (
-    <section className={styles.root} data-testid="collection" aria-labelledby={headingId}>
+    <section className={styles.root} data-testid="collection" data-screen="pc" aria-labelledby={headingId}>
       <h2 id={headingId} className={styles.visuallyHidden}>
         PC
       </h2>

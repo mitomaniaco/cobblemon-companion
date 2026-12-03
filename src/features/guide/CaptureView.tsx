@@ -73,10 +73,14 @@ function SuggestionCard({
               <PokemonArtwork speciesId={final} formId="normal" variant="fill" />
             </span>
           )}
-          {suggestion.stages.length > 0 && <em className={styles.artBadge}>{suggestion.stages[0].level}</em>}
+          {suggestion.stages.length > 0 && (
+            <em className={styles.artBadge} data-overlap="ok">
+              {suggestion.stages[0].level}
+            </em>
+          )}
         </span>
         <span className={styles.cardName}>
-          <strong>{species.name}</strong>
+          <strong data-pokemon-name>{species.name}</strong>
           <span className={styles.cardTypes}>
             {species.types.map((type) => (
               <span key={type} className={styles.typeDot} style={{background: typeColorVar(type), color: typeInkVar(type)}}>
@@ -163,8 +167,8 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
   ];
 
   return (
-    <div className={styles.captures}>
-      <div className={styles.left}>
+    <div className={styles.captures} data-screen="captures">
+      <div className={styles.left} data-column="lista">
         {groups.map((group) =>
           group.items.length === 0 ? null : (
             <section key={group.key} className={styles.group} aria-label={group.title}>
@@ -186,7 +190,7 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
         )}
       </div>
 
-      <div className={styles.right}>
+      <div className={styles.right} data-column="detalhe">
         <div className={styles.detailBanner} style={style}>
           <div className={styles.evolutionLine}>
             <div>
@@ -195,7 +199,7 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
             </div>
             {selected.stages.map((stage) => (
               <div key={stage.speciesId}>
-                <i>{stage.level}</i>
+                <i data-overlap="ok">{stage.level}</i>
                 <PokemonArtwork speciesId={stage.speciesId} formId="normal" variant="fill" />
                 <span>{speciesDisplay(stage.speciesId, 'normal').name}</span>
               </div>

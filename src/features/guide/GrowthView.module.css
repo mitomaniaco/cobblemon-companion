@@ -228,6 +228,7 @@
 }
 
 .evoStep {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: calc(0.35 * var(--u));
@@ -260,8 +261,13 @@
 }
 
 .evoBadge {
+  position: absolute;
+  top: calc(2.6 * var(--u));
+  left: calc(-0.2 * var(--u));
+  z-index: 2;
   display: grid;
   place-items: center;
+  transform: translate(-50%, -50%);
 }
 
 .changes {
@@ -380,8 +386,8 @@
   min-height: 0;
   flex: 1 1 auto;
   align-content: start;
-  gap: calc(0.4 * var(--u));
-  padding: calc(0.7 * var(--u)) calc(0.8 * var(--u));
+  gap: calc(0.3 * var(--u));
+  padding: calc(0.6 * var(--u)) calc(0.8 * var(--u));
   border-radius: calc(1.1 * var(--u));
   background: var(--color-surface);
   overflow: hidden;
@@ -434,7 +440,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: calc(0.25 * var(--u));
-  padding: calc(0.2 * var(--u));
+  padding: calc(0.15 * var(--u));
   border-radius: calc(0.6 * var(--u));
   background: var(--color-raised);
 }
@@ -498,7 +504,7 @@
   min-width: 0;
   align-items: center;
   gap: calc(0.3 * var(--u));
-  padding: calc(0.2 * var(--u)) calc(0.4 * var(--u));
+  padding: calc(0.15 * var(--u)) calc(0.4 * var(--u));
   border-radius: calc(0.6 * var(--u));
   background: var(--color-raised);
 }
@@ -516,14 +522,15 @@
 
 .shortcuts strong {
   overflow: hidden;
-  font-size: calc(0.86 * var(--u));
+  font-size: calc(0.8 * var(--u));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .shortcuts small {
   color: var(--color-muted);
-  font-size: calc(0.78 * var(--u));
+  font-size: calc(0.72 * var(--u));
+  line-height: 1.1;
 }
 
 .state {

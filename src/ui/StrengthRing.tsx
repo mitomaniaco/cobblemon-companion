@@ -32,11 +32,11 @@ export function StrengthRing({speciesId, formId, shiny, wins, total, name, when}
   const toneVar = tone === 'good' ? '--color-success' : tone === 'mid' ? '--color-accent-bright' : '--color-error';
   const style = {'--p': percent, '--ring': `var(${toneVar})`} as CSSProperties;
   return (
-    <span className={styles.ring} style={style} role="img" aria-label={label} data-tooltip={label} data-tone={tone}>
+    <span className={styles.ring} style={style} role="img" aria-label={label} data-tooltip={label} data-tone={tone} data-strength-ring>
       <span className={styles.art}>
         <PokemonArtwork speciesId={speciesId} formId={formId} shiny={shiny} variant="fill" />
       </span>
-      <b>{wins}</b>
+      <b data-overlap="ok">{wins}</b>
     </span>
   );
 }

@@ -123,10 +123,12 @@
 }
 
 .memberArt {
+  position: relative;
   display: grid;
   width: calc(3.4 * var(--u));
   height: calc(3.4 * var(--u));
   place-items: center;
+  overflow: hidden;
 }
 
 .memberArt figure,
@@ -214,14 +216,21 @@
 }
 
 .fighterArt {
+  position: relative;
   display: grid;
   width: calc(4.6 * var(--u));
   height: calc(4.6 * var(--u));
   place-items: center;
+  overflow: hidden;
 }
 
 .fighterArt figure,
 .fighterArt img {
+  width: 100%;
+  height: 100%;
+}
+
+.fighterArt :global([class*="frame"]) {
   width: 100%;
   height: 100%;
 }

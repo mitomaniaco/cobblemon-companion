@@ -53,7 +53,13 @@ export type DamagePlannerAction =
   | {type: 'stat-updated'; identity: DamageWorkspaceIdentity; group: 'ivs' | 'evs'; stat: PlayerStat; value: string}
   | {type: 'confirmation-updated'; identity: DamageWorkspaceIdentity; key: DamageConfirmationKey; checked: boolean}
   | {type: 'calculation-started'; identity: DamageWorkspaceIdentity; requestId: number}
-  | {type: 'calculation-succeeded'; identity: DamageWorkspaceIdentity; requestId: number; result: RealDamageResult; batch?: DamageSlotResult[]}
+  | {
+      type: 'calculation-succeeded';
+      identity: DamageWorkspaceIdentity;
+      requestId: number;
+      result: RealDamageResult;
+      batch?: DamageSlotResult[];
+    }
   | {type: 'calculation-failed'; identity: DamageWorkspaceIdentity; requestId: number; error: string}
   | {type: 'calculation-invalidated'; identity: DamageWorkspaceIdentity};
 
