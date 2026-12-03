@@ -45,3 +45,30 @@ export function summarizeEvs(facts: readonly StatFact[]): EvTotal {
   const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
   return {total, knownCount, text: `EVs ${total}/${MAX_EV_TOTAL}`, fill: Math.min(1, total / MAX_EV_TOTAL)};
 }
+
+/** Atributo real no nível, com IV/EV e a natureza (×1,1 / ×0,9); `null` quando falta algum dado. */
+export function computedStat({
+  base,
+  iv,
+  ev,
+  level,
+  nature,
+  hp,
+}: {
+  base: number | null;
+  iv: number | null;
+  ev: number | null;
+  level: number | null;
+  nature: number;
+  hp: boolean;
+}): number | null {
+  if (base === null || iv === null || ev === null || level === null) return null;
+  const core = Math.floor(((2 * base + iv + Math.floor(ev / 4)) * level) / 100);
+  if (hp) return core + level + 10;
+  return Math.floor((core + 5) * nature);
+}
+
+/** Cinco pontos de potencial: IV 0–31 arredondado para 0–5. */
+export function potentialDots(iv: number | null): number {
+  return iv === null ? 0 : Math.max(0, Math.min(5, Math.round((iv / MAX_IV) * 5)));
+}

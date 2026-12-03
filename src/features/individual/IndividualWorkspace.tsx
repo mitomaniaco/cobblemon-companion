@@ -21,10 +21,15 @@ import {
   TabPanels,
   Tabs,
   TypeBadge,
+  TypeIcon,
+  TypeMultiplier,
   ItemIcon,
   MovePicker,
   typeColorVar,
 } from '../../ui';
+import type {PackContext} from '../../platform/api';
+import {attackMultipliers, ALL_TYPES, defensiveMultipliers} from '../../domain/type-chart';
+import {potentialDots} from '../../domain/stats-format';
 import {IvRadar} from './IvRadar';
 import styles from './IndividualWorkspace.module.css';
 
@@ -33,6 +38,7 @@ export type IndividualWorkspaceTab = 'summary' | 'moves' | 'stats';
 export interface IndividualWorkspaceProps {
   individual: PlayerIndividual;
   snapshot: PlayerSnapshot;
+  packContext: PackContext;
   selectedTab: IndividualWorkspaceTab;
   onTabChange(tab: IndividualWorkspaceTab): void;
   returnButtonLabel: string;
@@ -287,13 +293,21 @@ const STAT_LABEL: Record<PlayerStat, string> = Object.fromEntries(STAT_ROWS.map(
   PlayerStat,
   string
 >;
-function StatCell({fact, max}: {fact: StatFact; max: number}) {
+function StatCell({fact, max, dots}: {fact: StatFact; max: number; dots?: number}) {
   const fill = statFill(fact, max);
   const style = {'--fill': fill ?? 0} as CSSProperties;
+  const value = statValue(fact);
   return (
     <td>
       {fill !== null && <span className={styles.statBar} style={style} aria-hidden="true" />}
       {formatStat(fact)}
+      {dots !== undefined && (
+        <span className={styles.ivDots} role="img" aria-label={`Potencial ${value ?? 'desconhecido'} de ${MAX_IV}`}>
+          {[0, 1, 2, 3, 4].map((dot) => (
+            <i key={dot} data-on={dot < dots ? 'true' : undefined} />
+          ))}
+        </span>
+      )}
     </td>
   );
 }
@@ -315,6 +329,7 @@ function NatureLine({plus, minus}: {plus: PlayerStat | null; minus: PlayerStat |
 export function IndividualWorkspace({
   individual,
   snapshot,
+  packContext,
   selectedTab,
   onTabChange,
   returnButtonLabel,
@@ -342,6 +357,14 @@ export function IndividualWorkspace({
   const evSummary = summarizeEvs(STAT_ROWS.map((stat) => individual.battleStats.evs[stat.key]));
   const view = getMoveSwapView(individual, moveSwapPlan);
   const planned = moveSwapPlan.individualUuid === individual.uuid;
+  const evolutionLine = packContext.evolutionLines[individual.speciesId.replace(/^[^:]+:/, '')] ?? [];
+  const defense = defensiveMultipliers(species.types);
+  const attack = attackMultipliers(
+    individual.equippedMoves.map((move) => {
+      const display = moveDisplay(move.id);
+      return {type: display.type, power: display.power};
+    }),
+  );
   let equippedPicker: ReactNode;
   let learnedPicker: ReactNode;
   if (view.status === 'ready') {
@@ -483,6 +506,35 @@ export function IndividualWorkspace({
                 <dd>{formLabel}</dd>
               </div>
             </dl>
+            {evolutionLine.length > 1 && (
+              <section className={styles.evolutionLine} aria-label="Linha evolutiva">
+                {evolutionLine.map((stage, index) => {
+                  const stageSpecies = speciesDisplay(stage.speciesId, 'normal');
+                  const current = stage.speciesId === individual.speciesId;
+                  return (
+                    <div
+                      key={`${stage.speciesId}-${stage.level ?? stage.itemId ?? 'x'}`}
+                      className={styles.evoStage}
+                      data-current={current ? 'true' : undefined}
+                    >
+                      {index > 0 && (
+                        <span className={styles.evoLink}>
+                          {stage.itemId !== null ? (
+                            <ItemIcon itemDexId={dexId(stage.itemId)} />
+                          ) : (
+                            <b>{stage.level === null ? '—' : stage.level}</b>
+                          )}
+                        </span>
+                      )}
+                      <span className={styles.evoArt}>
+                        <PokemonArtwork speciesId={stage.speciesId} formId="normal" variant="fill" />
+                      </span>
+                      <span>{stageSpecies.name}</span>
+                    </div>
+                  );
+                })}
+              </section>
+            )}
             <section className={styles.inUse} aria-labelledby={`${panelIds}-in-use-title`}>
               <h3 id={`${panelIds}-in-use-title`} className={styles.subheading}>
                 Em uso
@@ -572,7 +624,11 @@ export function IndividualWorkspace({
                             </>
                           )}
                         </th>
-                        <StatCell fact={individual.battleStats.ivs[stat.key]} max={MAX_IV} />
+                        <StatCell
+                          fact={individual.battleStats.ivs[stat.key]}
+                          max={MAX_IV}
+                          dots={potentialDots(statValue(individual.battleStats.ivs[stat.key]))}
+                        />
                         <StatCell fact={individual.battleStats.hyperTrainedIvs[stat.key]} max={MAX_IV} />
                         <StatCell fact={individual.battleStats.evs[stat.key]} max={MAX_EV} />
                       </tr>
@@ -580,6 +636,30 @@ export function IndividualWorkspace({
                   </tbody>
                 </table>
               </section>
+              <div className={styles.typeGrids}>
+                <section aria-label="Tipos que recebe" data-kind="defense">
+                  <h4>Recebe</h4>
+                  <div className={styles.typeGrid}>
+                    {ALL_TYPES.map((type) => (
+                      <span key={type} data-factor={defense[type] === 1 ? undefined : defense[type]}>
+                        <TypeIcon type={type} label={type} />
+                        <TypeMultiplier value={defense[type] as 0 | 0.25 | 0.5 | 1 | 2 | 4} />
+                      </span>
+                    ))}
+                  </div>
+                </section>
+                <section aria-label="Tipos que causa" data-kind="attack">
+                  <h4>Causa</h4>
+                  <div className={styles.typeGrid}>
+                    {ALL_TYPES.map((type) => (
+                      <span key={type} data-factor={attack[type] === 1 ? undefined : attack[type]}>
+                        <TypeIcon type={type} label={type} />
+                        <TypeMultiplier value={attack[type] as 0 | 0.25 | 0.5 | 1 | 2 | 4} />
+                      </span>
+                    ))}
+                  </div>
+                </section>
+              </div>
             </section>
           </TabPanel>
         </TabPanels>

@@ -1,10 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import {
+  computedStat,
   formatStat,
   MAX_EV,
   MAX_EV_TOTAL,
   MAX_IV,
   NO_OVERRIDE_TEXT,
+  potentialDots,
   statFill,
   statValue,
   summarizeEvs,
@@ -75,5 +77,33 @@ describe('total de EVs', () => {
     const summary = summarizeEvs([known(252), unknown, known(0), known(0), known(0), known(6)]);
     expect(summary).toMatchObject({total: null, knownCount: 5, fill: null});
     expect(summary.text).toBe('EVs incompletos (5/6 capturados)');
+  });
+});
+
+describe('atributo real', () => {
+  it('calcula HP e os demais com a natureza', () => {
+    expect(computedStat({base: 100, iv: 31, ev: 252, level: 50, nature: 1, hp: true})).toBe(207);
+    expect(computedStat({base: 100, iv: 31, ev: 0, level: 50, nature: 1, hp: false})).toBe(120);
+    expect(computedStat({base: 100, iv: 31, ev: 0, level: 50, nature: 1.1, hp: false})).toBe(132);
+    expect(computedStat({base: 100, iv: 31, ev: 0, level: 50, nature: 0.9, hp: false})).toBe(108);
+  });
+
+  it('sem IV, EV ou nível devolve null, nunca zero', () => {
+    expect(computedStat({base: 100, iv: null, ev: 0, level: 50, nature: 1, hp: false})).toBeNull();
+    expect(computedStat({base: 100, iv: 31, ev: null, level: 50, nature: 1, hp: false})).toBeNull();
+    expect(computedStat({base: null, iv: 31, ev: 0, level: 50, nature: 1, hp: false})).toBeNull();
+  });
+});
+
+describe('pontos de potencial', () => {
+  it.each([
+    [31, 5],
+    [25, 4],
+    [12, 2],
+    [3, 0],
+    [0, 0],
+    [null, 0],
+  ])('IV %s → %s pontos', (iv, dots) => {
+    expect(potentialDots(iv)).toBe(dots);
   });
 });

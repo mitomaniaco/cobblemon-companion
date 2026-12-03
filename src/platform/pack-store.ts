@@ -37,6 +37,7 @@ const EMPTY_PACK_CONTEXT: PackContext = {
   availablePacks: [],
   catalog: EMPTY_PACK_CATALOG,
   campaign: {},
+  evolutionLines: {},
   texts: EMPTY_PACK_TEXTS,
 };
 

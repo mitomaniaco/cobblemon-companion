@@ -782,6 +782,8 @@ export type PackContext = {
   availablePacks: Array<{id: string; name: string}>;
   catalog: PackCatalogSummary;
   campaign: Record<string, PackCampaignSeries>;
+  /** Linha evolutiva normal por slug do catálogo: do estágio inicial ao final, com nível ou item entre eles. */
+  evolutionLines: Record<string, Array<{speciesId: string; level: number | null; itemId: string | null}>>;
   texts: PackTexts;
 };
 

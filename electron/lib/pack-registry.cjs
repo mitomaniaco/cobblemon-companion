@@ -165,6 +165,50 @@ function resolveActivePackId({configPath = DEFAULT_CONFIG_PATH, dataSource = 'sa
 }
 
 /** Contexto público do perfil ativo para o renderer (metadados, capacidades, catálogo, campanha e textos). */
+function buildEvolutionLines(evolutions) {
+  const parents = new Map();
+  const children = new Map();
+  for (const [slug, list] of Object.entries(evolutions ?? {})) {
+    for (const evolution of list) {
+      if (evolution.toFormId !== 'normal') continue;
+      const target = evolution.to.replace(/^[^:]+:/, '');
+      if (!parents.has(target)) parents.set(target, slug);
+      if (!children.has(slug)) children.set(slug, []);
+      children.get(slug).push(evolution);
+    }
+  }
+  const requirement = (evolution) => {
+    const level = /level\(minLevel=(\d+)\)/.exec(evolution.requirement ?? '')?.[1];
+    const item = /requiredContext=([^\s;]+)/.exec(evolution.requirement ?? '')?.[1];
+    return {level: level === undefined ? null : Number(level), itemId: item ?? null};
+  };
+  const lines = {};
+  for (const slug of Object.keys(evolutions ?? {})) {
+    const ancestors = [];
+    let current = slug;
+    const seen = new Set();
+    while (parents.has(current) && !seen.has(current) && ancestors.length < 2) {
+      seen.add(current);
+      current = parents.get(current);
+      ancestors.unshift({speciesId: `cobblemon:${current}`, level: null, itemId: null});
+    }
+    const path = [
+      ...ancestors,
+      {speciesId: `cobblemon:${slug}`, level: null, itemId: null},
+    ];
+    let species = slug;
+    while (path.length < 3) {
+      const next = (children.get(species) ?? []).find((evolution) => evolution.toFormId === 'normal');
+      if (!next) break;
+      const {level, itemId} = requirement(next);
+      path.push({speciesId: next.to, level, itemId});
+      species = next.to.replace(/^[^:]+:/, '');
+    }
+    if (path.length > 0) lines[slug] = path;
+  }
+  return lines;
+}
+
 function buildPackContext(packId = DEFAULT_PACK_ID, options = {}) {
   const pack = getPack(packId, options);
   const guide = pack.loadGuideData();
@@ -187,6 +231,7 @@ function buildPackContext(packId = DEFAULT_PACK_ID, options = {}) {
       natures: pack.catalog.natures,
     },
     campaign: guide.campaign,
+    evolutionLines: buildEvolutionLines(guide.evolutions),
     texts,
   };
 }

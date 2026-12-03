@@ -1015,6 +1015,7 @@ export function TrainerApp() {
                     <IndividualWorkspace
                       individual={selectedIndividual}
                       snapshot={session.snapshot}
+                      packContext={packState.context}
                       selectedTab={detailTab}
                       onTabChange={setDetailTab}
                       returnButtonLabel={collectionView === 'team' ? 'Voltar à equipe' : 'Voltar ao PC'}
