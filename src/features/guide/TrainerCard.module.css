@@ -617,10 +617,6 @@ button.trailRow {
   border-top: 1px solid #ffffff10;
 }
 
-.col[data-col="player"] {
-  background: linear-gradient(180deg, #1d2440, #141a30);
-}
-
 .col[data-col="opp"] {
   background: linear-gradient(180deg, #141a30, #10152a);
 }
@@ -1740,10 +1736,6 @@ button.answerRow:hover {
 
   .cols[data-mode="campaign"] {
     grid-template-columns: minmax(calc(14 * var(--u)), 0.7fr) minmax(0, 2fr) minmax(calc(17 * var(--u)), 0.95fr);
-  }
-
-  .cols[data-mode="pve"] {
-    grid-template-columns: calc(15.5 * var(--u)) minmax(calc(15.5 * var(--u)), 0.9fr) minmax(0, 1.6fr);
   }
 
   .col {

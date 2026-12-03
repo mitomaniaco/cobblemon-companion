@@ -31,6 +31,7 @@ import {useBattlePlan} from '../features/guide/useBattlePlan';
 import {useEvolutionPlan} from '../features/guide/useEvolutionPlan';
 import {useCapturePlan} from '../features/guide/useCapturePlan';
 import {useTrainingPlan} from '../features/guide/useTrainingPlan';
+import {useTeamOutlook} from '../features/guide/useTeamOutlook';
 import {resolveEffectiveLevelCap, useLevelCapState} from '../features/guide/level-cap-state';
 import {useGuideProgress} from '../features/guide/useGuideProgress';
 import {usePlayerAvatar} from '../features/guide/usePlayerAvatar';
@@ -643,6 +644,7 @@ export function TrainerApp() {
   const evolutions = useEvolutionPlan(api, session.snapshot, guide.result, effectiveLevelCap);
   const captures = useCapturePlan(api, session.snapshot, guide.result);
   const training = useTrainingPlan(api, session.snapshot, guide.result, effectiveLevelCap);
+  const outlook = useTeamOutlook(api, session.snapshot, guide.result, effectiveLevelCap);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -962,6 +964,7 @@ export function TrainerApp() {
                   evolutions={evolutions}
                   captures={captures}
                   training={training}
+                  outlook={outlook}
                   levelCapInput={levelCapInput}
                   onLevelCapInputChange={setLevelCapInput}
                   respectLevelCap={respectLevelCap}

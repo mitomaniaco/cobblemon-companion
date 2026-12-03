@@ -974,6 +974,79 @@ async function exerciseDemoSource(window) {
   );
   check(outlook.ms < 60_000, `A perspectiva da equipe demorou ${outlook.ms} ms.`);
   console.log(`PASS perspectiva da equipe em demonstração: ${outlook.members} membros, ${outlook.opponents} adversários, ${outlook.ms} ms`);
+
+  // PvE da demonstração: três resoluções sem rolagem, seis linhas e troca do detalhe sem mudar a altura.
+  await evaluate(
+    contents,
+    `[...document.querySelectorAll('[aria-label="Objetivo do guia"] label')].find((node) => node.textContent.trim() === 'PvE geral')?.click()`,
+  );
+  await waitFor(
+    contents,
+    `document.querySelectorAll('[aria-label="Sua equipe"] > li button').length === 6 && Boolean(document.querySelector('ul[aria-label="Golpes do membro"] > li'))`,
+    'PvE da demonstração com seis linhas e golpes',
+  );
+  for (const layout of [
+    {width: 1280, height: 680, shot: 'pve-1280x680.png'},
+    {width: 1568, height: 742, shot: 'pve-1568x742.png'},
+    {width: 1568, height: 880, shot: 'pve-1568x880.png'},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport PvE ${layout.width}x${layout.height}`);
+    const metrics = await evaluate(
+      contents,
+      `(() => {
+        const hero = document.querySelector('[aria-label="Objetivo PvE"]');
+        const board = hero?.querySelector('[aria-label="Adversários da faixa"]');
+        return {
+          heroScroll: hero ? hero.scrollHeight - hero.clientHeight : -1,
+          heroOverflow: hero ? hero.scrollWidth - hero.clientWidth : -1,
+          pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          pageScroll: document.documentElement.scrollHeight > document.documentElement.clientHeight,
+          rows: [...(hero?.querySelectorAll('[aria-label="Sua equipe"] > li button') ?? [])].map((row) => Math.round(row.getBoundingClientRect().height)),
+          boardCells: board?.querySelectorAll('button').length ?? 0,
+        };
+      })()`,
+    );
+    check(metrics.heroScroll <= 1, `O PvE em ${layout.width}x${layout.height} rolou ${metrics.heroScroll}px dentro do cartão.`);
+    check(metrics.heroOverflow <= 1, `O PvE em ${layout.width}x${layout.height} estourou ${metrics.heroOverflow}px na horizontal.`);
+    check(!metrics.pageOverflow && !metrics.pageScroll, `O PvE em ${layout.width}x${layout.height} gerou rolagem na página.`);
+    check(
+      metrics.rows.length === 6 && metrics.rows.every((height) => height > 0),
+      `As seis linhas do PvE em ${layout.width}x${layout.height} não têm altura.`,
+    );
+    check(metrics.boardCells > 0, `A grade de adversários do PvE em ${layout.width}x${layout.height} ficou vazia.`);
+    await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Objetivo PvE"]');
+  }
+  const selection = await evaluate(
+    contents,
+    `(async () => {
+      const rows = [...document.querySelectorAll('[aria-label="Sua equipe"] > li button')];
+      const heights = [];
+      const names = [];
+      for (const row of rows) {
+        row.click();
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        heights.push(Math.round(document.querySelector('ul[aria-label="Golpes do membro"]').getBoundingClientRect().height));
+        names.push(document.querySelector('[aria-label="Objetivo PvE"] h3')?.textContent ?? '');
+      }
+      return {heights, names, distinct: new Set(names).size};
+    })()`,
+  );
+  check(
+    selection.heights.every((height) => height === selection.heights[0]),
+    `Selecionar as seis linhas mudou a altura dos golpes: ${selection.heights.join(', ')}.`,
+  );
+  check(selection.distinct >= 5, `Selecionar as seis linhas trocou o detalhe em só ${selection.distinct} casos.`);
+  console.log('PASS PvE da demonstração: sem rolagem em 1280x680, 1568x742 e 1568x880, seis linhas e detalhe que troca sem mudar a altura');
+  await evaluate(
+    contents,
+    `[...document.querySelectorAll('[aria-label="Objetivo do guia"] label')].find((node) => node.textContent.trim() === 'Campanha')?.click()`,
+  );
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Trainer Card"] [aria-label="Próximo desafio"], [aria-label="Trainer Card"] [aria-label="Desafio escolhido"]'))`,
+    'volta para a campanha da demonstração',
+  );
   // O próximo desafio da campanha de demonstração já vem montado; as abas usam o motor real com a fixture de snapshot.
   await waitFor(
     contents,
@@ -2163,7 +2236,14 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
     await evaluate(contents, `document.querySelector('[role="dialog"]')?.innerText.includes('Como calculamos') ?? false`),
     'O diálogo Como calculamos não mostra o título.',
   );
-  await evaluate(contents, `document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await evaluate(
+    contents,
+    `(() => {
+      const dialog = document.querySelector('[role="dialog"]');
+      dialog?.focus();
+      dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    })()`,
+  );
   await waitFor(contents, `!document.querySelector('[role="dialog"]')`, 'diálogo Como calculamos fechado com Esc');
   check(
     await evaluate(contents, `document.activeElement?.textContent.includes('Como calculamos') ?? false`),
@@ -2770,26 +2850,28 @@ async function exerciseGuideWorkspace(window) {
     'O Trainer Card usou "lead" ou "respondedor" no texto visível.',
   );
 
-  // PvE geral no mesmo molde: cabeçalho com o nível de referência, sem a linha "Ele", com Você, detalhes e rodapé.
+  // PvE geral no mesmo molde: faixa, cobertura, seis linhas e o detalhe do membro, sem a linha "Ele".
   await switchGuideView('PvE geral');
   await waitFor(
     contents,
     `(() => {
       const hero = document.querySelector('[aria-label="Objetivo PvE"]');
-      return Boolean(hero?.querySelector('ol[aria-label="Equipe recomendada"] > li')) && Boolean(hero.querySelector('section[aria-label^="Detalhes de"]'));
+      return Boolean(hero?.querySelector('ol[aria-label="Sua equipe"] > li button')) && Boolean(hero.querySelector('ul[aria-label="Golpes do membro"] > li'));
     })()`,
-    'PvE geral com equipe e detalhes dentro do Trainer Card',
+    'PvE geral com equipe, jornada e golpes dentro do Trainer Card',
   );
   const pveText = await evaluate(contents, `document.querySelector('[aria-label="Objetivo PvE"]').innerText`);
+  const pveCardText = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]').innerText`);
   check(
-    pveText.includes('PvE geral') &&
-      pveText.includes('nível 30') &&
-      pveText.includes('2 adversários de referência') &&
+    pveCardText.toLowerCase().includes('sua faixa · nv.') &&
+      pveText.includes('adversários da sua faixa') &&
+      pveText.includes('Hoje') &&
+      pveText.includes('Próximo passo') &&
       !(await evaluate(
         contents,
         `Boolean(document.querySelector('[aria-label="Objetivo PvE"] section[aria-label="Quem responde a cada um"]'))`,
       )),
-    'O PvE geral não mostrou o nível de referência e os adversários, ou ainda tem a linha "Ele".',
+    'O PvE geral não mostrou a faixa, a cobertura e as colunas de hoje/próximo passo, ou ainda tem a linha "Ele".',
   );
   check(pveText.includes('MONTAR DE NOVO') || pveText.includes('Montar de novo'), 'O PvE geral não mostrou o rodapé com "Montar de novo".');
   await switchGuideView('Campanha');
@@ -3391,7 +3473,7 @@ async function exerciseMultiModpackSwitch(window) {
   await capture(window, path.join(diagnosticsRoot, 'sunlit-trainers-all.png'), 'section[aria-label="Trainer Card"]');
   await clickButtonStarting(contents, 'Fechar lista');
 
-  // Alterna para PvE geral no perfil Sunlit e confere painel livre sem espaço vazio.
+  // Alterna para PvE geral no perfil Sunlit e confere a perspectiva da equipe.
   await evaluate(
     contents,
     `(() => {
@@ -3403,16 +3485,13 @@ async function exerciseMultiModpackSwitch(window) {
   await waitFor(
     contents,
     `(() => {
-      const card = document.querySelector('section[aria-label="Trainer Card"]');
-      const text = card?.textContent ?? '';
-      return text.includes('Sua coleção') && text.includes('Regras do modpack') && text.includes('Cobertura');
+      const hero = document.querySelector('[aria-label="Objetivo PvE"]');
+      const text = hero?.textContent ?? '';
+      return Boolean(hero?.querySelector('ol[aria-label="Sua equipe"]')) &&
+        !document.querySelector('[role="progressbar"][aria-label="Montando o time"]') &&
+        text.includes('adversários da sua faixa');
     })()`,
-    'painel livre do jogador em PvE geral no perfil Sunlit',
-  );
-  await waitFor(
-    contents,
-    `!document.querySelector('[role="progressbar"][aria-label="Montando o time"]') && document.querySelector('section[aria-label="Cobertura nesta faixa"]')?.textContent.includes('adversários vencidos') === true`,
-    'montagem PvE geral no perfil Sunlit',
+    'perspectiva da equipe em PvE geral no perfil Sunlit',
   );
   await capture(window, path.join(diagnosticsRoot, 'sunlit-pve-wide.png'), 'section[aria-label="Trainer Card"]');
 

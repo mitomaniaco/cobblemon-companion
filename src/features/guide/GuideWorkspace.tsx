@@ -23,6 +23,7 @@ import {CaptureSection} from './CaptureSection';
 import type {CapturePlanController} from './useCapturePlan';
 import {TrainingSection} from './TrainingSection';
 import type {TrainingPlanController} from './useTrainingPlan';
+import type {TeamOutlookController} from './useTeamOutlook';
 import {guideToolStatuses} from './tool-status';
 import {MatchupSkeleton} from './MatchupSkeleton';
 import {ToolFrame} from './ToolFrame';
@@ -46,6 +47,7 @@ export interface GuideWorkspaceProps {
   evolutions: EvolutionPlanController;
   captures: CapturePlanController;
   training: TrainingPlanController;
+  outlook: TeamOutlookController;
   /** Level cap digitado (compartilhado por Evoluções e Treino); vazio usa o padrão do progresso quando disponível. */
   levelCapInput: string;
   onLevelCapInputChange(value: string): void;
@@ -301,6 +303,7 @@ export function GuideWorkspace({
   evolutions,
   captures,
   training,
+  outlook,
   levelCapInput,
   onLevelCapInputChange,
   respectLevelCap,
@@ -369,9 +372,17 @@ export function GuideWorkspace({
           ? training
           : activeTool === 'captures'
             ? captures
-            : null;
+            : activeTool === 'team'
+              ? outlook
+              : null;
   const hasInput = activeTool === 'battle' ? result?.goal.kind === 'trainer' : activeTool === 'captures' ? gapCount > 0 : true;
-  const shouldRequest = snapshot !== null && controller !== null && !building && hasTeam && hasInput && controller.phase === 'idle';
+  const shouldRequest =
+    snapshot !== null &&
+    controller !== null &&
+    !building &&
+    (activeTool === 'team' ? guide.mode === 'pve' : hasTeam) &&
+    hasInput &&
+    controller.phase === 'idle';
   const request = controller?.request;
   useEffect(() => {
     if (shouldRequest && request) request();
@@ -461,6 +472,9 @@ export function GuideWorkspace({
           onRespectLevelCapChange={onRespectLevelCapChange}
           levelCap={levelCap}
           progressLevelCap={progressLevelCap}
+          outlook={outlook}
+          loading={loading}
+          onRefresh={onRefresh}
           tool={activeTool}
           onToolChange={onGuideTabChange}
           toolBody={toolBody}
