@@ -69,7 +69,7 @@ import {TrainerFace} from './TrainerFace';
 import {trainerPortraitPath} from './trainer-portraits';
 import type {GuideController} from './useGuide';
 import type {GuideProgressState} from './useGuideProgress';
-import type {TeamOutlookController} from './useTeamOutlook';
+import {outlookMatchesGuide, type TeamOutlookController} from './useTeamOutlook';
 import {useTrainerDetails} from './useTrainerDetails';
 import styles from './TrainerCard.module.css';
 
@@ -664,21 +664,23 @@ function ToolDock({
         {DOCK_TABS.map(({key, label, Icon: TabIcon}) => {
           const entry = status[key];
           return (
-            <Tab key={key} id={key} className={styles.dockTab} aria-label={label} data-tool={key}>
+            <Tab
+              key={key}
+              id={key}
+              className={styles.dockTab}
+              aria-label={label}
+              data-tool={key}
+              data-tooltip={entry.disabledReason ?? label}
+            >
               <span className={styles.dockIcon}>
                 <TabIcon aria-hidden="true" weight="bold" />
               </span>
               <span className={styles.dockText}>
                 <strong className={styles.dockTitle}>{label}</strong>
-                {entry.subtitle !== '' && (
-                  <span className={styles.dockSub} data-tooltip={entry.disabledReason}>
-                    {entry.disabledReason ?? entry.subtitle}
-                  </span>
-                )}
               </span>
               {entry.artwork && !entry.disabledReason ? (
                 <span className={styles.dockFaces} aria-hidden="true">
-                  {entry.artwork.map((artwork) => (
+                  {entry.artwork.slice(0, 3).map((artwork) => (
                     <span key={`${artwork.speciesId}-${artwork.formId}`} className={styles.dockFace}>
                       <PokemonArtwork speciesId={artwork.speciesId} formId={artwork.formId} variant="fill" />
                     </span>
@@ -897,6 +899,10 @@ export function TrainerCard({
   const heroResult =
     result !== null && heroId !== null && result.goal.kind === 'trainer' && result.goal.trainerId === heroId ? result : null;
   const pveResult = pveMode && result !== null && result.goal.kind === 'pve' ? result : null;
+  const pveOutlook: TeamOutlookController =
+    pveResult !== null && outlookMatchesGuide(outlook, pveResult, levelCap)
+      ? outlook
+      : {...outlook, phase: 'building', result: null, error: null, key: null};
   const activeResult = pveMode ? pveResult : heroResult;
   const plan = activeResult?.partyPlan ?? null;
   const steps = plan
@@ -1252,7 +1258,7 @@ export function TrainerCard({
         : `${pack.name} · ${allTrainers.length} treinadores`;
 
   return (
-    <section className={styles.card} aria-label="Trainer Card">
+    <section className={styles.card} aria-label="Trainer Card" data-pve={pveMode ? 'true' : undefined}>
       {notices.building && (
         <div className={styles.buildBar}>
           <div className={styles.buildBarFill} role="progressbar" aria-label="Montando o time" />
@@ -1346,7 +1352,7 @@ export function TrainerCard({
         />
       </div>
 
-      <div ref={stripRef} className={styles.strip} data-expanded={showTrail && showAll ? 'true' : undefined}>
+      <div ref={stripRef} className={styles.strip} data-expanded={showTrail && showAll ? 'true' : undefined} hidden={pveMode}>
         {pveMode ? null : showTrail ? (
           <>
             <div id={trailPanelId} className={styles.trailWrap}>
@@ -1503,7 +1509,7 @@ export function TrainerCard({
         >
           {pveMode ? (
             <TeamOutlookView
-              outlook={outlook}
+              outlook={pveOutlook}
               captures={captures}
               individuals={individuals}
               loading={loading}
@@ -1521,7 +1527,7 @@ export function TrainerCard({
               {hasCampaign ? 'Nenhuma etapa disponível nesta série.' : 'Carregando treinadores deste modpack…'}
             </p>
           )}
-          {(pveMode || oppCol) && footer}
+          {!pveMode && oppCol && footer}
         </section>
       )}
 

@@ -28,6 +28,8 @@ export type DamageWorkspaceIdentity = {
   revision: number | string;
 };
 
+export type DamageSlotResult = {slotIndex: number; result: RealDamageResult};
+
 export type DamagePlannerState = {
   identity: DamageWorkspaceIdentity;
   currentSlotIndex: number;
@@ -36,6 +38,8 @@ export type DamagePlannerState = {
   confirmations: DamageConfirmations;
   phase: 'idle' | 'calculating' | 'result' | 'error';
   result: RealDamageResult | null;
+  /** Dano dos quatro golpes equipados, na ordem dos slots; o slot em foco repete `result`. */
+  batch: DamageSlotResult[];
   error: string | null;
   activeRequestId: number | null;
 };
@@ -49,7 +53,7 @@ export type DamagePlannerAction =
   | {type: 'stat-updated'; identity: DamageWorkspaceIdentity; group: 'ivs' | 'evs'; stat: PlayerStat; value: string}
   | {type: 'confirmation-updated'; identity: DamageWorkspaceIdentity; key: DamageConfirmationKey; checked: boolean}
   | {type: 'calculation-started'; identity: DamageWorkspaceIdentity; requestId: number}
-  | {type: 'calculation-succeeded'; identity: DamageWorkspaceIdentity; requestId: number; result: RealDamageResult}
+  | {type: 'calculation-succeeded'; identity: DamageWorkspaceIdentity; requestId: number; result: RealDamageResult; batch?: DamageSlotResult[]}
   | {type: 'calculation-failed'; identity: DamageWorkspaceIdentity; requestId: number; error: string}
   | {type: 'calculation-invalidated'; identity: DamageWorkspaceIdentity};
 
@@ -226,6 +230,7 @@ export function createDamagePlannerState(identity: DamageWorkspaceIdentity): Dam
     confirmations: createDamageConfirmations(),
     phase: 'idle',
     result: null,
+    batch: [],
     error: null,
     activeRequestId: null,
   };
@@ -240,6 +245,7 @@ function clearCalculation(state: DamagePlannerState): DamagePlannerState {
     ...state,
     phase: 'idle',
     result: null,
+    batch: [],
     error: null,
     activeRequestId: null,
   };
@@ -256,6 +262,7 @@ export function damagePlannerReducer(state: DamagePlannerState, action: DamagePl
       confirmations: createDamageConfirmations(),
       phase: 'idle',
       result: null,
+      batch: [],
       error: null,
       activeRequestId: null,
     };
@@ -305,7 +312,14 @@ export function damagePlannerReducer(state: DamagePlannerState, action: DamagePl
       };
     case 'calculation-succeeded':
       if (state.activeRequestId !== action.requestId) return state;
-      return {...state, phase: 'result', result: action.result, error: null, activeRequestId: null};
+      return {
+        ...state,
+        phase: 'result',
+        result: action.result,
+        batch: action.batch ?? [],
+        error: null,
+        activeRequestId: null,
+      };
     case 'calculation-failed':
       if (state.activeRequestId !== action.requestId) return state;
       return {...state, phase: 'error', result: null, error: action.error, activeRequestId: null};

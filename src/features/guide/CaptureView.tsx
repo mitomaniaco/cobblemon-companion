@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {Check, X} from '@phosphor-icons/react';
 import {speciesDisplay} from '../../domain/dex';
 import type {CapturePlanResult, CaptureSuggestion} from '../../platform/api';
-import {BiomeIcon, Button, PokemonArtwork, StatusMessage, TypeBadge, typeColorVar} from '../../ui';
+import {BiomeIcon, Button, PokemonArtwork, StatusMessage, TypeIcon, typeColorVar, typeInkVar, typeLabel} from '../../ui';
 import {
   captureBucketLabel,
   captureCatchableLabel,
@@ -55,7 +55,6 @@ function SuggestionCard({
 }) {
   const species = speciesDisplay(suggestion.speciesId, 'normal');
   const final = suggestion.stages.at(-1)?.speciesId ?? suggestion.speciesId;
-  const finalSpecies = speciesDisplay(final, 'normal');
   const filled = suggestion.fillsOpponentIds
     .map((id) => opponents.find((opponent) => opponent.id === id))
     .filter((opponent): opponent is NonNullable<typeof opponent> => opponent !== undefined)
@@ -80,7 +79,9 @@ function SuggestionCard({
           <strong>{species.name}</strong>
           <span className={styles.cardTypes}>
             {species.types.map((type) => (
-              <TypeBadge key={type} type={type} size="sm" />
+              <span key={type} className={styles.typeDot} style={{background: typeColorVar(type), color: typeInkVar(type)}}>
+                <TypeIcon type={type} label={typeLabel(type)} className={styles.typeIcon} />
+              </span>
             ))}
           </span>
         </span>
@@ -102,9 +103,6 @@ function SuggestionCard({
               ))
             )}
           </span>
-        </span>
-        <span className={styles.cardHint}>
-          {finalSpecies.name} · {suggestion.winsToday} hoje
         </span>
       </button>
     </li>
@@ -205,7 +203,9 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
           </div>
           <div className={styles.types}>
             {selectedSpecies.types.map((type) => (
-              <TypeBadge key={type} type={type} size="md" />
+              <span key={type} className={styles.typeDot} style={{background: typeColorVar(type), color: typeInkVar(type)}}>
+                <TypeIcon type={type} label={typeLabel(type)} className={styles.typeIcon} />
+              </span>
             ))}
           </div>
         </div>
@@ -279,9 +279,6 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
             {captureCatchableLabel(selected.catchable)}
           </span>
         </div>
-        {selected.catchable === 'depende-do-nível' && selected.requirements.length > 0 && (
-          <p className={styles.catchNote}>{captureRequirementLabel(selected.requirements[0])}</p>
-        )}
         {selected.requirements.length > 0 && (
           <ul className={styles.requirements} aria-label="Requisitos para capturar">
             {selected.requirements.map((requirement) => (

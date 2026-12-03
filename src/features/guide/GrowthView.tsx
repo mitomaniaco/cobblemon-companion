@@ -4,7 +4,7 @@ import {ArrowRight} from '@phosphor-icons/react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {dexId, speciesDisplay} from '../../domain/dex';
 import type {PlayerIndividual, TrainingStatKey} from '../../platform/api';
-import {BiomeIcon, Button, ItemIcon, PokemonArtwork, StatusMessage, TypeBadge} from '../../ui';
+import {BiomeIcon, Button, ItemIcon, PokemonArtwork, StatusMessage, TypeIcon, typeColorVar, typeInkVar, typeLabel} from '../../ui';
 import {EV_SHORTCUTS} from './ev-shortcuts';
 import {EventBadge} from './EventBadge';
 import {growthMoveChanges, memberPins, placePins, recommendedStats, selectedStat, trailScale} from './growth-model';
@@ -122,6 +122,11 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
   const sources = (evs?.sources ?? []).filter((source) => source.stat === stat).slice(0, 3);
   const currentEv = stat === null ? null : (evs?.currentEvs[stat] ?? null);
   const trainingDone = currentEv === 252;
+  const selectedSpecies = selected ? speciesOf(individuals.get(selected.uuid), selected.speciesId) : null;
+  const selectedStyle = {
+    '--c1': typeColorVar(selectedSpecies?.types[0] ?? null),
+    '--c2': typeColorVar(selectedSpecies?.types[1] ?? selectedSpecies?.types[0] ?? null),
+  } as CSSProperties;
 
   return (
     <div className={styles.growth}>
@@ -141,11 +146,14 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
           {members.map((member) => {
             const individual = individuals.get(member.uuid);
             const species = speciesOf(individual, member.speciesId);
-            const nextSpecies = speciesDisplay(member.next.speciesId, member.next.formId);
             const currentX = scale.x(member.level);
             const hasNext = member.next.kind !== 'mantém';
             const nextX = scale.x(member.next.level);
             const pins = placePins(memberPins(member, scale));
+            const rowTint = {
+              '--c1': typeColorVar(species.types[0] ?? null),
+              '--c2': typeColorVar(species.types[1] ?? species.types[0] ?? null),
+            } as CSSProperties;
             return (
               <li key={member.uuid}>
                 <button
@@ -153,12 +161,15 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                   className={styles.trailRow}
                   aria-pressed={member.uuid === selected?.uuid}
                   onClick={() => setSelectedUuid(member.uuid)}
+                  style={rowTint}
                 >
                   <span className={styles.who}>
                     <strong>{species.name}</strong>
                     <span>
                       {species.types.map((type) => (
-                        <TypeBadge key={type} type={type} size="sm" />
+                        <span key={type} className={styles.typeDot} style={{background: typeColorVar(type), color: typeInkVar(type)}}>
+                          <TypeIcon type={type} label={typeLabel(type)} className={styles.typeIcon} />
+                        </span>
                       ))}
                     </span>
                   </span>
@@ -188,8 +199,6 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                       </span>
                     ))}
                   </span>
-                  <EventBadge event={nextBadge(member, (speciesId) => speciesDisplay(speciesId, 'normal').name)} />
-                  <span className={styles.nextName}>{nextSpecies.name}</span>
                 </button>
               </li>
             );
@@ -200,10 +209,10 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
       <div className={styles.right}>
         {selected ? (
           <>
-            <section className={styles.evolution} aria-label="Evolução">
+            <section className={styles.evolution} aria-label="Evolução" style={selectedStyle}>
               {selected.steps.some((step) => step.kind === 'evolução') ? (
                 [selected.steps[0], ...selected.steps.filter((step) => step.kind === 'evolução')].map((step, index) => {
-                  const stepSpecies = speciesOf(individuals.get(selected.uuid), step.speciesId);
+                  const stepSpecies = speciesDisplay(step.speciesId, step.formId);
                   return (
                     <div key={`${step.speciesId}-${step.level}`} className={styles.evoStep}>
                       {index > 0 && (
@@ -241,9 +250,15 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                 <div key={change.moveId} className={styles.change} data-tone={change.tone}>
                   <MoveTag moveId={change.moveId} />
                   <span>
-                    {change.from === null ? null : <s>{change.from}</s>}
-                    {change.from === null ? null : <ArrowRight aria-hidden="true" />}
-                    <b>{change.to ?? '—'}</b>
+                    {change.from === null || change.to === null ? (
+                      <b>{change.from ?? change.to ?? '—'}</b>
+                    ) : (
+                      <>
+                        <s>{change.from}</s>
+                        <ArrowRight aria-hidden="true" />
+                        <b>{change.to}</b>
+                      </>
+                    )}
                   </span>
                 </div>
               ))}

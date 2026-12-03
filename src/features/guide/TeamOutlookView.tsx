@@ -297,8 +297,12 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
             const badge = capture
               ? ({kind: 'capture', name: speciesDisplay(capture.speciesId, 'normal').name} as const)
               : nextBadge(member, nameOf);
+            const rowTint = {
+              '--c1': typeColorVar(species.types[0] ?? null),
+              '--c2': typeColorVar(species.types[1] ?? species.types[0] ?? null),
+            } as CSSProperties;
             return (
-              <li key={row.uuid} className={styles.row}>
+              <li key={row.uuid} className={styles.row} style={rowTint}>
                 <button
                   type="button"
                   ref={(node) => {
@@ -372,7 +376,6 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                     <TypeBadge key={type} type={type} size="md" />
                   ))}
                 </div>
-                <span className={styles.level}>Nv. {selected.level}</span>
                 <div className={styles.ability}>
                   <b>{abilityId === null ? 'Habilidade não capturada' : abilityName(abilityId)}</b>
                   {abilityText !== null && <p>{abilityText}</p>}
@@ -395,26 +398,30 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
 
             {/* biome-ignore lint/a11y/useSemanticElements: a jornada é um gráfico de passos, não um formulário */}
             <div className={styles.journey} role="group" aria-label="Jornada do membro">
-              {stepsForJourney.map((step, index) => {
+              {stepsForJourney.flatMap((step, index) => {
                 const stepSpecies = speciesOf(individuals.get(selected.uuid), step.speciesId);
-                return (
+                const nodes = [];
+                if (index > 0) {
+                  nodes.push(
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a jornada é posicional; etapa repetida tem o mesmo nível
+                    <span key={`link-${step.speciesId}-${step.level}-${index}`} className={styles.journeyLink}>
+                      <EventBadge
+                        event={
+                          index === 1
+                            ? nextBadge(selected, nameOf)
+                            : {
+                                kind: 'level',
+                                level: step.level,
+                                missing: Math.max(0, step.level - (stepsForJourney[index - 1]?.level ?? step.level)),
+                              }
+                        }
+                      />
+                    </span>,
+                  );
+                }
+                nodes.push(
                   // biome-ignore lint/suspicious/noArrayIndexKey: a jornada é posicional; etapa repetida tem o mesmo nível
                   <div key={`${step.speciesId}-${step.level}-${index}`} className={styles.journeyStep}>
-                    {index > 0 && (
-                      <span className={styles.journeyLink}>
-                        <EventBadge
-                          event={
-                            index === 1
-                              ? nextBadge(selected, nameOf)
-                              : {
-                                  kind: 'level',
-                                  level: step.level,
-                                  missing: Math.max(0, step.level - (stepsForJourney[index - 1]?.level ?? step.level)),
-                                }
-                          }
-                        />
-                      </span>
-                    )}
                     <StrengthRing
                       speciesId={step.speciesId}
                       formId={step.formId}
@@ -425,8 +432,9 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                     />
                     <small>{step.kind === 'hoje' ? 'hoje' : `Nv. ${step.level}`}</small>
                     {selected.stay && index === stepsForJourney.length - 1 && <em>se ficar</em>}
-                  </div>
+                  </div>,
                 );
+                return nodes;
               })}
             </div>
 

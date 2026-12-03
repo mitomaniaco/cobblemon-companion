@@ -309,26 +309,33 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
     </section>
   );
 
-  const rows = [
-    {
-      key: 'current' as const,
-      caption: 'Equipado',
-      moveId: currentMove?.id ?? '',
-      pp: currentMove?.pp ?? null,
-      ppUps: currentMove?.ppUps ?? null,
-      supported: currentSupported,
-      damage: result?.current ?? null,
-    },
-    {
-      key: 'candidate' as const,
-      caption: 'Aprendido',
-      moveId: state.candidateMoveId,
-      pp: null,
-      ppUps: candidateMove?.ppUps ?? null,
-      supported: candidateSupported,
-      damage: result?.candidate ?? null,
-    },
-  ].filter((row) => row.moveId !== '');
+  const batchBySlot = new Map(state.batch.map((entry) => [entry.slotIndex, entry.result]));
+  const equippedRows = individual.equippedMoves.slice(0, 4).map((move, index) => ({
+    key: `equipped-${index}`,
+    role: index === state.currentSlotIndex ? ('current' as const) : ('equipped' as const),
+    caption: `Equipado ${index + 1}`,
+    moveId: move.id,
+    pp: move.pp,
+    ppUps: move.ppUps,
+    supported: damageMoveSupported(move.id),
+    damage:
+      batchBySlot.get(index)?.current ??
+      (index === state.currentSlotIndex ? (state.result?.current ?? null) : null),
+  }));
+  const candidateRow =
+    state.candidateMoveId === ''
+      ? null
+      : {
+          key: 'candidate',
+          role: 'candidate' as const,
+          caption: 'Comparado',
+          moveId: state.candidateMoveId,
+          pp: null,
+          ppUps: candidateMove?.ppUps ?? null,
+          supported: candidateSupported,
+          damage: state.result?.candidate ?? null,
+        };
+  const rows = candidateRow === null ? equippedRows : [...equippedRows, candidateRow];
 
   const diff = result ? differenceLine(result.current, result.candidate) : null;
 
@@ -348,7 +355,7 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
           const efficacy = damageEfficacy(display.type, display.category, target?.types ?? []);
           const percent = row.damage ? damagePercentRange(row.damage.min, row.damage.max, row.damage.targetHP) : null;
           return (
-            <li key={row.key} className={styles.hit} data-role={row.key} data-move-id={row.moveId} style={{'--i': index} as CSSProperties}>
+            <li key={row.key} className={styles.hit} data-role={row.role} data-move-id={row.moveId} style={{'--i': index} as CSSProperties}>
               <span className={styles.hitMove}>
                 <span className={styles.hitCaption}>{row.caption}</span>
                 <RichTip className={styles.hitTip} label={`${display.name}: ficha do golpe`} content={<MoveCardTip moveId={row.moveId} />}>
