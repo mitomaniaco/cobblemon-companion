@@ -214,7 +214,7 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                       <span
                         key={pin.id}
                         className={styles.pin}
-                        style={{left: `${pin.x}%`, top: `${pin.row === 0 ? 50 : pin.row === -1 ? -10 : 110}%`}}
+                        style={{left: `${pin.x}%`, top: `${pin.row === 0 ? 50 : pin.row === -1 ? -22 : 122}%`}}
                         data-overlap="ok"
                       >
                         <MoveTag moveId={pin.ideal.moveId} />
