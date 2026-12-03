@@ -2,6 +2,7 @@ import {useEffect, useId, useRef, useState, type CSSProperties, type FormEvent} 
 import {Check} from '@phosphor-icons/react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {dexId, moveDisplay, speciesDisplay} from '../../domain/dex';
+import {hasVariablePower} from '../../domain/move-power';
 import {getActivePackTexts} from '../../platform/pack-store';
 import type {PlayerIndividual, PlayerSnapshot} from '../../platform/api';
 import {
@@ -375,13 +376,17 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
                   <span className={styles.hint}>Fora do cálculo</span>
                 ) : display.category === 'Status' ? (
                   <span className={styles.hint}>Não causa dano</span>
+                ) : hasVariablePower(row.moveId) ? (
+                  <span className={styles.hint}>
+                    <b>⚡ varia</b> depende do alvo
+                  </span>
                 ) : percent && row.damage ? (
                   <>
                     <strong>
                       {percent.text} <small>do HP</small>
                     </strong>
                     <HpBar
-                      mode="dealt"
+                      mode="damage"
                       total={100}
                       minDamage={percent.minPercent}
                       maxDamage={percent.maxPercent}

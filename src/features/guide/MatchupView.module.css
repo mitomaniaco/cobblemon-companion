@@ -380,7 +380,8 @@
   justify-content: flex-end;
 }
 
-.incoming :global([data-mode="dealt"][data-level]) {
+.incoming :global([data-mode="dealt"][data-level]),
+.incoming :global([data-mode="damage"][data-level]) {
   --hp-color: var(--hp-low);
 }
 

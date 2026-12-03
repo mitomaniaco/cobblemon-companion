@@ -9,7 +9,7 @@ import {
   moveRow,
   percentRangeLabel,
 } from '../src/features/guide/matchup-model';
-import {damageLevel, hpDealtSegments} from '../src/ui/HpBar';
+import {damageLevel, hpDamageSegments, hpDealtSegments} from '../src/ui/HpBar';
 
 describe('efficacyView', () => {
   it.each([
@@ -109,6 +109,14 @@ describe('textos', () => {
   it('o ovo avisa que precisa de um Pokémon novo', () => {
     expect(acquireRouteText({kind: 'ovo', level: null})).toContain('precisa de um Pokémon novo');
     expect(acquireRouteText({kind: 'nível', level: 35})).toBe('Nível 35');
+  });
+});
+
+describe('hpDamageSegments', () => {
+  it('começa na esquerda, hachura a ponta e trava em 100%', () => {
+    expect(hpDamageSegments(100, 30, 40)).toMatchObject({sure: 0.3, maybe: 0.1});
+    expect(hpDamageSegments(100, 90, 130)).toMatchObject({sure: 0.9, maybe: 0.1});
+    expect(hpDamageSegments(100, 0, 0)).toMatchObject({sure: 0, maybe: 0});
   });
 });
 

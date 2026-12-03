@@ -3,6 +3,7 @@ import type {CSSProperties} from 'react';
 import {Check, X} from '@phosphor-icons/react';
 import {moveDisplay, speciesDisplay} from '../../domain/dex';
 import {defensiveMultipliers} from '../../domain/type-chart';
+import {hasVariablePower} from '../../domain/move-power';
 import type {CompanionApi, GuideMatchup, GuideResult, GuideTeamMember, PlayerIndividual} from '../../platform/api';
 import {
   Button,
@@ -67,6 +68,14 @@ function Efficacy({view}: {view: EfficacyView}) {
 }
 
 function DamageCell({row, incoming = false}: {row: Extract<MoveRow, {kind: 'damage'}>; incoming?: boolean}) {
+  if (hasVariablePower(row.moveId)) {
+    return (
+      <span className={styles.dmg}>
+        <b>⚡ varia</b>
+        <span className={styles.note}>depende do alvo</span>
+      </span>
+    );
+  }
   const label = percentRangeLabel(row.minPercent, row.maxPercent);
   return (
     <span className={styles.dmg}>
@@ -75,7 +84,7 @@ function DamageCell({row, incoming = false}: {row: Extract<MoveRow, {kind: 'dama
       </b>
       <span className={incoming ? styles.incoming : undefined}>
         <HpBar
-          mode="dealt"
+          mode="damage"
           total={100}
           minDamage={row.minPercent}
           maxDamage={row.maxPercent}

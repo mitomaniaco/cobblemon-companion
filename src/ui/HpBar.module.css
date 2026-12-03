@@ -82,6 +82,16 @@
   animation: hp-fill var(--duration-hp) var(--ease-out);
 }
 
+/* Dano: começa na esquerda; a faixa hachurada fica na ponta do dano mínimo. */
+.track[data-mode="damage"] .sure {
+  left: 0;
+}
+
+.track[data-mode="damage"] .maybe {
+  left: calc(var(--hp-sure) * 100%);
+  width: calc(var(--hp-maybe) * 100%);
+}
+
 @keyframes hp-drain {
   from {
     transform: scaleX(1);

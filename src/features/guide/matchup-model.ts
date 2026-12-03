@@ -18,7 +18,7 @@ export function efficacyView(effectiveness: GuideMoveDamage['effectiveness'] | u
     return {kind: 'super', label: 'Super eficaz', multiplier: MULTIPLIERS[effectiveness] ?? null, value: effectiveness};
   if (effectiveness < 1)
     return {kind: 'resisted', label: 'Pouco eficaz', multiplier: MULTIPLIERS[effectiveness] ?? null, value: effectiveness};
-  return {kind: 'neutral', label: 'Eficaz', multiplier: null, value: 1};
+  return {kind: 'neutral', label: 'Normal', multiplier: null, value: 1};
 }
 
 /** Estado de um golpe equipado contra o adversário escolhido. */
