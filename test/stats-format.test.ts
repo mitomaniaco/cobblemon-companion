@@ -62,13 +62,13 @@ describe('barra de preenchimento', () => {
 describe('total de EVs', () => {
   it('soma os seis e mostra total/510 (252/252/6 = 510)', () => {
     const summary = summarizeEvs([known(6), known(0), known(0), known(252), known(0), known(252)]);
-    expect(summary).toMatchObject({total: 510, knownCount: 6, text: 'EVs 510/510', fill: 1});
+    expect(summary).toMatchObject({total: 510, knownCount: 6, text: 'Pontos de treino 510/510', fill: 1});
   });
 
   it('zerados somam 0 e a barra fica vazia', () => {
     expect(summarizeEvs([known(0), known(0), known(0), known(0), known(0), known(0)])).toMatchObject({
       total: 0,
-      text: 'EVs 0/510',
+      text: 'Pontos de treino 0/510',
       fill: 0,
     });
   });
@@ -76,7 +76,7 @@ describe('total de EVs', () => {
   it('um único desconhecido impede o total: nunca soma como zero', () => {
     const summary = summarizeEvs([known(252), unknown, known(0), known(0), known(0), known(6)]);
     expect(summary).toMatchObject({total: null, knownCount: 5, fill: null});
-    expect(summary.text).toBe('EVs incompletos (5/6 capturados)');
+    expect(summary.text).toBe('Pontos de treino incompletos (5/6 capturados)');
   });
 });
 

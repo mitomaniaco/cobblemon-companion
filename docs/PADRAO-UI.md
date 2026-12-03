@@ -33,6 +33,13 @@ Regras que o dono do projeto repetiu durante o redesign do Trainer Card. Todo ag
 12. **Variantes e controles secundários são discretos.** Pequenos, na linha, nunca do tamanho de um cartão.
 13. **Nada de componente nativo do Windows.** Dica ao passar o mouse é `data-tooltip` (e `data-tooltip-heading` para título), nunca o atributo `title`; o `TooltipLayer` (`src/ui/`) mostra o balão do app no hover e no foco do teclado. A barra de rolagem é a global de `global.css` (trilho escuro, polegar vermelho): não use `scrollbar-width` nem `scrollbar-color`, porque no Chromium eles desligam o estilo do app.
 
+### 2.1 Telas da rodada 3 (Issue #278)
+
+- **Dano:** três colunas — seu time (escolhe quem ataca), confronto e ajustes do alvo. A tabela compara o golpe equipado com o aprendido, mostra a eficácia com rótulo e `TypeMultiplier`, o dano em % do HP com `HpBar` (barra cheia = dano causado) e o HP exato. Antes das cinco confirmações, o lugar do dano diz “Confirme a batalha ao lado”; nunca fica vazio.
+- **Treino do alvo:** as opções Fraco, Comum e Perfeito preenchem IV/EV (0/0, 15/0, 31/0) por função pura; “Ajustar à mão” mantém os campos detalhados. As cinco confirmações continuam separadas, desmarcadas e obrigatórias.
+- **Cabeçalho:** pastilha do modpack + tempo relativo + chave de atualização automática + botão de atualizar. O aviso só aparece como ícone quando há problema (captura, conta ou perfil); a pastilha abre o diálogo, que troca perfil/conta e mostra os avisos, sem hash, caminho ou nome de mundo.
+- **Ficha:** “Dados da captura” guarda só identificação, localização, data e avisos; sem SHA-256, proveniência NBT, mundo ou IDs crus de golpes.
+
 ## 3. Linguagem
 
 - Todo texto visível em português do Brasil, linguagem de quem joga Pokémon. Nomes de golpes e habilidades ficam em inglês (`moveDisplay`, `abilityName`); só as descrições são em português.

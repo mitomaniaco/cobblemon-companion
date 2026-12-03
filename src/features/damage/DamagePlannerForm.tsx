@@ -161,7 +161,7 @@ export function DamagePlannerForm({individual, snapshot, controller, onSelectInd
     const isIv = group === 'ivs';
     return (
       <fieldset className={`${styles.statGroup} real-stat-group`}>
-        <legend>{isIv ? 'IVs · 0–31' : 'EVs · 0–252, soma até 510'}</legend>
+        <legend>{isIv ? 'Potencial · 0–31' : 'Pontos de treino · 0–252, soma até 510'}</legend>
         <div className={styles.presets}>
           {isIv ? (
             <>

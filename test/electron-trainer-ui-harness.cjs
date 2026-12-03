@@ -99,7 +99,6 @@ for (const name of ['readFile', 'open', 'stat', 'lstat', 'readdir', 'realpath', 
 
 const screenshotPaths = Object.freeze({
   preview: path.join(runDirectory, 'move-preview.png'),
-  demo: path.join(runDirectory, 'offline-demo-result.png'),
   gardevoirDamage: path.join(runDirectory, 'gardevoir-damage-result.png'),
   guide1440: path.join(runDirectory, 'guide-1440.png'),
   guideCapExcluded: path.join(runDirectory, 'guide-cap-excluded.png'),
@@ -117,22 +116,20 @@ const screenshotPaths = Object.freeze({
   captures: path.join(runDirectory, 'captures.png'),
   training: path.join(runDirectory, 'training.png'),
   evolutions: path.join(runDirectory, 'evolutions.png'),
+  evolutions1280: path.join(runDirectory, 'evolutions-1280x680.png'),
+  evolutions1568x742: path.join(runDirectory, 'evolutions-1568x742.png'),
+  evolutions1568x880: path.join(runDirectory, 'evolutions-1568x880.png'),
   evolutions1200: path.join(runDirectory, 'evolutions-1200.png'),
   evolutions800: path.join(runDirectory, 'evolutions-800.png'),
+  captures1280: path.join(runDirectory, 'captures-1280x680.png'),
+  captures1568x742: path.join(runDirectory, 'captures-1568x742.png'),
+  captures1568x880: path.join(runDirectory, 'captures-1568x880.png'),
   captures1200: path.join(runDirectory, 'captures-1200.png'),
   captures800: path.join(runDirectory, 'captures-800.png'),
   damageCompact: path.join(runDirectory, 'damage-800.png'),
   damageDefaultViewport: path.join(runDirectory, 'damage-default-viewport.png'),
   damage1280: path.join(runDirectory, 'damage-1280.png'),
   damage1568: path.join(runDirectory, 'damage-1568.png'),
-  layout1440: path.join(runDirectory, 'layout-1440.png'),
-  layout1440Result: path.join(runDirectory, 'layout-1440-result.png'),
-  layout1200: path.join(runDirectory, 'layout-1200.png'),
-  layout1200Result: path.join(runDirectory, 'layout-1200-result.png'),
-  layout800: path.join(runDirectory, 'layout-800.png'),
-  layout800Result: path.join(runDirectory, 'layout-800-result.png'),
-  layout200Percent: path.join(runDirectory, 'layout-200-percent.png'),
-  layout200PercentResult: path.join(runDirectory, 'layout-200-percent-result.png'),
   team1440: path.join(runDirectory, 'team-1440.png'),
   team1200: path.join(runDirectory, 'team-1200.png'),
   team800: path.join(runDirectory, 'team-800.png'),
@@ -203,7 +200,11 @@ async function openDamageManual(contents) {
   );
   if (expanded) return;
   await clickButton(contents, 'Ajustar à mão');
-  await waitFor(contents, `document.querySelector('.real-damage-planner')?.innerText.includes('IVs · 0–31')`, 'ajustes manuais do alvo');
+  await waitFor(
+    contents,
+    `document.querySelector('.real-damage-planner')?.innerText.includes('Potencial · 0–31')`,
+    'ajustes manuais do alvo',
+  );
 }
 
 /** Em janela larga a página do Guia é só o Trainer Card: nada de rolagem vertical. */
@@ -514,14 +515,6 @@ async function capture(window, filePath, anchorSelector) {
   check(image.getSize().width > 0 && image.getSize().height > 0, 'A captura de tela ficou vazia.');
 }
 
-async function waitForResponse(contents, status, minimumCount = 1) {
-  await waitFor(
-    contents,
-    `window.cobblemonCompanion.test.getResponses().then(items => items.filter(item => item.status === ${JSON.stringify(status)}).length >= ${minimumCount})`,
-    `resposta de demonstração ${status}`,
-  );
-}
-
 function idSet(items) {
   return new Set(items.map((item) => item.uuid));
 }
@@ -730,7 +723,7 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   })()`,
   );
   check(
-    evView.text.includes('EVs 510/510') && JSON.stringify(evView.evs) === JSON.stringify(['6', '0', '0', '252', '0', '252']),
+    evView.text.includes('Pontos de treino 510/510') && JSON.stringify(evView.evs) === JSON.stringify(['6', '0', '0', '252', '0', '252']),
     'Os EVs 252/252/6 do indivíduo sintético não aparecem no formato do jogo (por atributo e total 510).',
   );
   check(
@@ -777,105 +770,64 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   await waitFor(contents, "Boolean(document.querySelector('.real-damage-planner'))", 'navegação da prévia ao cálculo de dano');
 }
 
-async function exerciseDemo(contents) {
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(
-    contents,
-    `(() => {
-    const route = [...document.querySelectorAll('nav[aria-label="Vistas"] button')]
-      .find(button => button.textContent.trim() === 'Comparação fixa');
-    const heading = [...document.querySelectorAll('h2')]
-      .find(node => node.textContent.trim() === 'Comparação fixa');
-    return route?.getAttribute('aria-current') === 'page'
-      && Boolean(heading?.getClientRects().length && document.querySelector('#demo-form-title') && window.cobblemonCompanion.test);
-  })()`,
-    'rota independente da demonstração',
-  );
-  const fixedFacts = await evaluate(contents, "document.querySelector('[aria-label=\"Dados fixos da demonstração\"]')?.innerText || ''");
-  check(/Pikachu/.test(fixedFacts) && /Floatzel/.test(fixedFacts), 'A demonstração não manteve sua fixture offline fixa.');
-  await clickButton(contents, 'Executar comparação');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-result-title'))", 'resultado inicial da demonstração offline');
-  await waitForResponse(contents, 'current');
-  const initialResult = await evaluate(
-    contents,
-    `(() => ({
-    text: document.querySelector('[aria-label="Dano mínimo e HP restante, golpe atual e proposto"]')?.innerText || '',
-    panel: document.querySelector('#demo-result-title')?.closest('section')?.innerText || '',
-  }))()`,
-  );
+/**
+ * A "Comparação fixa" saiu do menu, mas as conferências do worker continuam: agora pela ponte,
+ * sem tela, cobrindo resultado, cancelamento, resposta antiga e falha.
+ */
+async function exerciseDemoComparison(contents) {
+  const form = {targetSpecies: 'cobblemon:floatzel', targetLevel: 20, candidateMove: 'cobblemon:thunderbolt'};
+  const request = (jobId, revision) => JSON.stringify({jobId, revision, form});
+
+  await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('normal')");
+  const current = await evaluate(contents, `window.cobblemonCompanion.calculate(${request('harness-demo-current', 0)})`);
+  check(current?.status === 'current' && Boolean(current.result), 'A comparação fixa não devolveu um resultado atual pela ponte.');
   check(
-    /Thunderbolt/.test(initialResult.text) && /36/.test(initialResult.text) && /50/.test(initialResult.text),
-    'O resultado worker-driven da demo deixou de exibir a comparação esperada.',
+    current.result.candidate.moveId === 'cobblemon:thunderbolt' && current.result.current.min === 36 && current.result.candidate.min === 50,
+    'A comparação fixa deixou de devolver 36/50 do worker.',
   );
-  check(/Rastreabilidade e limites/.test(initialResult.panel), 'A demo não apresentou rastreabilidade e limites.');
-  const trace = await evaluate(
-    contents,
-    `(() => {
-    const summary = [...document.querySelectorAll('summary')].find(node => node.textContent.trim() === 'Rastreabilidade e limites');
-    if (summary) summary.parentElement.open = true;
-    return Boolean(summary);
-  })()`,
-  );
-  check(trace, 'A rastreabilidade acessível da demo não foi encontrada.');
-  await capture(BrowserWindow.getAllWindows()[0], screenshotPaths.demo, '#demo-result-title');
-  console.log('PASS rota Comparação fixa independente, resultado 36/50 e screenshot em diagnostics');
+  console.log('PASS comparação fixa pela ponte: resultado 36/50');
 
   await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('delay')");
-  await clickButton(contents, 'Executar comparação');
-  await waitFor(
+  const cancelled = await evaluate(
     contents,
-    "[...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Cancelar')",
-    'ação de cancelar demo',
+    `(async () => {
+    const jobId = 'harness-demo-cancel';
+    const pending = window.cobblemonCompanion.calculate(${request('harness-demo-cancel', 1)});
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    await window.cobblemonCompanion.cancel(jobId);
+    return pending;
+  })()`,
   );
-  await clickButton(contents, 'Cancelar');
-  await waitFor(
-    contents,
-    "document.querySelector('[data-phase]')?.getAttribute('data-phase') === 'cancelled'",
-    'cancelamento visual da demo',
-  );
-  await waitForResponse(contents, 'cancelled');
-  check(
-    !(await evaluate(contents, "Boolean(document.querySelector('#demo-result-title'))")),
-    'O cancelamento publicou um resultado antigo.',
-  );
-  console.log('PASS cancelamento da demo sem resultado');
+  check(cancelled?.status === 'cancelled' && !cancelled.result, 'O cancelamento da comparação fixa devolveu um resultado.');
+  console.log('PASS comparação fixa cancelada pela ponte sem resultado');
 
   await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('delay')");
-  await evaluate(
+  const pair = await evaluate(
     contents,
-    `(() => {
-    const form = document.querySelector('#demo-form-title')?.closest('section')?.querySelector('form');
-    form?.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    `(async () => {
+    const first = window.cobblemonCompanion.calculate(${request('harness-demo-stale-1', 2)});
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const second = window.cobblemonCompanion.calculate(${request('harness-demo-stale-2', 3)});
+    return Promise.all([first, second]);
   })()`,
   );
-  await waitFor(contents, "document.querySelector('[data-phase]')?.getAttribute('data-phase') === 'running'", 'primeira requisição stale');
-  await evaluate(
-    contents,
-    `(() => {
-    const form = document.querySelector('#demo-form-title')?.closest('section')?.querySelector('form');
-    form?.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
-  })()`,
+  check(
+    pair[0]?.status === 'stale' && pair[1]?.status === 'current' && Boolean(pair[1].result),
+    `A resposta antiga da comparação fixa não foi marcada stale nem a atual preservada (${JSON.stringify(
+      pair.map((item) => ({status: item?.status, jobId: item?.jobId, hasResult: Boolean(item?.result)})),
+    )}).`,
   );
-  await waitForResponse(contents, 'current', 2);
-  await waitForResponse(contents, 'stale');
-  await waitFor(
-    contents,
-    "Boolean(document.querySelector('#demo-result-title')) && !document.querySelector('[role=alert]')",
-    'resultado atual preservado após resposta stale',
-  );
-  console.log('PASS resposta antiga da demo marcada stale e ignorada');
+  console.log('PASS comparação fixa: resposta antiga marcada stale e a atual preservada');
 
   await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('failure')");
-  await clickButton(contents, 'Executar comparação');
-  await waitFor(contents, "Boolean(document.querySelector('[role=alert]'))", 'falha do worker da demo');
-  await waitForResponse(contents, 'failed');
-  const failureText = await evaluate(contents, "document.querySelector('[role=alert]')?.innerText || ''");
-  check(/Falha de fixture solicitada pelo harness/.test(failureText), 'A falha sintética do worker não foi apresentada na interface.');
+  const failed = await evaluate(contents, `window.cobblemonCompanion.calculate(${request('harness-demo-failure', 4)})`);
   check(
-    !(await evaluate(contents, "Boolean(document.querySelector('#demo-result-title'))")),
-    'A falha da demo preservou um resultado anterior.',
+    failed?.status === 'failed' && /Falha de fixture solicitada pelo harness/.test(failed.error || ''),
+    'A falha sintética da comparação fixa não chegou pela ponte.',
   );
-  console.log('PASS falha do worker apresentada sem resultado anterior');
+  check(!failed.result, 'A falha da comparação fixa publicou um resultado.');
+  await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('normal')");
+  console.log('PASS comparação fixa: falha do worker sem resultado anterior');
 }
 
 const DEMO_SEAL_TEXT = 'Demonstração · dados de exemplo';
@@ -1188,8 +1140,8 @@ async function exerciseDemoSource(window) {
   await openDamageManual(contents);
   await chooseSelect(contents, 'Habilidade', 'Synchronize');
   for (const label of ['HP', 'Ataque', 'Defesa', 'Ataque especial', 'Defesa especial', 'Velocidade']) {
-    await setLabeledInput(contents, label, '31', 'IVs · 0–31');
-    await setLabeledInput(contents, label, '0', 'EVs · 0–252, soma até 510');
+    await setLabeledInput(contents, label, '31', 'Potencial · 0–31');
+    await setLabeledInput(contents, label, '0', 'Pontos de treino · 0–252, soma até 510');
   }
   await clickButton(contents, 'Ajustar à mão');
   await delay(80);
@@ -1215,10 +1167,6 @@ async function exerciseDemoSource(window) {
   await capture(window, screenshotPaths.demoDamage, '.real-damage-result');
   console.log('PASS Dano em demonstração: cinco confirmações e cálculo concluído, com selo');
 
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-form-title'))", 'Comparação fixa na demonstração');
-  await assertDemoSeal(contents, 'Comparação fixa');
-
   // setAutoRefresh em demonstração só guarda a vontade do usuário: o estado do monitor do save fica intocado (no modo de teste não
   // há watcher; o sinal observável é `autoRefresh.enabled`, que o gancho de simulação consulta) e nenhum fs.watch é aberto.
   // O push simulado do save, que chega ao renderer com enabled ainda ligado, não pode sobrescrever os dados de exemplo.
@@ -1229,13 +1177,9 @@ async function exerciseDemoSource(window) {
   await assertDemoSeal(contents, 'depois de um push tardio do save');
   check(!fsSpy.touched.some((entry) => /^(watch|watchFile) /.test(entry)), 'A demonstração abriu um watcher de arquivos.');
 
-  // Ajuda: os dois cartões.
+  // Ajuda: o cartão da demonstração (a comparação fixa saiu do menu).
   await navigate(contents, 'Ajuda e diagnóstico');
-  await waitFor(
-    contents,
-    "Boolean(document.querySelector('#demo-help-title') && document.querySelector('#fixed-help-title'))",
-    'cartões da Ajuda',
-  );
+  await waitFor(contents, "Boolean(document.querySelector('#demo-help-title'))", 'cartão da Ajuda');
   await assertDemoSeal(contents, 'Ajuda');
 
   // Ctrl+R / reload do renderer mantém a demonstração e o selo.
@@ -1246,7 +1190,7 @@ async function exerciseDemoSource(window) {
     !/A fonte de dados foi trocada/.test(await evaluate(contents, 'document.body.innerText')),
     'O reload na demonstração exibiu "A fonte de dados foi trocada".',
   );
-  console.log('PASS Comparação fixa, auto-refresh sem watcher, Ajuda com dois cartões e reload mantendo a demonstração');
+  console.log('PASS auto-refresh sem watcher, Ajuda e reload mantendo a demonstração');
 
   await clickButton(contents, 'Sair da demonstração');
   await waitFor(contents, `!(${demoSealVisible})`, 'selo removido ao sair da demonstração');
@@ -1285,14 +1229,14 @@ async function exerciseRealDamage(contents) {
     "document.querySelector('[data-testid=collection] [data-individual-id][aria-selected=true]')?.dataset.individualId || null",
   );
   check(collectionSelectedUuid, 'A navegação da demo removeu a seleção da equipe.');
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-form-title'))", 'demonstração independente da seleção');
+  await navigate(contents, 'Ajuda e diagnóstico');
+  await waitFor(contents, "Boolean(document.querySelector('#help-title'))", 'navegação independente da seleção');
   await navigate(contents, 'Equipe');
   const selectedAfterDemo = await evaluate(
     contents,
     "document.querySelector('[data-testid=collection] [data-individual-id][aria-selected=true]')?.dataset.individualId || null",
   );
-  check(selectedAfterDemo === collectionSelectedUuid, 'A rota da demo alterou o indivíduo capturado selecionado.');
+  check(selectedAfterDemo === collectionSelectedUuid, 'A navegação alterou o indivíduo capturado selecionado.');
 
   const window = BrowserWindow.getAllWindows()[0];
   window.setContentSize(1186, 852);
@@ -1362,8 +1306,8 @@ async function exerciseRealDamage(contents) {
     `(() => {
     const fieldsets = [...document.querySelectorAll('.real-damage-planner fieldset')];
     const group = (prefix) => fieldsets.find(node => (node.querySelector('legend')?.textContent || '').trim().startsWith(prefix));
-    const ivGroup = group('IVs');
-    const evGroup = group('EVs');
+    const ivGroup = group('Potencial');
+    const evGroup = group('Pontos de treino');
     return {
       ivs: ivGroup ? [...ivGroup.querySelectorAll('input')].map(input => input.value) : [],
       evs: evGroup ? [...evGroup.querySelectorAll('input')].map(input => input.value) : [],
@@ -1377,8 +1321,8 @@ async function exerciseRealDamage(contents) {
   await chooseSelect(contents, 'Habilidade', 'Synchronize');
   const stats = ['HP', 'Ataque', 'Defesa', 'Ataque especial', 'Defesa especial', 'Velocidade'];
   for (const label of stats) {
-    await setLabeledInput(contents, label, '31', 'IVs · 0–31');
-    await setLabeledInput(contents, label, '0', 'EVs · 0–252, soma até 510');
+    await setLabeledInput(contents, label, '31', 'Potencial · 0–31');
+    await setLabeledInput(contents, label, '0', 'Pontos de treino · 0–252, soma até 510');
   }
   await clickButton(contents, 'Ajustar à mão');
   await delay(80);
@@ -1535,8 +1479,8 @@ async function exerciseRefreshInvalidation(window, snapshot) {
     await evaluate(contents, 'Boolean(document.querySelector(\'[aria-label="Prévia da troca planejada"]\'))'),
     'O cenário de refresh não começou com uma prévia de troca ativa.',
   );
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-form-title'))", 'navegação sem afetar a captura');
+  await navigate(contents, 'Ajuda e diagnóstico');
+  await waitFor(contents, "Boolean(document.querySelector('#help-title'))", 'navegação sem afetar a captura');
   await navigate(contents, 'Equipe');
   await waitFor(contents, 'Boolean(document.querySelector(\'[data-testid="refresh-snapshot"]\'))', 'ação de refresh');
   await clickButton(contents, 'Atualizar do save');
@@ -1562,106 +1506,6 @@ async function exerciseRefreshInvalidation(window, snapshot) {
 
 async function exerciseResponsiveLayout(window, snapshot) {
   const contents = window.webContents;
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(
-    contents,
-    `(() => {
-    const route = [...document.querySelectorAll('nav[aria-label="Vistas"] button')]
-      .find(button => button.textContent.trim() === 'Comparação fixa');
-    const heading = [...document.querySelectorAll('h2')]
-      .find(node => node.textContent.trim() === 'Comparação fixa');
-    const form = document.querySelector('#demo-form-title');
-    return route?.getAttribute('aria-current') === 'page'
-      && Boolean(heading?.getClientRects().length && form?.getClientRects().length
-        && window.cobblemonCompanion.test);
-  })()`,
-    'rota Comparação fixa na revisão responsiva',
-  );
-  await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('normal')");
-  await clickButton(contents, 'Executar comparação');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-result-title'))", 'resultado para revisão responsiva');
-  await waitForResponse(contents, 'current', 3);
-  await evaluate(
-    contents,
-    `(() => {
-    const details = [...document.querySelectorAll('details')]
-      .find(item => item.querySelector('summary')?.textContent.trim() === 'Rastreabilidade e limites');
-    if (details) details.open = true;
-  })()`,
-  );
-
-  const layouts = [
-    {
-      label: '1440px',
-      width: 1440,
-      zoom: 1,
-      screenshot: screenshotPaths.layout1440,
-      resultScreenshot: screenshotPaths.layout1440Result,
-    },
-    {
-      label: '1200px',
-      width: 1200,
-      zoom: 1,
-      screenshot: screenshotPaths.layout1200,
-      resultScreenshot: screenshotPaths.layout1200Result,
-    },
-    {
-      label: '800px',
-      width: 800,
-      zoom: 1,
-      screenshot: screenshotPaths.layout800,
-      resultScreenshot: screenshotPaths.layout800Result,
-    },
-    {
-      label: '200% zoom',
-      width: 1440,
-      zoom: 2,
-      screenshot: screenshotPaths.layout200Percent,
-      resultScreenshot: screenshotPaths.layout200PercentResult,
-    },
-  ];
-  for (const layout of layouts) {
-    window.setContentSize(layout.width, 1000);
-    contents.setZoomFactor(layout.zoom);
-    const expectedWidth = Math.round(layout.width / layout.zoom);
-    try {
-      await waitFor(contents, `window.innerWidth === ${expectedWidth}`, `viewport ${layout.label}`);
-    } catch (error) {
-      const actual = await evaluate(contents, '({inner: window.innerWidth, dpr: window.devicePixelRatio, screen: screen.availWidth})');
-      throw new Error(`${error.message} Observado: ${JSON.stringify(actual)}; zoom ${contents.getZoomFactor()}.`);
-    }
-    const geometry = await evaluate(
-      contents,
-      `(() => {
-      const root = document.documentElement;
-      const form = document.querySelector('#demo-form-title')?.closest('section');
-      const result = document.querySelector('#demo-result-title')?.closest('section');
-      return {
-        viewportWidth: window.innerWidth,
-        clientWidth: root.clientWidth,
-        documentWidth: root.scrollWidth,
-        bodyWidth: document.body.scrollWidth,
-        formWidth: form?.getBoundingClientRect().width ?? 0,
-        resultWidth: result?.getBoundingClientRect().width ?? 0,
-        activeDemo: [...document.querySelectorAll('nav[aria-label="Vistas"] button')]
-          .some(button => button.textContent.trim() === 'Comparação fixa'
-            && button.getAttribute('aria-current') === 'page'),
-      };
-    })()`,
-    );
-    check(
-      geometry.viewportWidth === expectedWidth &&
-        geometry.documentWidth <= geometry.clientWidth &&
-        geometry.bodyWidth <= geometry.viewportWidth &&
-        geometry.formWidth > 0 &&
-        geometry.resultWidth > 0 &&
-        geometry.activeDemo,
-      `O layout ${layout.label} excedeu a largura disponível ou ocultou o fluxo da demonstração.`,
-    );
-    await capture(window, layout.screenshot, '#demo-form-title');
-    await capture(window, layout.resultScreenshot, '#demo-result-title');
-    console.log(`PASS layout ${layout.label}: ${geometry.viewportWidth} CSS px sem overflow horizontal`);
-  }
   const damageIndividual = snapshot.individuals.find(
     (individual) =>
       individual.equippedMovesKnown &&
@@ -3200,13 +3044,20 @@ async function exerciseGuideWorkspace(window) {
   }
   await capture(window, screenshotPaths.captures, 'section[aria-label="Crescem com você"]');
   for (const layout of [
-    {width: 1200, evolutions: 'evolutions1200', captures: 'captures1200'},
-    {width: 800, evolutions: 'evolutions800', captures: 'captures800'},
+    {width: 1280, height: 680, evolutions: 'evolutions1280', captures: 'captures1280'},
+    {width: 1568, height: 742, evolutions: 'evolutions1568x742', captures: 'captures1568x742'},
+    {width: 1568, height: 880, evolutions: 'evolutions1568x880', captures: 'captures1568x880'},
+    {width: 1200, height: 1000, evolutions: 'evolutions1200', captures: 'captures1200'},
+    {width: 800, height: 1000, evolutions: 'evolutions800', captures: 'captures800'},
   ]) {
-    window.setContentSize(layout.width, 1000);
-    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport de evoluções e capturas em ${layout.width}px`);
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(
+      contents,
+      `window.innerWidth === ${layout.width}`,
+      `viewport de evoluções e capturas em ${layout.width}×${layout.height}`,
+    );
     const overflow = await evaluate(contents, '(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)()');
-    check(!overflow, `Evoluir e treinar e capturas em ${layout.width}px geraram rolagem horizontal.`);
+    check(!overflow, `Evoluir e treinar e capturas em ${layout.width}×${layout.height} geraram rolagem horizontal.`);
     await selectGuideTab(contents, 'Evoluir e treinar');
     await capture(window, screenshotPaths[layout.evolutions], '[aria-label="Trilha de evolução e treino"]');
     await selectGuideTab(contents, 'Capturas');
@@ -3313,8 +3164,8 @@ async function exerciseSaveAccountSelection(contents) {
   await evaluate(
     contents,
     `(() => {
-      const button = document.querySelector('button[aria-label="Detalhes da captura"]');
-      if (!button) throw new Error('O botão de detalhes da captura não foi encontrado.');
+      const button = document.querySelector('button[aria-label^="Modpack ativo:"]');
+      if (!button) throw new Error('A pastilha do modpack não foi encontrada.');
       button.click();
     })()`,
   );
@@ -3360,9 +3211,9 @@ async function exerciseSaveAccountSelection(contents) {
   check(
     await evaluate(
       contents,
-      `([...document.querySelectorAll('header [role="status"]')].some(node => node.textContent.includes('Salvando a seleção da conta…')))`,
+      `([...document.querySelectorAll('[role="dialog"] [role="status"]')].some(node => node.textContent.includes('Salvando a seleção da conta…')))`,
     ),
-    'O progresso da seleção não foi anunciado fora do diálogo.',
+    'O progresso da seleção não foi anunciado dentro do diálogo.',
   );
   await delay(350);
   const selectionFeedback = await evaluate(contents, `document.body.innerText`);
@@ -3372,14 +3223,17 @@ async function exerciseSaveAccountSelection(contents) {
     `A falha de seleção não ficou acessível: ${selectionFeedback}`,
   );
   check(
-    await evaluate(contents, `!document.querySelector('header [role="status"]')?.textContent.includes('Salvando a seleção da conta…')`),
+    await evaluate(
+      contents,
+      `!document.querySelector('[role="dialog"] [role="status"]')?.textContent.includes('Salvando a seleção da conta…')`,
+    ),
     'O estado de progresso persistiu após o erro de seleção.',
   );
   check(
     await evaluate(
       contents,
       `(() => {
-        const selected = document.querySelector('[aria-label="Conta selecionada"]');
+        const selected = document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"] button[aria-pressed="true"]');
         const expected = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short', timeStyle: 'medium'})
           .format(Date.parse('2001-01-01T10:00:00.000Z'));
         return selected?.textContent.includes(expected) === true;
@@ -3403,31 +3257,42 @@ async function exerciseSaveAccountSelection(contents) {
   );
   await waitFor(
     contents,
-    `Boolean([...document.querySelectorAll('header [role="alert"]')].some(node => node.textContent.includes('horários desconhecidos')))`,
-    'erro de reload e timestamps desconhecidos anunciados fora do diálogo',
+    `Boolean(document.querySelector('header button[aria-label^="Avisos da captura"]'))`,
+    'indicador de aviso no cabeçalho após falha de reload',
+  );
+  await evaluate(
+    contents,
+    `(() => {
+    if (!document.querySelector('[role="dialog"]')) document.querySelector('button[aria-label^="Modpack ativo:"]')?.click();
+    })()`,
+  );
+  await waitFor(
+    contents,
+    `Boolean([...document.querySelectorAll('[role="dialog"] [role="alert"]')].some(node => node.textContent.includes('desconhecidos')))`,
+    'erro de reload e timestamps desconhecidos anunciados no diálogo',
   );
   check(
-    await evaluate(contents, `!document.querySelector('[aria-label="Conta selecionada"]')`),
+    await evaluate(contents, `!document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"]')`),
     'A UI apresentou metadados antigos como atuais após falha ao atualizar a lista.',
   );
 
   await evaluate(
     contents,
     `(() => {
-    if (!document.querySelector('[role="dialog"]')) document.querySelector('button[aria-label="Detalhes da captura"]').click();
+    if (!document.querySelector('[role="dialog"]')) document.querySelector('button[aria-label^="Modpack ativo:"]').click();
     })()`,
   );
   await clickButton(contents, 'Atualizar lista de contas');
   await waitFor(
     contents,
-    `Boolean(document.querySelector('[aria-label="Conta selecionada"]'))`,
+    `Boolean(document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"] button[aria-pressed="true"]'))`,
     'metadados disponibilizados após uma listagem bem-sucedida',
   );
   check(
     await evaluate(
       contents,
       `(() => {
-        const selected = document.querySelector('[aria-label="Conta selecionada"]');
+        const selected = document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"] button[aria-pressed="true"]');
         const expected = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short', timeStyle: 'medium'})
           .format(Date.parse('2003-01-01T10:00:00.000Z'));
         return selected?.textContent.includes(expected) === true;
@@ -3445,10 +3310,11 @@ async function exerciseSaveAccountSelection(contents) {
     })()`,
   );
   await waitFor(contents, `!document.querySelector('[role="dialog"]')`, 'fechamento após seleção concluída');
+  await evaluate(contents, `document.querySelector('button[aria-label^="Modpack ativo:"]')?.click()`);
   await waitFor(
     contents,
     `(() => {
-      const selected = document.querySelector('[aria-label="Conta selecionada"]');
+      const selected = document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"] button[aria-pressed="true"]');
       const expected = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short', timeStyle: 'medium'})
         .format(Date.parse('2001-01-01T10:00:00.000Z'));
       return selected?.textContent.includes(expected) === true;
@@ -3458,6 +3324,11 @@ async function exerciseSaveAccountSelection(contents) {
   const successfulSelection = await evaluate(contents, 'window.cobblemonCompanion.listSaveAccounts()');
   const selectedAfterSuccess = successfulSelection.accounts.find((account) => account.isSelected);
   check(selectedAfterSuccess?.partyLastWriteAt === '2001-01-01T10:00:00.000Z', 'A seleção concluída não atualizou a conta configurada.');
+  await evaluate(
+    contents,
+    `[...document.querySelectorAll('[role="dialog"] button')].find(button => button.getAttribute('aria-label') === 'Fechar')?.click()`,
+  );
+  await waitFor(contents, `!document.querySelector('[role="dialog"]')`, 'fechamento do diálogo após seleção');
   console.log('PASS seleção de conta: fluxo IPC, erros de seleção/reload, metadados desconhecidos e recuperação');
 }
 
@@ -3679,7 +3550,7 @@ async function run() {
   await exerciseGuideContract(contents);
   await exerciseGuideWorkspace(window);
   await exerciseShellScrollLock(window, snapshot);
-  await exerciseDemo(contents);
+  await exerciseDemoComparison(contents);
   await exerciseRealDamage(contents);
   await exerciseRefreshInvalidation(window, snapshot);
   await exerciseResponsiveLayout(window, snapshot);

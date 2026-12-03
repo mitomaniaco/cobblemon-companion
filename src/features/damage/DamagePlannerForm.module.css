@@ -213,15 +213,6 @@
   grid-template-columns: minmax(0, 1fr) calc(4.6 * var(--u));
 }
 
-.targetFighter .fighterArt {
-  order: 2;
-}
-
-.targetFighter .fighterText {
-  justify-items: end;
-  text-align: right;
-}
-
 .fighterArt {
   display: grid;
   width: calc(4.6 * var(--u));
@@ -247,6 +238,15 @@
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.targetFighter .fighterArt {
+  order: 2;
+}
+
+.targetFighter .fighterText {
+  justify-items: end;
+  text-align: right;
 }
 
 .fighterTypes {
@@ -807,7 +807,7 @@
   .panel,
   .inputs,
   .hit {
-    animation: none !important;
+    animation: none;
   }
 
   .damageSkeleton {

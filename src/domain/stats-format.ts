@@ -40,10 +40,10 @@ export function summarizeEvs(facts: readonly StatFact[]): EvTotal {
   const values = facts.map(statValue);
   const knownCount = values.filter((value) => value !== null).length;
   if (knownCount < facts.length) {
-    return {total: null, knownCount, text: `EVs incompletos (${knownCount}/${facts.length} capturados)`, fill: null};
+    return {total: null, knownCount, text: `Pontos de treino incompletos (${knownCount}/${facts.length} capturados)`, fill: null};
   }
   const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-  return {total, knownCount, text: `EVs ${total}/${MAX_EV_TOTAL}`, fill: Math.min(1, total / MAX_EV_TOTAL)};
+  return {total, knownCount, text: `Pontos de treino ${total}/${MAX_EV_TOTAL}`, fill: Math.min(1, total / MAX_EV_TOTAL)};
 }
 
 /** Atributo real no nível, com IV/EV e a natureza (×1,1 / ×0,9); `null` quando falta algum dado. */

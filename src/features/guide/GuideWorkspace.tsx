@@ -89,7 +89,6 @@ function Toast({id, text, onDismiss}: {id: number; text: string; onDismiss(id: n
 
 function GuideNotices({
   result,
-  snapshot,
   lookup,
   stale,
   levelCap,
@@ -98,7 +97,6 @@ function GuideNotices({
   teamChanges,
 }: {
   result: GuideResult;
-  snapshot: PlayerSnapshot;
   lookup: Lookup;
   stale: boolean;
   levelCap: number | null;
@@ -187,7 +185,7 @@ function GuideNotices({
               ))}
             </ul>
           </section>
-          <p className={styles.muted}>Captura de {snapshot.worldName}.</p>
+          <p className={styles.muted}>Leitura local do save, sujeita a mudanças.</p>
         </div>
       </Disclosure>
     </div>
@@ -464,7 +462,6 @@ export function GuideWorkspace({
           {result && (
             <GuideNotices
               result={result}
-              snapshot={snapshot}
               lookup={lookup}
               stale={building}
               levelCap={levelCap}

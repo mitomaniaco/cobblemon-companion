@@ -30,7 +30,6 @@ import {
 import type {PackContext} from '../../platform/api';
 import {attackMultipliers, ALL_TYPES, defensiveMultipliers} from '../../domain/type-chart';
 import {potentialDots} from '../../domain/stats-format';
-import {IvRadar} from './IvRadar';
 import styles from './IndividualWorkspace.module.css';
 
 export type IndividualWorkspaceTab = 'summary' | 'moves' | 'stats';
@@ -144,108 +143,14 @@ function CaptureData({individual, snapshot}: {individual: PlayerIndividual; snap
           </dd>
         </div>
         <div>
-          <dt>ID da espécie</dt>
-          <dd>
-            <code>{individual.speciesId}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>ID da forma</dt>
-          <dd>
-            <code>{individual.formId}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Natureza observada</dt>
-          <dd>
-            <code>{individual.observed.nature ?? 'Não capturado'}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Habilidade observada</dt>
-          <dd>
-            <code>{individual.observed.ability ?? 'Não capturado'}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Item observado</dt>
-          <dd>
-            <code>{individual.observed.heldItem ?? 'Não capturado'}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Localização capturada</dt>
+          <dt>Localização</dt>
           <dd>{locationLabel(individual.location)}</dd>
-        </div>
-        <div>
-          <dt>Leitura</dt>
-          <dd>{snapshot.consistency === 'best-effort' ? 'Melhor esforço (best-effort)' : snapshot.consistency}</dd>
         </div>
         <div>
           <dt>Capturada em</dt>
           <dd>{timestampLabel(snapshot.capturedAt)}</dd>
         </div>
-        <div>
-          <dt>Mundo</dt>
-          <dd>{snapshot.worldName}</dd>
-        </div>
       </dl>
-
-      <section className={styles.captureSection} aria-labelledby={`${id}-sources-title`}>
-        <h3 id={`${id}-sources-title`} className={styles.subheading}>
-          Arquivos de origem
-        </h3>
-        {snapshot.sources.length === 0 ? (
-          <p className={styles.listState}>Nenhuma origem registrada.</p>
-        ) : (
-          <ul className={styles.sourceList}>
-            {snapshot.sources.map((source) => (
-              <li key={source.kind}>
-                <span className={styles.sourceTitle}>{source.kind === 'party' ? 'Equipe' : 'PC'}</span>
-                <span>Modificado em {timestampLabel(source.modifiedAt)}</span>
-                <span className={styles.visuallyHidden}>SHA-256 do arquivo {source.kind === 'party' ? 'da equipe' : 'do PC'}</span>
-                <code>{source.sha256}</code>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className={styles.captureSection} aria-labelledby={`${id}-provenance-title`}>
-        <h3 id={`${id}-provenance-title`} className={styles.subheading}>
-          Origem dos atributos
-        </h3>
-        <dl className={styles.provenanceList}>
-          {STAT_ROWS.map((stat) => {
-            const facts: Array<{label: string; fact: StatFact}> = [
-              {label: 'IV base', fact: individual.battleStats.ivs[stat.key]},
-              {label: 'Hyper Training', fact: individual.battleStats.hyperTrainedIvs[stat.key]},
-              {label: 'EV', fact: individual.battleStats.evs[stat.key]},
-            ];
-            return facts.map(({label, fact}) => (
-              <div key={`${stat.key}-${label}`}>
-                <dt>
-                  {stat.label} · {label}
-                </dt>
-                <dd>
-                  <span>{fact.provenance.sourceKind === 'party' ? 'Equipe' : 'PC'}</span>
-                  <code>{fact.provenance.nbtPath}</code>
-                </dd>
-              </div>
-            ));
-          })}
-        </dl>
-      </section>
-
-      <section className={styles.captureSection} aria-labelledby={`${id}-move-ids-title`}>
-        <h3 id={`${id}-move-ids-title`} className={styles.subheading}>
-          IDs dos golpes
-        </h3>
-        <div className={styles.rawMoveColumns}>
-          <RawMoveIds title="Equipados" moves={individual.equippedMoves} known={individual.equippedMovesKnown} />
-          <RawMoveIds title="Aprendidos" moves={individual.learnedMoves} known={individual.learnedMovesKnown} />
-        </div>
-      </section>
 
       <section className={styles.captureSection} aria-labelledby={`${id}-warnings-title`}>
         <h3 id={`${id}-warnings-title`} className={styles.subheading}>
@@ -263,28 +168,6 @@ function CaptureData({individual, snapshot}: {individual: PlayerIndividual; snap
           </ul>
         )}
       </section>
-    </div>
-  );
-}
-
-function RawMoveIds({title, moves, known}: {title: string; moves: MoveEntry[]; known: boolean}) {
-  return (
-    <div className={styles.rawMoveGroup}>
-      <h4>{title}</h4>
-      {!known ? (
-        <p className={styles.listState}>Não capturados</p>
-      ) : moves.length === 0 ? (
-        <p className={styles.listState}>Nenhum registrado</p>
-      ) : (
-        <ul>
-          {moves.map((move, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a lista capturada pode repetir golpes; o índice evita chaves duplicadas e a lista é somente leitura
-            <li key={`${index}-${move.id}`}>
-              <code>{move.id}</code>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -350,10 +233,6 @@ export function IndividualWorkspace({
   const natureReduced = nature?.minus ?? null;
   const accent = typeColorVar(species.types[0] ?? null);
   const heroStyle = {'--hero-a': accent, '--hero-b': typeColorVar(species.types[1] ?? species.types[0] ?? null)} as CSSProperties;
-  const ivValues = Object.fromEntries(STAT_ROWS.map((stat) => [stat.key, statValue(individual.battleStats.ivs[stat.key])])) as Record<
-    PlayerStat,
-    number | null
-  >;
   const evSummary = summarizeEvs(STAT_ROWS.map((stat) => individual.battleStats.evs[stat.key]));
   const view = getMoveSwapView(individual, moveSwapPlan);
   const planned = moveSwapPlan.individualUuid === individual.uuid;
@@ -587,7 +466,6 @@ export function IndividualWorkspace({
               <h3 id={`${panelIds}-attributes-title`} className={styles.visuallyHidden}>
                 Atributos
               </h3>
-              <IvRadar ivs={ivValues} accent={accent} />
               <div className={styles.evSummary}>
                 <span>{evSummary.text}</span>
                 {evSummary.fill !== null && (
@@ -596,14 +474,16 @@ export function IndividualWorkspace({
               </div>
               {/* biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa de foco por teclado para ser rolada sem mouse (WCAG 2.1.1) */}
               <section className={styles.attributeTableScroll} aria-label="Atributos registrados" tabIndex={0}>
-                <table className={styles.attributeTable} style={{'--radar-accent': accent} as CSSProperties}>
-                  <caption className={styles.visuallyHidden}>Valores capturados de IV base, Hyper Training e EV por atributo.</caption>
+                <table className={styles.attributeTable}>
+                  <caption className={styles.visuallyHidden}>
+                    Valores capturados de potencial, treino especial e pontos de treino por atributo.
+                  </caption>
                   <thead>
                     <tr>
                       <th scope="col">Atributo</th>
-                      <th scope="col">IV base</th>
-                      <th scope="col">Hyper Training</th>
-                      <th scope="col">EV</th>
+                      <th scope="col">Potencial</th>
+                      <th scope="col">Treino especial</th>
+                      <th scope="col">Pontos de treino</th>
                     </tr>
                   </thead>
                   <tbody>
