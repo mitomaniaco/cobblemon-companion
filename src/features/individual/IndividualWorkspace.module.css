@@ -567,8 +567,8 @@
   }
 
   .moveDescription {
-    min-height: calc(1.35 * var(--u));
-    max-height: calc(1.35 * var(--u));
+    min-height: calc(1.2 * var(--u));
+    max-height: calc(1.2 * var(--u));
     font-size: calc(0.5 * var(--u));
     line-height: 1.2;
   }
