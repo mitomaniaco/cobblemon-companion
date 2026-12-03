@@ -176,27 +176,12 @@
   overflow: hidden;
 }
 
-.evoStage[data-current="true"] .evoArt {
-  box-shadow: 0 0 0 calc(0.18 * var(--u)) var(--color-highlight);
-}
-
-.evoArt figure,
-.evoArt img {
-  width: 100%;
-  height: 100%;
-}
-
 .evoLink {
   display: grid;
   min-width: calc(2 * var(--u));
   place-items: center;
   font-size: calc(0.84 * var(--u));
   font-weight: 700;
-}
-
-.evoLink svg {
-  width: calc(1.8 * var(--u));
-  height: calc(1.8 * var(--u));
 }
 
 .evoName {
@@ -208,12 +193,62 @@
   white-space: nowrap;
 }
 
+.evolutionBranches {
+  display: grid;
+  margin-left: auto;
+  gap: calc(0.3 * var(--u));
+}
+
+.evoBranch {
+  display: grid;
+  grid-template-columns: calc(1.6 * var(--u)) calc(2.6 * var(--u)) auto;
+  align-items: center;
+  gap: calc(0.3 * var(--u));
+}
+
+.evoCondition {
+  display: grid;
+  width: calc(1.6 * var(--u));
+  height: calc(1.6 * var(--u));
+  place-items: center;
+  color: var(--color-muted);
+}
+
+.evoArt figure,
+.evoArt img {
+  width: 100%;
+  height: 100%;
+}
+
+.evoLink svg {
+  width: calc(1.8 * var(--u));
+  height: calc(1.8 * var(--u));
+}
+
+.evoCondition svg {
+  width: 100%;
+  height: 100%;
+}
+
+.evoStage[data-current="true"] .evoArt {
+  box-shadow: 0 0 0 calc(0.18 * var(--u)) var(--color-highlight);
+}
+
+.evoBranch .evoArt {
+  width: calc(2.6 * var(--u));
+  height: calc(2.6 * var(--u));
+}
+
+.evoBranch .evoName {
+  font-size: calc(0.82 * var(--u));
+}
+
 /* ---------- corpo ---------- */
 .body {
   display: grid;
   min-width: 0;
   min-height: 0;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 42fr) minmax(0, 30fr) minmax(0, 28fr);
   gap: calc(1 * var(--u));
 }
 
@@ -263,7 +298,7 @@
 .moveRows {
   display: grid;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   grid-auto-rows: minmax(0, 1fr);
   gap: calc(0.25 * var(--u));
   margin: 0;
@@ -276,7 +311,7 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: calc(0.25 * var(--u));
   padding: calc(0.15 * var(--u)) calc(0.5 * var(--u));
   border-radius: calc(1 * var(--u));
@@ -285,19 +320,21 @@
     color-mix(in oklab, var(--move-card-type, var(--color-control-border)) 22%, var(--color-sunken)),
     var(--color-sunken)
   );
+  overflow: hidden;
 }
 
 .moveDescription {
-  display: block;
+  display: -webkit-box;
   flex: 0 0 auto;
-  min-height: calc(1.3 * var(--u));
+  min-height: calc(1.8 * var(--u));
+  max-height: calc(1.8 * var(--u));
   margin: 0;
   overflow: hidden;
   color: color-mix(in oklab, var(--color-text) 84%, var(--color-muted));
-  font-size: calc(0.82 * var(--u));
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: calc(0.7 * var(--u));
+  line-height: 1.28;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .learned {
@@ -383,7 +420,7 @@
 
 .statBar {
   position: relative;
-  height: calc(0.65 * var(--u));
+  height: calc(0.9 * var(--u));
   border-radius: var(--radius-pill);
   background: color-mix(in oklab, var(--color-text) 10%, transparent);
   overflow: hidden;
@@ -393,7 +430,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: var(--radius-pill);
-  background: var(--color-highlight);
+  background: var(--bar);
   width: calc(var(--fill, 0) * 100%);
 }
 
@@ -477,19 +514,11 @@
   opacity: 0.28;
 }
 
-.typeGridBox[data-kind="defense"] .typeGrid [data-factor="2"],
-.typeGridBox[data-kind="defense"] .typeGrid [data-factor="4"],
-.typeGridBox[data-kind="attack"] .typeGrid [data-factor="0.5"],
-.typeGridBox[data-kind="attack"] .typeGrid [data-factor="0.25"],
-.typeGridBox[data-kind="attack"] .typeGrid [data-factor="0"] {
+.typeGrid > span[data-tone="bad"] {
   background: color-mix(in oklab, var(--color-error) 18%, transparent);
 }
 
-.typeGridBox[data-kind="defense"] .typeGrid [data-factor="0.5"],
-.typeGridBox[data-kind="defense"] .typeGrid [data-factor="0.25"],
-.typeGridBox[data-kind="defense"] .typeGrid [data-factor="0"],
-.typeGridBox[data-kind="attack"] .typeGrid [data-factor="2"],
-.typeGridBox[data-kind="attack"] .typeGrid [data-factor="4"] {
+.typeGrid > span[data-tone="good"] {
   background: color-mix(in oklab, var(--color-success) 18%, transparent);
 }
 
@@ -515,6 +544,106 @@
   color: var(--color-muted);
   font-size: calc(0.82 * var(--u));
   line-height: 1.4;
+}
+
+/* Janela baixa: aperta o cartão de golpe para a descrição de duas linhas caber nas quatro fileiras. */
+@media (max-height: 720px) {
+  .band {
+    gap: calc(0.7 * var(--u));
+    padding: calc(0.4 * var(--u)) calc(0.8 * var(--u));
+  }
+
+  .bandArt {
+    width: calc(4.4 * var(--u));
+    height: calc(4.3 * var(--u));
+  }
+
+  .bandMain {
+    gap: calc(0.15 * var(--u));
+  }
+
+  .bandMain h2 {
+    font-size: calc(1.4 * var(--u));
+  }
+
+  .ability b {
+    font-size: calc(0.9 * var(--u));
+  }
+
+  .ability p {
+    font-size: calc(0.78 * var(--u));
+    line-height: 1.2;
+  }
+
+  .pill {
+    height: calc(1.6 * var(--u));
+    font-size: calc(0.78 * var(--u));
+  }
+
+  .evolutionLine {
+    gap: calc(0.15 * var(--u));
+  }
+
+  .evoArt {
+    width: calc(2.4 * var(--u));
+    height: calc(2.3 * var(--u));
+  }
+
+  .evoBranch {
+    grid-template-columns: calc(1.3 * var(--u)) calc(2 * var(--u)) auto;
+    gap: calc(0.2 * var(--u));
+  }
+
+  .evoBranch .evoArt {
+    width: calc(2 * var(--u));
+    height: calc(2 * var(--u));
+  }
+
+  .evoBranch .evoName {
+    font-size: calc(0.7 * var(--u));
+  }
+
+  .movesPanel {
+    --move-tile-icon: calc(1.3 * var(--u));
+    --text-label: calc(0.78 * var(--u));
+    --text-caption: calc(0.6 * var(--u));
+    --line-caption: 1.15;
+  }
+
+  .moveRows {
+    gap: calc(0.1 * var(--u));
+  }
+
+  .learned {
+    display: none;
+  }
+
+  .moveRows li {
+    gap: calc(0.12 * var(--u));
+    padding: calc(0.08 * var(--u)) calc(0.4 * var(--u));
+    font-size: calc(0.8 * var(--u));
+  }
+
+  .moveDescription {
+    min-height: calc(1.2 * var(--u));
+    max-height: calc(1.2 * var(--u));
+    font-size: calc(0.5 * var(--u));
+    line-height: 1.15;
+  }
+
+  .typeGrid {
+    gap: calc(0.15 * var(--u));
+  }
+
+  .typeGrid > span svg {
+    width: calc(1.15 * var(--u));
+    height: calc(1.15 * var(--u));
+  }
+
+  .typeGrid > span :global([class*="multiplier"]) {
+    padding: 0 calc(0.2 * var(--u));
+    font-size: calc(0.66 * var(--u));
+  }
 }
 
 @media (max-width: 1100px) {

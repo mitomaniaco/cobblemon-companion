@@ -784,8 +784,10 @@ export type PackContext = {
   availablePacks: Array<{id: string; name: string}>;
   catalog: PackCatalogSummary;
   campaign: Record<string, PackCampaignSeries>;
-  /** Linha evolutiva normal por slug do catálogo: do estágio inicial ao final, com nível ou item entre eles. */
-  evolutionLines: Record<string, Array<{speciesId: string; level: number | null; itemId: string | null}>>;
+  /** Linha evolutiva normal por slug do catálogo: do estágio inicial ao final, com nível, item ou condição entre eles. */
+  evolutionLines: Record<string, Array<{speciesId: string; level: number | null; itemId: string | null; condition?: string | null}>>;
+  /** Ramos com mais de um final (Eevee): até três artes para empilhar ao lado da linha. */
+  evolutionBranches: Record<string, Array<{speciesId: string; level: number | null; itemId: string | null; condition?: string | null}>>;
   texts: PackTexts;
 };
 

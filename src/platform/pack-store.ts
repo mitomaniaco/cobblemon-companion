@@ -38,6 +38,7 @@ const EMPTY_PACK_CONTEXT: PackContext = {
   catalog: EMPTY_PACK_CATALOG,
   campaign: {},
   evolutionLines: {},
+  evolutionBranches: {},
   texts: EMPTY_PACK_TEXTS,
 };
 

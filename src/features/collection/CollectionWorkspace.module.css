@@ -42,7 +42,7 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  grid-template-columns: calc(5.4 * var(--u, 14px)) minmax(0, 1fr);
+  grid-template-columns: calc(5.8 * var(--u, 14px)) minmax(0, 1fr);
   align-items: center;
   gap: calc(0.7 * var(--u, 14px));
   padding: 0 calc(0.8 * var(--u, 14px));
@@ -65,8 +65,8 @@
 .sideArt {
   position: relative;
   display: block;
-  width: calc(5.4 * var(--u, 14px));
-  height: min(calc(5.4 * var(--u, 14px)), 100%);
+  width: calc(5.8 * var(--u, 14px));
+  height: min(calc(5.8 * var(--u, 14px)), 100%);
   overflow: hidden;
 }
 
@@ -84,7 +84,7 @@
 
 .sideText strong {
   overflow: hidden;
-  font-size: calc(1.05 * var(--u, 14px));
+  font-size: calc(1.12 * var(--u, 14px));
   line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -113,7 +113,7 @@
 .sideText small {
   margin-left: calc(0.15 * var(--u, 14px));
   color: var(--color-muted);
-  font-size: calc(0.85 * var(--u, 14px));
+  font-size: calc(0.95 * var(--u, 14px));
   white-space: nowrap;
 }
 

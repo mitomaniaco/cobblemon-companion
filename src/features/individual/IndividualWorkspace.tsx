@@ -1,6 +1,6 @@
 import {useId, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
-import {ArrowLeft, CaretDown, CaretUp} from '@phosphor-icons/react';
+import {ArrowLeft, ArrowsLeftRight, CaretDown, CaretUp, Clock, GlobeHemisphereWest, Heart, Package, Sword} from '@phosphor-icons/react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {abilityName, dexId, formChipLabel, moveDisplay, natureDisplay, speciesBaseStats, speciesDisplay} from '../../domain/dex';
 import {locationLabel} from '../../domain/location-label';
@@ -12,7 +12,6 @@ import type {PackContext, PlayerIndividual, PlayerSnapshot, PlayerStat} from '..
 import {
   Button,
   Dialog,
-  Disclosure,
   ItemIcon,
   KeywordText,
   MoveChip,
@@ -27,6 +26,7 @@ import {
   typeColorVar,
 } from '../../ui';
 import styles from './IndividualWorkspace.module.css';
+import {typeGridTone} from './type-grid';
 
 export interface IndividualWorkspaceProps {
   individual: PlayerIndividual;
@@ -40,13 +40,13 @@ export interface IndividualWorkspaceProps {
   onOpenDamage(candidateMoveId: string, slotIndex: number): void;
 }
 
-const STAT_ROWS: ReadonlyArray<{key: PlayerStat; label: string}> = [
-  {key: 'hp', label: 'HP'},
-  {key: 'atk', label: 'Ataque'},
-  {key: 'def', label: 'Defesa'},
-  {key: 'spa', label: 'At. especial'},
-  {key: 'spd', label: 'Def. especial'},
-  {key: 'spe', label: 'Velocidade'},
+const STAT_ROWS: ReadonlyArray<{key: PlayerStat; label: string; color: string}> = [
+  {key: 'hp', label: 'HP', color: '--type-grass'},
+  {key: 'atk', label: 'Ataque', color: '--type-fire'},
+  {key: 'def', label: 'Defesa', color: '--type-electric'},
+  {key: 'spa', label: 'At. especial', color: '--type-water'},
+  {key: 'spd', label: 'Def. especial', color: '--type-flying'},
+  {key: 'spe', label: 'Velocidade', color: '--type-psychic'},
 ];
 
 const STAT_LABEL: Record<PlayerStat, string> = Object.fromEntries(STAT_ROWS.map((stat) => [stat.key, stat.label])) as Record<
@@ -76,7 +76,7 @@ function StatRow({
   ev,
   nature,
 }: {
-  stat: {key: PlayerStat; label: string};
+  stat: {key: PlayerStat; label: string; color: string};
   value: number | null;
   fill: number | null;
   dots: number;
@@ -91,6 +91,7 @@ function StatRow({
       data-value={value ?? 'unknown'}
       data-iv={potential ?? 'unknown'}
       data-ev={ev ?? 'unknown'}
+      style={{'--bar': `var(${stat.color})`} as CSSProperties}
     >
       <span className={styles.statLabel}>
         {stat.label}
@@ -121,7 +122,11 @@ function TypeGrid({kind, factors}: {kind: 'defense' | 'attack'; factors: Record<
         {ALL_TYPES.map((type) => {
           const factor = factors[type] ?? 1;
           return (
-            <span key={type} data-factor={factor === 1 ? undefined : factor}>
+            <span
+              key={type}
+              data-factor={factor === 1 ? undefined : factor}
+              data-tone={factor === 1 ? undefined : typeGridTone(kind, factor)}
+            >
               <TypeIcon type={type} label={type} />
               {factor !== 1 && <TypeMultiplier value={factor as 0 | 0.25 | 0.5 | 2 | 4} />}
             </span>
@@ -129,6 +134,27 @@ function TypeGrid({kind, factors}: {kind: 'defense' | 'attack'; factors: Record<
         })}
       </div>
     </section>
+  );
+}
+
+/** Ícone e dica da condição de evolução quando não há nível nem item (amizade, horário, bioma, golpe, troca). */
+function EvolutionCondition({condition}: {condition: string}) {
+  const info =
+    condition === 'amizade'
+      ? {label: 'Evolui por amizade', Icon: Heart}
+      : condition === 'horário'
+        ? {label: 'Evolui em certo horário', Icon: Clock}
+        : condition === 'bioma'
+          ? {label: 'Evolui em certo bioma', Icon: GlobeHemisphereWest}
+          : condition === 'golpe'
+            ? {label: 'Evolui sabendo um golpe', Icon: Sword}
+            : condition === 'troca'
+              ? {label: 'Evolui por troca', Icon: ArrowsLeftRight}
+              : {label: 'Evolui com um item', Icon: Package};
+  return (
+    <span className={styles.evoCondition} data-tooltip={info.label} aria-label={info.label} role="img">
+      <info.Icon weight="bold" aria-hidden="true" />
+    </span>
   );
 }
 
@@ -143,7 +169,6 @@ export function IndividualWorkspace({
   onOpenDamage,
 }: IndividualWorkspaceProps) {
   const titleId = useId();
-  const [limitsOpen, setLimitsOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
   const species = speciesDisplay(individual.speciesId, individual.formId);
   const chipText = formChipLabel(individual.speciesId, individual.formId);
@@ -159,7 +184,9 @@ export function IndividualWorkspace({
       : locationLabel(individual.location);
   const view = getMoveSwapView(individual, moveSwapPlan);
   const planned = moveSwapPlan.individualUuid === individual.uuid;
-  const evolutionLine = packContext.evolutionLines[individual.speciesId.replace(/^[^:]+:/, '')] ?? [];
+  const evolutionSlug = individual.speciesId.replace(/^[^:]+:/, '');
+  const evolutionLine = packContext.evolutionLines[evolutionSlug] ?? [];
+  const evolutionBranches = packContext.evolutionBranches[evolutionSlug] ?? [];
   const defense = defensiveMultipliers(species.types);
   const attack = attackMultipliers(
     individual.equippedMoves.map((move) => {
@@ -307,14 +334,34 @@ export function IndividualWorkspace({
               )}
             </div>
           </div>
-          {evolutionLine.length > 1 && (
+          {evolutionBranches.length > 0 ? (
+            <section className={styles.evolutionBranches} aria-label="Evoluções possíveis">
+              {evolutionBranches.map((branch) => (
+                <div key={branch.speciesId} className={styles.evoBranch}>
+                  <span className={styles.evoLink}>
+                    {branch.itemId !== null ? (
+                      <ItemIcon itemDexId={dexId(branch.itemId)} />
+                    ) : branch.level !== null ? (
+                      <b>{branch.level}</b>
+                    ) : branch.condition ? (
+                      <EvolutionCondition condition={branch.condition} />
+                    ) : null}
+                  </span>
+                  <span className={styles.evoArt}>
+                    <PokemonArtwork speciesId={branch.speciesId} formId="normal" variant="fill" />
+                  </span>
+                  <span className={styles.evoName}>{speciesDisplay(branch.speciesId, 'normal').name}</span>
+                </div>
+              ))}
+            </section>
+          ) : evolutionLine.length > 1 ? (
             <section className={styles.evolutionLine} aria-label="Linha evolutiva">
               {evolutionLine.map((stage, index) => {
                 const stageSpecies = speciesDisplay(stage.speciesId, 'normal');
                 const current = stage.speciesId === individual.speciesId;
                 return (
                   <div
-                    key={`${stage.speciesId}-${stage.level ?? stage.itemId ?? 'x'}`}
+                    key={`${stage.speciesId}-${stage.level ?? stage.itemId ?? stage.condition ?? 'x'}`}
                     className={styles.evoStage}
                     data-current={current ? 'true' : undefined}
                   >
@@ -322,9 +369,11 @@ export function IndividualWorkspace({
                       <span className={styles.evoLink}>
                         {stage.itemId !== null ? (
                           <ItemIcon itemDexId={dexId(stage.itemId)} />
-                        ) : (
-                          <b>{stage.level === null ? '—' : stage.level}</b>
-                        )}
+                        ) : stage.level !== null ? (
+                          <b>{stage.level}</b>
+                        ) : stage.condition ? (
+                          <EvolutionCondition condition={stage.condition} />
+                        ) : null}
                       </span>
                     )}
                     <span className={styles.evoArt}>
@@ -335,7 +384,7 @@ export function IndividualWorkspace({
                 );
               })}
             </section>
-          )}
+          ) : null}
         </header>
 
         <div className={styles.body}>
@@ -447,14 +496,6 @@ export function IndividualWorkspace({
                 );
               })}
             </div>
-            <div className={styles.statLegend}>
-              <span>Pontos de potencial</span>
-              <span className={styles.potential} aria-hidden="true">
-                {[0, 1, 2, 3, 4].map((dot) => (
-                  <i key={dot} data-on={dot < 5 ? 'true' : undefined} />
-                ))}
-              </span>
-            </div>
           </section>
 
           <section className={styles.typesPanel} data-column="tipos" aria-label="Tipos">
@@ -463,14 +504,6 @@ export function IndividualWorkspace({
           </section>
         </div>
       </section>
-
-      <Disclosure className={styles.captureDisclosure} title="Como calculamos" isExpanded={limitsOpen} onExpandedChange={setLimitsOpen}>
-        <p className={styles.limits}>
-          As barras usam os atributos calculados a partir do potencial, dos pontos de treino e da natureza capturados. As grades de tipo
-          contam os tipos do Pokémon (Recebe) e os tipos dos golpes equipados com poder (Causa); golpe de status não entra. Potencial é a
-          faixa de nascença, de 0 a 31.
-        </p>
-      </Disclosure>
     </aside>
   );
 }

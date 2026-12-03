@@ -180,7 +180,20 @@ function buildEvolutionLines(evolutions) {
   const requirement = (evolution) => {
     const level = /level\(minLevel=(\d+)\)/.exec(evolution.requirement ?? '')?.[1];
     const item = /requiredContext=([^\s;]+)/.exec(evolution.requirement ?? '')?.[1];
-    return {level: level === undefined ? null : Number(level), itemId: item ?? null};
+    const condition = /friendship/.test(evolution.requirement ?? '')
+      ? 'amizade'
+      : /time_range/.test(evolution.requirement ?? '')
+        ? 'horário'
+        : /biome/.test(evolution.requirement ?? '')
+          ? 'bioma'
+          : /has_move/.test(evolution.requirement ?? '')
+            ? 'golpe'
+            : /trade/.test(evolution.requirement ?? '')
+              ? 'troca'
+              : /held_item/.test(evolution.requirement ?? '')
+                ? 'item'
+                : null;
+    return {level: level === undefined ? null : Number(level), itemId: item ?? null, condition};
   };
   const lines = {};
   for (const slug of Object.keys(evolutions ?? {})) {
@@ -190,20 +203,55 @@ function buildEvolutionLines(evolutions) {
     while (parents.has(current) && !seen.has(current) && ancestors.length < 2) {
       seen.add(current);
       current = parents.get(current);
-      ancestors.unshift({speciesId: `cobblemon:${current}`, level: null, itemId: null});
+      ancestors.unshift(current);
     }
-    const path = [...ancestors, {speciesId: `cobblemon:${slug}`, level: null, itemId: null}];
-    let species = slug;
-    while (path.length < 3) {
-      const next = (children.get(species) ?? []).find((evolution) => evolution.toFormId === 'normal');
+    const slugs = [...ancestors, slug];
+    let last = slug;
+    while (slugs.length < 3) {
+      const next = (children.get(last) ?? []).find((evolution) => evolution.toFormId === 'normal');
       if (!next) break;
-      const {level, itemId} = requirement(next);
-      path.push({speciesId: next.to, level, itemId});
-      species = next.to.replace(/^[^:]+:/, '');
+      const target = next.to.replace(/^[^:]+:/, '');
+      slugs.push(target);
+      last = target;
     }
+    const path = slugs.map((stageSlug, index) => {
+      if (index === 0) return {speciesId: `cobblemon:${stageSlug}`, level: null, itemId: null, condition: null};
+      const evolution = (children.get(slugs[index - 1]) ?? []).find((candidate) => candidate.to.replace(/^[^:]+:/, '') === stageSlug);
+      return {speciesId: `cobblemon:${stageSlug}`, ...requirement(evolution ?? {})};
+    });
     if (path.length > 0) lines[slug] = path;
   }
   return lines;
+}
+
+/** Até três finais de um ramo (Eevee): artes empilhadas ao lado da linha principal. */
+function buildEvolutionBranches(evolutions) {
+  const branches = {};
+  for (const [slug, list] of Object.entries(evolutions ?? {})) {
+    const choices = list.filter((evolution) => evolution.toFormId === 'normal');
+    if (choices.length <= 1) continue;
+    branches[slug] = choices.slice(0, 3).map((evolution) => {
+      const level = /level\(minLevel=(\d+)\)/.exec(evolution.requirement ?? '')?.[1];
+      const item = /requiredContext=([^\s;]+)/.exec(evolution.requirement ?? '')?.[1];
+      return {
+        speciesId: evolution.to,
+        level: level === undefined ? null : Number(level),
+        itemId: item ?? null,
+        condition: /friendship/.test(evolution.requirement ?? '')
+          ? 'amizade'
+          : /time_range/.test(evolution.requirement ?? '')
+            ? 'horário'
+            : /biome/.test(evolution.requirement ?? '')
+              ? 'bioma'
+              : /has_move/.test(evolution.requirement ?? '')
+                ? 'golpe'
+                : /trade/.test(evolution.requirement ?? '')
+                  ? 'troca'
+                  : null,
+      };
+    });
+  }
+  return branches;
 }
 
 function buildPackContext(packId = DEFAULT_PACK_ID, options = {}) {
@@ -229,6 +277,7 @@ function buildPackContext(packId = DEFAULT_PACK_ID, options = {}) {
     },
     campaign: guide.campaign,
     evolutionLines: buildEvolutionLines(guide.evolutions),
+    evolutionBranches: buildEvolutionBranches(guide.evolutions),
     texts,
   };
 }
