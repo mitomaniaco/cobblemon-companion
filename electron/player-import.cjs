@@ -122,7 +122,23 @@ const STAT_FIELDS = [
   ['cobblemon:speed', 'spe'],
 ];
 const STAT_FIELD_NAMES = new Set(STAT_FIELDS.map(([name]) => name));
+const LEGACY_STAT_FIELDS = [
+  ['hp', 'hp'],
+  ['attack', 'atk'],
+  ['defence', 'def'],
+  ['special_attack', 'spa'],
+  ['special_defence', 'spd'],
+  ['speed', 'spe'],
+];
+const LEGACY_STAT_FIELD_NAMES = new Set(LEGACY_STAT_FIELDS.map(([name]) => name));
+const LEGACY_COBBLEMON_15_VERSION = /^1\.5(?:\.|$)/;
+const LEGACY_FLAG_ASPECT_KEY = /^[a-z][a-z0-9_]*$/;
 const INVALID_STATS_MESSAGE = 'IVs/EVs têm dados inválidos ou formato não suportado; snapshot recusado.';
+
+/** Cobblemon 1.5.x grava `CobblemonVersion: "1.5.x"`, IVs/EVs planos sem prefixo `cobblemon:` e sem HyperTrained. */
+function isLegacyCobblemon15(value) {
+  return typeof value.CobblemonVersion === 'string' && LEGACY_COBBLEMON_15_VERSION.test(value.CobblemonVersion.trim());
+}
 
 function normalizeBattleStats(value, location, unknownCounts) {
   const nbtRoot = location.container === 'party' ? `Slot${location.slot}` : `Box${location.box}.Slot${location.slot}`;
@@ -133,28 +149,19 @@ function normalizeBattleStats(value, location, unknownCounts) {
     return {state: 'unknown', reason: 'not-captured', provenance: provenance(nbtPath)};
   };
   const invalid = () => fail('ERR_IMPORT_STATS', INVALID_STATS_MESSAGE);
-  const validateMap = (map) => {
-    if (!isRecord(map) || Object.keys(map).some((name) => !STAT_FIELD_NAMES.has(name))) invalid();
+  const validateMap = (map, allowedNames) => {
+    if (!isRecord(map) || Object.keys(map).some((name) => !allowedNames.has(name))) invalid();
     return map;
   };
 
-  let baseMap;
-  let hyperTrainedMap;
-  if (value.IVs !== undefined) {
-    if (!isRecord(value.IVs) || Object.keys(value.IVs).some((name) => name !== 'Base' && name !== 'HyperTrained')) invalid();
-    if (value.IVs.Base !== undefined) baseMap = validateMap(value.IVs.Base);
-    if (value.IVs.HyperTrained !== undefined) hyperTrainedMap = validateMap(value.IVs.HyperTrained);
-  }
-
-  let evMap;
-  if (value.EVs !== undefined) evMap = validateMap(value.EVs);
-
-  const readGroup = (map, group, rootPath, max, missingOverrideIsKnownNull = false) => {
+  const readGroup = (map, fields, group, rootPath, max, missingMode = 'unknown') => {
     const facts = {};
-    for (const [nbtName, stat] of STAT_FIELDS) {
+    for (const [nbtName, stat] of fields) {
       const nbtPath = `${rootPath}.${nbtName}`;
       if (map === undefined || !Object.hasOwn(map, nbtName)) {
-        facts[stat] = missingOverrideIsKnownNull && map !== undefined ? known(null, nbtPath) : unknown(group, nbtPath);
+        if (map !== undefined && missingMode === 'known-null') facts[stat] = known(null, nbtPath);
+        else if (map !== undefined && missingMode === 'known-zero') facts[stat] = known(0, nbtPath);
+        else facts[stat] = unknown(group, nbtPath);
         continue;
       }
       const factValue = map[nbtName];
@@ -164,9 +171,39 @@ function normalizeBattleStats(value, location, unknownCounts) {
     return facts;
   };
 
-  const ivs = readGroup(baseMap, 'ivs', `${nbtRoot}.IVs.Base`, 31);
-  const hyperTrainedIvs = readGroup(hyperTrainedMap, 'hyperTrainedIvs', `${nbtRoot}.IVs.HyperTrained`, 31, true);
-  const evs = readGroup(evMap, 'evs', `${nbtRoot}.EVs`, 252);
+  // No Cobblemon 1.5.x, IVs e EVs são compostos planos sem namespace (`hp`, `attack`...) e `PokemonStats` omite
+  // valores iguais ao padrão (`defaultValue = 0`). Hyper Training não existe nessa versão (`hyperTrainedIvs = null`).
+  if (isLegacyCobblemon15(value)) {
+    const legacyIvMap = value.IVs === undefined ? undefined : validateMap(value.IVs, LEGACY_STAT_FIELD_NAMES);
+    const legacyEvMap = value.EVs === undefined ? undefined : validateMap(value.EVs, LEGACY_STAT_FIELD_NAMES);
+    const ivs = readGroup(legacyIvMap, LEGACY_STAT_FIELDS, 'ivs', `${nbtRoot}.IVs`, 31, 'known-zero');
+    const hyperTrainedIvs = {};
+    for (const [nbtName, stat] of LEGACY_STAT_FIELDS) {
+      const nbtPath = `${nbtRoot}.IVs.${nbtName}`;
+      hyperTrainedIvs[stat] = legacyIvMap !== undefined ? known(null, nbtPath) : unknown('hyperTrainedIvs', nbtPath);
+    }
+    const evs = readGroup(legacyEvMap, LEGACY_STAT_FIELDS, 'evs', `${nbtRoot}.EVs`, 252, 'known-zero');
+    const knownEvTotal = Object.values(evs)
+      .filter((fact) => fact.state === 'known')
+      .reduce((total, fact) => total + fact.value, 0);
+    if (knownEvTotal > 510) invalid();
+    return {ivs, hyperTrainedIvs, evs};
+  }
+
+  let baseMap;
+  let hyperTrainedMap;
+  if (value.IVs !== undefined) {
+    if (!isRecord(value.IVs) || Object.keys(value.IVs).some((name) => name !== 'Base' && name !== 'HyperTrained')) invalid();
+    if (value.IVs.Base !== undefined) baseMap = validateMap(value.IVs.Base, STAT_FIELD_NAMES);
+    if (value.IVs.HyperTrained !== undefined) hyperTrainedMap = validateMap(value.IVs.HyperTrained, STAT_FIELD_NAMES);
+  }
+
+  let evMap;
+  if (value.EVs !== undefined) evMap = validateMap(value.EVs, STAT_FIELD_NAMES);
+
+  const ivs = readGroup(baseMap, STAT_FIELDS, 'ivs', `${nbtRoot}.IVs.Base`, 31, 'unknown');
+  const hyperTrainedIvs = readGroup(hyperTrainedMap, STAT_FIELDS, 'hyperTrainedIvs', `${nbtRoot}.IVs.HyperTrained`, 31, 'known-null');
+  const evs = readGroup(evMap, STAT_FIELDS, 'evs', `${nbtRoot}.EVs`, 252, 'unknown');
   const knownEvTotal = Object.values(evs)
     .filter((fact) => fact.state === 'known')
     .reduce((total, fact) => total + fact.value, 0);
@@ -187,21 +224,30 @@ function shinyOf(value) {
 }
 
 /**
- * Aspectos de forma gravados em `Features`: cada feature de bandeira (`{<nome>: 1b, "cobblemon:feature_id": ...}`, como galarian,
- * alolan, hisuian, paldean ou punk_form) vale o aspecto de mesmo nome. Features numéricas (blocks_traveled, dynamax_level) e de texto
- * (spawn_bucket) não são aspectos de forma e ficam de fora. Sem a lista, desconhecido (null).
+ * Aspectos de forma gravados em `Features` (1.6+): cada feature de bandeira (`{<nome>: 1b, "cobblemon:feature_id": ...}`,
+ * como galarian, alolan, hisuian, paldean ou punk_form) vale o aspecto de mesmo nome. No Cobblemon 1.5.x não há lista
+ * `Features`: flags de aspecto em minúsculas (`alolan: 1b`...) ficam na raiz do NBT do Pokémon.
  */
-function aspectsOf(features) {
-  if (!Array.isArray(features)) return null;
-  const aspects = [];
-  for (const feature of features) {
-    if (!isRecord(feature)) continue;
-    for (const [key, flag] of Object.entries(feature)) {
-      if (key === 'cobblemon:feature_id' || flag !== 1) continue;
-      if (!aspects.includes(key)) aspects.push(key);
+function aspectsOf(value) {
+  if (Array.isArray(value.Features)) {
+    const aspects = [];
+    for (const feature of value.Features) {
+      if (!isRecord(feature)) continue;
+      for (const [key, flag] of Object.entries(feature)) {
+        if (key === 'cobblemon:feature_id' || flag !== 1) continue;
+        if (!aspects.includes(key)) aspects.push(key);
+      }
     }
+    return aspects;
   }
-  return aspects;
+  if (value.Features === undefined && isLegacyCobblemon15(value)) {
+    const aspects = [];
+    for (const [key, flag] of Object.entries(value)) {
+      if (flag === 1 && LEGACY_FLAG_ASPECT_KEY.test(key)) aspects.push(key);
+    }
+    return aspects;
+  }
+  return null;
 }
 
 function collectSlot(value, location, output, seenUuids, unknownCounts) {
@@ -217,7 +263,7 @@ function collectSlot(value, location, output, seenUuids, unknownCounts) {
   if (formId === 'unknown') addUnknown(unknownCounts, 'formId');
   const shiny = shinyOf(value.Shiny);
   if (shiny === null) addUnknown(unknownCounts, 'shiny');
-  const aspects = aspectsOf(value.Features);
+  const aspects = aspectsOf(value);
   if (aspects === null) addUnknown(unknownCounts, 'aspects');
   const level = nonNegativeInteger(value.Level);
   if (level === null) addUnknown(unknownCounts, 'level');
@@ -229,7 +275,8 @@ function collectSlot(value, location, output, seenUuids, unknownCounts) {
   const ability = sourceId(value.Ability?.AbilityName);
   if (ability === null) addUnknown(unknownCounts, 'ability');
 
-  const heldItem = sourceId(value.HeldItem?.id);
+  const rawHeldItem = sourceId(value.HeldItem?.id);
+  const heldItem = rawHeldItem === 'minecraft:air' ? null : rawHeldItem;
   if (heldItem === null) addUnknown(unknownCounts, 'heldItem');
 
   const equippedMoves = normalizeMoves(value.MoveSet, 'equippedMoves', MAX_EQUIPPED_MOVES, unknownCounts);
