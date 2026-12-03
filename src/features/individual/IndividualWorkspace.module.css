@@ -21,8 +21,6 @@
   grid-template-rows: auto minmax(0, 1fr);
   gap: calc(1 * var(--u));
 }
-
-/* ---------- faixa ---------- */
 .band {
   display: grid;
   min-width: 0;
@@ -46,25 +44,10 @@
   overflow: hidden;
 }
 
-.bandArt figure,
-.bandArt img {
-  width: 100%;
-  height: 100%;
-}
-
 .bandMain {
   display: grid;
   min-width: 0;
   gap: calc(0.3 * var(--u));
-}
-
-.bandMain h2 {
-  margin: 0;
-  overflow: hidden;
-  font-size: calc(1.9 * var(--u));
-  line-height: 1.05;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .bandTypes,
@@ -103,18 +86,6 @@
   line-height: 1;
 }
 
-.nature em {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(0.1 * var(--u));
-  font-style: normal;
-}
-
-.nature em svg {
-  width: calc(0.9 * var(--u));
-  height: calc(0.9 * var(--u));
-}
-
 .natureUp {
   color: var(--color-success);
 }
@@ -135,22 +106,6 @@
   display: grid;
   min-width: 0;
   gap: calc(0.1 * var(--u));
-}
-
-.ability b {
-  font-size: calc(1.05 * var(--u));
-  line-height: 1.25;
-}
-
-.ability p {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: color-mix(in oklab, var(--color-text) 82%, var(--color-muted));
-  font-size: calc(0.92 * var(--u));
-  line-height: 1.35;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .evolutionLine {
@@ -213,37 +168,6 @@
   place-items: center;
   color: var(--color-muted);
 }
-
-.evoArt figure,
-.evoArt img {
-  width: 100%;
-  height: 100%;
-}
-
-.evoLink svg {
-  width: calc(1.8 * var(--u));
-  height: calc(1.8 * var(--u));
-}
-
-.evoCondition svg {
-  width: 100%;
-  height: 100%;
-}
-
-.evoStage[data-current="true"] .evoArt {
-  box-shadow: 0 0 0 calc(0.18 * var(--u)) var(--color-highlight);
-}
-
-.evoBranch .evoArt {
-  width: calc(2.6 * var(--u));
-  height: calc(2.6 * var(--u));
-}
-
-.evoBranch .evoName {
-  font-size: calc(0.82 * var(--u));
-}
-
-/* ---------- corpo ---------- */
 .body {
   display: grid;
   min-width: 0;
@@ -254,6 +178,7 @@
 
 .movesPanel {
   --move-tile-icon: calc(2 * var(--u));
+  --move-tile-padding: calc(0.15 * var(--u)) 0;
 }
 
 .movesPanel,
@@ -283,11 +208,6 @@
   line-height: 1.1;
 }
 
-.panelTitle small {
-  font-size: calc(0.82 * var(--u));
-  font-weight: 400;
-}
-
 .swapButton {
   min-height: calc(1.7 * var(--u));
   height: calc(1.7 * var(--u));
@@ -306,33 +226,16 @@
   list-style: none;
 }
 
-.moveRows li {
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-  justify-content: safe center;
-  gap: calc(0.25 * var(--u));
-  padding: calc(0.15 * var(--u)) calc(0.5 * var(--u));
-  border-radius: calc(1 * var(--u));
-  background: linear-gradient(
-    165deg,
-    color-mix(in oklab, var(--move-card-type, var(--color-control-border)) 22%, var(--color-sunken)),
-    var(--color-sunken)
-  );
-  overflow: hidden;
-}
-
 .moveDescription {
   display: -webkit-box;
   flex: 0 0 auto;
-  min-height: calc(1.8 * var(--u));
-  max-height: calc(1.8 * var(--u));
+  min-height: calc(2.1 * var(--u));
+  max-height: calc(2.1 * var(--u));
   margin: 0;
   overflow: hidden;
   color: color-mix(in oklab, var(--color-text) 84%, var(--color-muted));
   font-size: calc(0.7 * var(--u));
-  line-height: 1.28;
+  line-height: 1.3;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -385,8 +288,6 @@
   color: var(--color-muted);
   font-size: calc(0.9 * var(--u));
 }
-
-/* ---------- atributos ---------- */
 .statList {
   display: grid;
   min-height: 0;
@@ -398,7 +299,7 @@
 .statRow {
   display: grid;
   min-width: 0;
-  grid-template-columns: calc(5.6 * var(--u)) minmax(0, 1fr) calc(2.2 * var(--u)) auto;
+  grid-template-columns: calc(5.6 * var(--u)) minmax(0, 1fr) auto auto;
   align-items: center;
   gap: calc(0.5 * var(--u));
   font-size: calc(0.9 * var(--u));
@@ -413,17 +314,128 @@
   white-space: nowrap;
 }
 
-.statLabel svg {
-  width: calc(0.9 * var(--u));
-  height: calc(0.9 * var(--u));
-}
-
 .statBar {
   position: relative;
   height: calc(0.9 * var(--u));
   border-radius: var(--radius-pill);
   background: color-mix(in oklab, var(--color-text) 10%, transparent);
   overflow: hidden;
+}
+
+.potential {
+  display: flex;
+  gap: calc(0.2 * var(--u));
+}
+.typesPanel {
+  align-content: start;
+}
+
+.typeGridBox {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: calc(0.4 * var(--u));
+}
+
+.typeGrid {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: calc(0.25 * var(--u));
+}
+.tipCard {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tipDescription {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  line-height: var(--line-caption);
+}
+
+.bandArt figure,
+.bandArt img {
+  width: 100%;
+  height: 100%;
+}
+
+.bandMain h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: calc(1.9 * var(--u));
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nature em {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.1 * var(--u));
+  font-style: normal;
+}
+
+.ability b {
+  font-size: calc(1.05 * var(--u));
+  line-height: 1.25;
+}
+
+.ability p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: color-mix(in oklab, var(--color-text) 82%, var(--color-muted));
+  font-size: calc(0.92 * var(--u));
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.evoArt figure,
+.evoArt img {
+  width: 100%;
+  height: 100%;
+}
+
+.evoLink svg {
+  width: calc(1.8 * var(--u));
+  height: calc(1.8 * var(--u));
+}
+
+.evoCondition svg {
+  width: 100%;
+  height: 100%;
+}
+
+.panelTitle small {
+  font-size: calc(0.82 * var(--u));
+  font-weight: 400;
+}
+
+.moveRows li {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: calc(0.25 * var(--u));
+  padding: calc(0.15 * var(--u)) calc(0.5 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: linear-gradient(
+    165deg,
+    color-mix(in oklab, var(--move-card-type, var(--color-control-border)) 22%, var(--color-sunken)),
+    var(--color-sunken)
+  );
+  overflow: hidden;
+}
+
+.statLabel svg {
+  width: calc(0.9 * var(--u));
+  height: calc(0.9 * var(--u));
 }
 
 .statBar i {
@@ -439,11 +451,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.potential {
-  display: flex;
-  gap: calc(0.2 * var(--u));
-}
-
 .potential i {
   width: calc(0.45 * var(--u));
   height: calc(0.8 * var(--u));
@@ -451,45 +458,11 @@
   background: color-mix(in oklab, var(--color-text) 14%, transparent);
 }
 
-.potential i[data-on="true"] {
-  background: var(--color-highlight);
-}
-
-.statLegend {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--color-muted);
-  font-size: calc(0.8 * var(--u));
-}
-
-/* ---------- tipos ---------- */
-.typesPanel {
-  align-content: start;
-}
-
-.typeGridBox {
-  display: grid;
-  min-height: 0;
-  flex: 1 1 0;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: calc(0.4 * var(--u));
-}
-
 .typeGridBox h4 {
   margin: 0;
   color: var(--color-muted);
   font-size: calc(0.9 * var(--u));
   line-height: 1.1;
-}
-
-.typeGrid {
-  display: grid;
-  min-height: 0;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: calc(0.25 * var(--u));
 }
 
 .typeGrid > span {
@@ -501,17 +474,27 @@
   background: color-mix(in oklab, var(--color-text) 5%, transparent);
 }
 
+.nature em svg {
+  width: calc(0.9 * var(--u));
+  height: calc(0.9 * var(--u));
+}
+
 .typeGrid > span svg {
   width: calc(1.4 * var(--u));
   height: calc(1.4 * var(--u));
 }
 
-.typeGrid > span[data-factor] svg {
-  opacity: 0.9;
+.evoBranch .evoArt {
+  width: calc(2.6 * var(--u));
+  height: calc(2.6 * var(--u));
 }
 
-.typeGrid > span:not([data-factor]) svg {
-  opacity: 0.28;
+.evoBranch .evoName {
+  font-size: calc(0.82 * var(--u));
+}
+
+.potential i[data-on="true"] {
+  background: var(--color-highlight);
 }
 
 .typeGrid > span[data-tone="bad"] {
@@ -522,31 +505,18 @@
   background: color-mix(in oklab, var(--color-success) 18%, transparent);
 }
 
-/* ---------- dicas ---------- */
-.tipCard {
-  display: grid;
-  gap: var(--space-2);
+.typeGrid > span[data-factor] svg {
+  opacity: 0.9;
 }
 
-.tipDescription {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--text-caption);
-  line-height: var(--line-caption);
+.evoStage[data-current="true"] .evoArt {
+  box-shadow: 0 0 0 calc(0.18 * var(--u)) var(--color-highlight);
 }
 
-.captureDisclosure {
-  flex: none;
+.typeGrid > span:not([data-factor]) svg {
+  opacity: 0.28;
 }
-
-.limits {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: calc(0.82 * var(--u));
-  line-height: 1.4;
-}
-
-/* Janela baixa: aperta o cartão de golpe para a descrição de duas linhas caber nas quatro fileiras. */
+/* Janela baixa: aperta o cartao de golpe para a descrição de duas linhas caber nas quatro fileiras. */
 @media (max-height: 720px) {
   .band {
     gap: calc(0.7 * var(--u));
@@ -560,19 +530,6 @@
 
   .bandMain {
     gap: calc(0.15 * var(--u));
-  }
-
-  .bandMain h2 {
-    font-size: calc(1.4 * var(--u));
-  }
-
-  .ability b {
-    font-size: calc(0.9 * var(--u));
-  }
-
-  .ability p {
-    font-size: calc(0.78 * var(--u));
-    line-height: 1.2;
   }
 
   .pill {
@@ -594,15 +551,6 @@
     gap: calc(0.2 * var(--u));
   }
 
-  .evoBranch .evoArt {
-    width: calc(2 * var(--u));
-    height: calc(2 * var(--u));
-  }
-
-  .evoBranch .evoName {
-    font-size: calc(0.7 * var(--u));
-  }
-
   .movesPanel {
     --move-tile-icon: calc(1.3 * var(--u));
     --text-label: calc(0.78 * var(--u));
@@ -618,26 +566,48 @@
     display: none;
   }
 
-  .moveRows li {
-    gap: calc(0.12 * var(--u));
-    padding: calc(0.08 * var(--u)) calc(0.4 * var(--u));
-    font-size: calc(0.8 * var(--u));
-  }
-
   .moveDescription {
-    min-height: calc(1.2 * var(--u));
-    max-height: calc(1.2 * var(--u));
+    min-height: calc(1.35 * var(--u));
+    max-height: calc(1.35 * var(--u));
     font-size: calc(0.5 * var(--u));
-    line-height: 1.15;
+    line-height: 1.2;
   }
 
   .typeGrid {
     gap: calc(0.15 * var(--u));
   }
 
+  .bandMain h2 {
+    font-size: calc(1.4 * var(--u));
+  }
+
+  .ability b {
+    font-size: calc(0.9 * var(--u));
+  }
+
+  .ability p {
+    font-size: calc(0.78 * var(--u));
+    line-height: 1.2;
+  }
+
+  .moveRows li {
+    gap: calc(0.12 * var(--u));
+    padding: calc(0.08 * var(--u)) calc(0.4 * var(--u));
+    font-size: calc(0.8 * var(--u));
+  }
+
   .typeGrid > span svg {
     width: calc(1.15 * var(--u));
     height: calc(1.15 * var(--u));
+  }
+
+  .evoBranch .evoArt {
+    width: calc(2 * var(--u));
+    height: calc(2 * var(--u));
+  }
+
+  .evoBranch .evoName {
+    font-size: calc(0.7 * var(--u));
   }
 
   .typeGrid > span :global([class*="multiplier"]) {
