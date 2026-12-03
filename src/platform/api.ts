@@ -147,6 +147,8 @@ export type GuideMatchup = {
   theirTurns: number;
   /** Melhor golpe do membro contra o adversário; null quando nenhum causa dano. */
   moveId: string | null;
+  /** Golpe do adversário que mais machuca este membro; null quando nenhum causa dano. */
+  theirBest: {moveId: string; minPercent: number; maxPercent: number} | null;
   /**
    * Faixa de dano de cada golpe avaliado do membro contra este adversário, em % do HP (HP cheio, sem crítico).
    * Golpe fora do catálogo não entra aqui (`GuideTeamMember.moves[].evaluated: false`): sem número e sem eficácia.

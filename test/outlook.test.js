@@ -2,15 +2,15 @@
 import {describe, expect, it} from 'vitest';
 
 const require = createRequire(import.meta.url);
-const {buildTeamOutlook, idealCandidates, moveSlots, swapAccepted} = require('../electron/lib/guide/outlook.cjs');
+const {buildTeamOutlook, evaluateAt, idealCandidates, moveSlots, pokemonFor, swapAccepted} = require('../electron/lib/guide/outlook.cjs');
 const {pokemonFromSpec} = require('../electron/lib/calc-profile.cjs');
-const {COMPATIBILITY} = require('../electron/lib/real-damage.cjs');
+const {baseActorProfile, COMPATIBILITY} = require('../electron/lib/real-damage.cjs');
 
 const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 const known = (value) => ({state: 'known', value, provenance: {}});
 let counter = 0;
 
-function individual(species, level, moves, {container = 'party', slot = 0, nature = 'cobblemon:modest'} = {}) {
+function individual(species, level, moves, {container = 'party', slot = 0, nature = 'cobblemon:modest', ability} = {}) {
   const speciesId = `cobblemon:${species}`;
   counter += 1;
   const evs = Object.fromEntries(STATS.map((stat) => [stat, known(0)]));
@@ -26,7 +26,7 @@ function individual(species, level, moves, {container = 'party', slot = 0, natur
     equippedMovesKnown: true,
     learnedMoves: [],
     learnedMovesKnown: true,
-    observed: {nature, ability: COMPATIBILITY.species[speciesId].abilities[0], heldItem: null},
+    observed: {nature, ability: ability ?? COMPATIBILITY.species[speciesId].abilities[0], heldItem: null},
     battleStats: {ivs, evs, hyperTrainedIvs: hyper},
   };
 }
@@ -253,6 +253,111 @@ describe('perspectiva da equipe', () => {
     expect((await run([base], {levelCap: 25})).horizonLevel).toBe(30);
     expect((await run([base], {levelCap: 32})).horizonLevel).toBe(32);
     expect((await run([base], {levelCap: null})).horizonLevel).toBe(40);
+  });
+
+  it('usa a habilidade do indivíduo hoje; a primeira compatível fica para a forma evoluída', () => {
+    const arcanine = individual('arcanine', 50, ['flamethrower'], {ability: 'cobblemon:flashfire'});
+    const arcanineEntry = {
+      individual: arcanine,
+      profile: baseActorProfile(arcanine, COMPATIBILITY),
+      known: {equipped: ['cobblemon:flamethrower'], learned: []},
+    };
+    expect(pokemonFor(arcanineEntry, 'cobblemon:arcanine', 50, COMPATIBILITY)?.ability).toBe('Flash Fire');
+    const growlithe = individual('growlithe', 30, ['flamethrower'], {ability: 'cobblemon:flashfire'});
+    const growlitheEntry = {
+      individual: growlithe,
+      profile: baseActorProfile(growlithe, COMPATIBILITY),
+      known: {equipped: ['cobblemon:flamethrower'], learned: []},
+    };
+    const firstArcanine = COMPATIBILITY.abilities[COMPATIBILITY.species['cobblemon:arcanine'].abilities[0]];
+    expect(pokemonFor(growlitheEntry, 'cobblemon:arcanine', 40, COMPATIBILITY)?.ability).toBe(firstArcanine);
+  });
+
+  it('cadeia para antes de condição que não é o primeiro passo e nunca desce de nível', async () => {
+    const chainData = {
+      ...data,
+      evolutions: {
+        ...data.evolutions,
+        gastly: [{to: 'cobblemon:haunter', toFormId: 'normal', method: 'level_up', requirement: 'level(minLevel=25)'}],
+        haunter: [
+          {
+            to: 'cobblemon:gengar',
+            toFormId: 'normal',
+            method: 'level_up',
+            requirement: 'friendship(amount=160); time_range(range=night)',
+          },
+        ],
+      },
+    };
+    const result = await buildTeamOutlook({
+      snapshot: {individuals: [individual('gastly', 18, ['tackle'])]},
+      request: {sources: [], goal: {kind: 'trainer', trainerId: trainer.id}, levelCap: null},
+      data: chainData,
+      texts,
+    });
+    const member = result.members[0];
+    const evolutionSteps = member.steps.filter((step) => step.kind === 'evolução');
+    expect(evolutionSteps.map((step) => [step.speciesId, step.level])).toEqual([['cobblemon:haunter', 25]]);
+    for (const [index, step] of member.steps.entries()) {
+      if (index > 0) expect(step.level).toBeGreaterThanOrEqual(member.steps[index - 1].level);
+    }
+    expect(member.next).toMatchObject({kind: 'evolui', speciesId: 'cobblemon:haunter', level: 25});
+  });
+
+  it('pedra com contexto de bioma continua item e o selo mostra só a pedra', async () => {
+    const stoneData = {
+      ...data,
+      evolutions: {
+        ...data.evolutions,
+        pikachu: [
+          {
+            to: 'cobblemon:raichu',
+            toFormId: 'normal',
+            method: 'item_interact',
+            requirement: 'requiredContext=cobblemon:thunder_stone; biome(biomeCondition=#cobblemon:is_plains)',
+          },
+        ],
+      },
+    };
+    const result = await buildTeamOutlook({
+      snapshot: {individuals: [individual('pikachu', 20, ['thunderbolt'])]},
+      request: {sources: [], goal: {kind: 'trainer', trainerId: trainer.id}, levelCap: null},
+      data: stoneData,
+      texts,
+    });
+    expect(result.members[0].next).toMatchObject({kind: 'item', itemId: 'cobblemon:thunder_stone'});
+  });
+
+  it('habilidade com imunidade muda o resultado de hoje', async () => {
+    const makeEntry = (ability) => {
+      const mon = individual('arcanine', 50, ['flamethrower'], {ability});
+      return {
+        individual: mon,
+        profile: baseActorProfile(mon, COMPATIBILITY),
+        known: {equipped: ['cobblemon:flamethrower'], learned: []},
+      };
+    };
+    const ivs = Object.fromEntries(STATS.map((stat) => [stat, 31]));
+    const evs = Object.fromEntries(STATS.map((stat) => [stat, 0]));
+    const opponent = {
+      id: 'o#0',
+      speciesId: 'cobblemon:charizard',
+      level: 70,
+      pokemon: pokemonFromSpec({
+        species: {name: 'Charizard'},
+        level: 70,
+        nature: 'Modest',
+        ability: 'Blaze',
+        ivs,
+        evs,
+      }),
+      moves: [{name: 'Flamethrower'}],
+    };
+    const cache = () => ({percents: new Map(), ids: new WeakMap(), nextId: 0});
+    const flash = evaluateAt(makeEntry('cobblemon:flashfire'), 'cobblemon:arcanine', 50, [opponent], data, COMPATIBILITY, cache());
+    const intimidate = evaluateAt(makeEntry('cobblemon:intimidate'), 'cobblemon:arcanine', 50, [opponent], data, COMPATIBILITY, cache());
+    expect(flash?.wins[0]).toBe(true);
+    expect(intimidate?.wins[0]).toBe(false);
   });
 
   it('wins alinhado aos adversários e covered confere com os vetores', async () => {

@@ -6,17 +6,20 @@ import {damageLevel, type DamageLevel} from '../../ui/HpBar';
 /** Como a eficácia aparece: símbolo + texto, nunca só cor. `unknown` (eficácia nula) jamais vira 0 nem "Eficaz". */
 export type EfficacyKind = 'super' | 'neutral' | 'resisted' | 'immune' | 'status' | 'unknown';
 
-export type EfficacyView = {kind: EfficacyKind; label: string; multiplier: string | null};
+export type EfficacyView = {kind: EfficacyKind; label: string; multiplier: string | null; value: number | null};
 
 const MULTIPLIERS: Record<number, string> = {4: '×4', 2: '×2', 0.5: '×½', 0.25: '×¼', 0: '×0'};
 
 export function efficacyView(effectiveness: GuideMoveDamage['effectiveness'] | undefined, status = false): EfficacyView {
-  if (status) return {kind: 'status', label: 'Golpe de status', multiplier: null};
-  if (effectiveness === null || effectiveness === undefined) return {kind: 'unknown', label: 'Sem cálculo', multiplier: null};
-  if (effectiveness === 0) return {kind: 'immune', label: 'Sem efeito', multiplier: MULTIPLIERS[0] ?? null};
-  if (effectiveness > 1) return {kind: 'super', label: 'Super eficaz', multiplier: MULTIPLIERS[effectiveness] ?? null};
-  if (effectiveness < 1) return {kind: 'resisted', label: 'Pouco eficaz', multiplier: MULTIPLIERS[effectiveness] ?? null};
-  return {kind: 'neutral', label: 'Eficaz', multiplier: null};
+  if (status) return {kind: 'status', label: 'Golpe de status', multiplier: null, value: null};
+  if (effectiveness === null || effectiveness === undefined)
+    return {kind: 'unknown', label: 'Sem cálculo', multiplier: null, value: null};
+  if (effectiveness === 0) return {kind: 'immune', label: 'Sem efeito', multiplier: MULTIPLIERS[0] ?? null, value: 0};
+  if (effectiveness > 1)
+    return {kind: 'super', label: 'Super eficaz', multiplier: MULTIPLIERS[effectiveness] ?? null, value: effectiveness};
+  if (effectiveness < 1)
+    return {kind: 'resisted', label: 'Pouco eficaz', multiplier: MULTIPLIERS[effectiveness] ?? null, value: effectiveness};
+  return {kind: 'neutral', label: 'Eficaz', multiplier: null, value: 1};
 }
 
 /** Estado de um golpe equipado contra o adversário escolhido. */
@@ -92,13 +95,13 @@ export type VerdictFact = {label: string; value: string; tone: 'win' | 'loss' | 
 const turns = (count: number) => `${count} ${count === 1 ? 'turno' : 'turnos'}`;
 
 /** Os fatos do veredito: resultado, turnos para derrubar, turnos até cair e quem age antes. */
-export function verdictFacts(matchup: GuideMatchup): VerdictFact[] {
+export function verdictFacts(matchup: GuideMatchup, opponentName: string): VerdictFact[] {
   const wins = matchup.outcome === 'vence';
   return [
     {label: 'Resultado', value: wins ? 'Vence' : 'Perde', tone: wins ? 'win' : 'loss'},
     {label: 'Derruba em', value: turns(matchup.ourTurns), tone: 'neutral'},
     {label: 'Aguenta', value: turns(matchup.theirTurns), tone: 'neutral'},
-    {label: 'Quem age antes', value: matchup.faster ? 'Você' : 'Ele', tone: 'neutral'},
+    {label: 'Quem age antes', value: matchup.faster ? 'Você' : opponentName, tone: 'neutral'},
   ];
 }
 

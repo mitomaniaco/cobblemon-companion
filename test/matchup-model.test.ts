@@ -22,7 +22,7 @@ describe('efficacyView', () => {
   });
 
   it('eficácia nula nunca vira zero nem "Eficaz"', () => {
-    expect(efficacyView(null)).toEqual({kind: 'unknown', label: 'Sem cálculo', multiplier: null});
+    expect(efficacyView(null)).toEqual({kind: 'unknown', label: 'Sem cálculo', multiplier: null, value: null});
     expect(efficacyView(undefined).kind).toBe('unknown');
   });
 

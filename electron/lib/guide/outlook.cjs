@@ -112,14 +112,17 @@ function moveNamesAt(entry, targetSpeciesId, level, data, compatibility) {
 function pokemonFor(entry, speciesId, level, compatibility) {
   const species = lookup(compatibility.species, speciesId);
   if (!species) return null;
-  const abilityId = (species.abilities ?? []).find((id) => Object.hasOwn(compatibility.abilities, id));
-  if (!abilityId) return null;
+  // Hoje é o indivíduo de verdade: a habilidade é a do save. A primeira compatível só vale para a forma evoluída.
+  const individualAbility = speciesId === entry.individual.speciesId ? entry.profile?.ability : null;
+  const fallbackId = (species.abilities ?? []).find((id) => Object.hasOwn(compatibility.abilities, id));
+  const abilityName = individualAbility || (fallbackId === undefined ? null : compatibility.abilities[fallbackId]);
+  if (!abilityName) return null;
   try {
     return pokemonFromSpec({
       ...entry.profile,
       species: {name: species.name},
       level,
-      ability: compatibility.abilities[abilityId],
+      ability: abilityName,
       item: '',
     });
   } catch {
@@ -161,9 +164,33 @@ function parsePart(part) {
   return {name: call[1], args};
 }
 
+/** Frase curta da condição para o selo e a dica; o id técnico nunca aparece. */
+function conditionSentence(requirements) {
+  const parts = requirements.map((requirement) => {
+    switch (requirement.kind) {
+      case 'amizade':
+        return 'amizade alta';
+      case 'horário':
+        return requirement.text.includes('night') ? 'no horário da noite' : 'no horário de dia';
+      case 'item':
+        return requirement.text.replace(/^segurando /, 'segurando ');
+      case 'golpe':
+        return requirement.text.replace(/^conhecer /, 'conhecendo ');
+      case 'bioma':
+        return requirement.text;
+      case 'natureza':
+        return requirement.text;
+      default:
+        return 'uma condição especial';
+    }
+  });
+  return parts.length === 0 ? 'Evolui com uma condição especial' : `Evolui com ${parts.join(', ')}`;
+}
+
 /**
  * Classifica uma evolução: nível sozinho (`evolui`), item de contexto (`item`) ou o resto (`condição`).
- * Condição com natureza incompatível com o indivíduo (`droppable`) não entra.
+ * Item vence qualquer contexto extra: bioma ou estrutura só separam a forma regional. Condição com natureza
+ * incompatível com o indivíduo (`droppable`) não entra.
  */
 function classifyEvolution(evolution, {level, horizon, compatibility}) {
   const parts = String(evolution.requirement ?? '')
@@ -173,11 +200,10 @@ function classifyEvolution(evolution, {level, horizon, compatibility}) {
   const levelPart = parsed.find((part) => part.name === 'level');
   const minLevel = levelPart && Number.isSafeInteger(Number(levelPart.args.minLevel)) ? Number(levelPart.args.minLevel) : null;
   const itemPart = parsed.find((part) => part.name === 'requiredContext');
-  const others = parsed.filter((part) => part.name !== 'level' && part.name !== 'requiredContext');
   if (parsed.length === 1 && levelPart && minLevel !== null) {
     return minLevel <= horizon ? {kind: 'evolui', minLevel, itemId: null, text: null} : null;
   }
-  if (itemPart && others.length === 0 && (minLevel === null || minLevel <= horizon)) {
+  if (itemPart && (minLevel === null || minLevel <= horizon)) {
     return {kind: 'item', minLevel, itemId: withNamespace(itemPart.args.value), text: null};
   }
   const variant = parseVariant(evolution, {level, known: [], movesKnown: false, nature: null, compatibility});
@@ -186,10 +212,7 @@ function classifyEvolution(evolution, {level, horizon, compatibility}) {
     kind: 'condição',
     minLevel,
     itemId: null,
-    text: variant.requirements
-      .map((requirement) => requirement.text)
-      .filter(Boolean)
-      .join(', '),
+    text: conditionSentence(variant.requirements),
   };
 }
 
@@ -201,6 +224,7 @@ function evolutionChain(entry, horizon, opponents, data, compatibility, cache) {
   const steps = [];
   let speciesId = entry.individual.speciesId;
   let formId = entry.individual.formId;
+  let previousLevel = entry.individual.level;
   for (let depth = 0; depth < MAX_CHAIN; depth += 1) {
     const options = (evolutionsOf(data, speciesId, formId) ?? [])
       .filter((evolution) => evolution.toFormId === 'normal' && lookup(compatibility.species, evolution.to))
@@ -222,7 +246,9 @@ function evolutionChain(entry, horizon, opponents, data, compatibility, cache) {
       );
       chosen = scored[0];
     }
-    const level = Math.max(entry.individual.level, chosen.step.minLevel ?? entry.individual.level);
+    // Condição só pode ser o primeiro passo: depois de uma evolução, a cadeia para nela.
+    if (chosen.step.kind === 'condição' && steps.length > 0) break;
+    const level = Math.max(previousLevel, chosen.step.minLevel ?? previousLevel);
     steps.push({
       kind: chosen.step.kind,
       speciesId: chosen.evolution.to,
@@ -231,6 +257,7 @@ function evolutionChain(entry, horizon, opponents, data, compatibility, cache) {
       itemId: chosen.step.itemId,
       text: chosen.step.text,
     });
+    previousLevel = level;
     speciesId = chosen.evolution.to;
     formId = 'normal';
     if (chosen.step.kind === 'condição') break;
@@ -616,6 +643,7 @@ function levelChain(entry, horizon, data, compatibility) {
   const steps = [];
   let speciesId = entry.individual.speciesId;
   let formId = entry.individual.formId;
+  let previousLevel = entry.individual.level;
   for (let depth = 0; depth < MAX_CHAIN; depth += 1) {
     const options = (evolutionsOf(data, speciesId, formId) ?? [])
       .filter((evolution) => evolution.toFormId === 'normal' && lookup(compatibility.species, evolution.to))
@@ -623,11 +651,13 @@ function levelChain(entry, horizon, data, compatibility) {
       .filter((option) => option.step?.kind === 'evolui');
     if (options.length === 0) break;
     const chosen = options[0];
+    const level = Math.max(previousLevel, chosen.step.minLevel ?? previousLevel);
     steps.push({
       speciesId: chosen.evolution.to,
       formId: 'normal',
-      level: Math.max(entry.individual.level, chosen.step.minLevel ?? entry.individual.level),
+      level,
     });
+    previousLevel = level;
     speciesId = chosen.evolution.to;
     formId = 'normal';
   }

@@ -389,7 +389,7 @@ export function GuideWorkspace({
     snapshot !== null &&
     controller !== null &&
     !building &&
-    (activeTool === 'team' ? guide.mode === 'pve' : hasTeam) &&
+    (activeTool === 'team' ? guide.mode === 'pve' && result?.goal.kind === 'pve' : hasTeam) &&
     hasInput &&
     controller.phase === 'idle';
   const request = controller?.request;

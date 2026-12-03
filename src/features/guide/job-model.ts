@@ -4,17 +4,19 @@ export type JobState<Result> = {
   result: Result | null;
   requestId: number;
   error: string | null;
+  /** Identidade do pedido que produziu o resultado (objetivo, save e nível), para a tela não mostrar resultado de outro alvo. */
+  key: string | null;
 };
 
 export type JobAction<Result> =
   | {type: 'reset'}
-  | {type: 'build-started'; requestId: number}
+  | {type: 'build-started'; requestId: number; key?: string | null}
   | {type: 'build-succeeded'; requestId: number; result: Result}
   | {type: 'build-failed'; requestId: number; error: string}
   | {type: 'build-canceled'; requestId: number};
 
 export function createJobState<Result>(): JobState<Result> {
-  return {phase: 'idle', result: null, requestId: 0, error: null};
+  return {phase: 'idle', result: null, requestId: 0, error: null, key: null};
 }
 
 function isCurrentBuild<Result>(state: JobState<Result>, requestId: number): boolean {
@@ -27,7 +29,7 @@ export function jobReducer<Result>(state: JobState<Result>, action: JobAction<Re
     case 'reset':
       return {...createJobState<Result>(), requestId: state.requestId};
     case 'build-started':
-      return {phase: 'building', result: null, requestId: action.requestId, error: null};
+      return {phase: 'building', result: null, requestId: action.requestId, error: null, key: action.key ?? null};
     case 'build-succeeded':
       return isCurrentBuild(state, action.requestId) ? {...state, phase: 'ready', result: action.result} : state;
     case 'build-failed':

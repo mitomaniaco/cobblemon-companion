@@ -42,12 +42,7 @@ export function EventBadge({event}: {event: ProgressEvent}) {
         </>
       )}
       {event.kind === 'item' && <ItemIcon itemDexId={dexId(event.itemId)} className={styles.item} />}
-      {event.kind === 'condition' && (
-        <>
-          <Info weight="fill" aria-hidden="true" />
-          <span className={styles.text}>{event.text}</span>
-        </>
-      )}
+      {event.kind === 'condition' && <Info weight="fill" aria-hidden="true" />}
       {event.kind === 'swap' && <ArrowsLeftRight weight="bold" aria-hidden="true" />}
       {event.kind === 'capture' && <PokeBallMark className={styles.ball} variant="filled" />}
       {event.kind === 'keep' && <CheckFat weight="fill" aria-hidden="true" />}
