@@ -456,7 +456,7 @@
   line-height: 1.1;
 }
 
-.dmg b small {
+.dmg small {
   color: var(--color-muted);
   font-size: calc(0.8 * var(--u));
   font-weight: 500;
