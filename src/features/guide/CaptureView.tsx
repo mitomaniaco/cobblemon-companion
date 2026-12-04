@@ -1,9 +1,20 @@
 import type {CSSProperties} from 'react';
-import {useState} from 'react';
-import {Check, X} from '@phosphor-icons/react';
+import {Fragment, useState} from 'react';
+import {Check, MoonStars, Sun, Sword, TrendUp, Waves, X} from '@phosphor-icons/react';
 import {speciesDisplay} from '../../domain/dex';
 import type {CapturePlanResult, CaptureSuggestion} from '../../platform/api';
-import {BiomeIcon, Button, PokemonArtwork, StatusMessage, TypeIcon, typeColorVar, typeInkVar, typeLabel} from '../../ui';
+import {
+  BiomeIcon,
+  Button,
+  PokeBallMark,
+  PokemonArtwork,
+  StatusMessage,
+  StrengthRing,
+  TypeIcon,
+  typeColorVar,
+  typeInkVar,
+  typeLabel,
+} from '../../ui';
 import {
   captureBucketLabel,
   captureCatchableLabel,
@@ -13,6 +24,7 @@ import {
   captureRequirementTone,
 } from './capture-model';
 import styles from './CaptureView.module.css';
+import {EventBadge} from './EventBadge';
 import type {CapturePlanController} from './useCapturePlan';
 
 export interface CaptureViewProps {
@@ -21,22 +33,62 @@ export interface CaptureViewProps {
   focusOpponentId: string | null;
 }
 
-function LevelBar({suggestion, referenceLevel}: {suggestion: CaptureSuggestion; referenceLevel: number}) {
-  const min = 1;
-  const max = Math.max(suggestion.levelMax + 5, referenceLevel + 5);
-  const x = (level: number) => ((level - min) / (max - min)) * 100;
+/** Faixa de nível em que a espécie nasce; em verde, o trecho que o jogador consegue capturar agora. */
+function LevelBar({suggestion, referenceLevel, big = false}: {suggestion: CaptureSuggestion; referenceLevel: number; big?: boolean}) {
+  const max = Math.max(suggestion.levelMax, referenceLevel) + 5;
+  const x = (level: number) => `${((level - 1) / (max - 1)) * 100}%`;
+  const width = (from: number, to: number) => `${(Math.max(0, to - from) / (max - 1)) * 100}%`;
+  const {levelMin, levelMax, evaluatedLevel} = suggestion;
+  const label = `Aparece do Nv. ${levelMin} ao ${levelMax}; em verde, até o ${evaluatedLevel}, os que você pode capturar.`;
   return (
-    <div
-      className={styles.levelBar}
-      role="img"
-      aria-label={`Aparece do nível ${suggestion.levelMin} ao ${suggestion.levelMax}; você está no ${referenceLevel}.`}
-    >
-      <span
-        className={styles.levelRange}
-        style={{left: `${x(suggestion.levelMin)}%`, width: `${x(suggestion.levelMax) - x(suggestion.levelMin)}%`}}
-      />
-      <u style={{left: `${x(referenceLevel)}%`}} />
+    <div className={styles.levelBar} data-big={big ? 'true' : undefined} role="img" aria-label={label} data-tooltip={label}>
+      <i data-far="true" style={{left: x(levelMin), width: width(levelMin, levelMax)}} />
+      <i style={{left: x(levelMin), width: width(levelMin, Math.min(levelMax, evaluatedLevel))}} />
+      <u style={{left: x(referenceLevel)}} />
+      {big && (
+        <>
+          <small style={{left: x(levelMin)}}>{levelMin}</small>
+          {levelMax > levelMin && <small style={{left: x(levelMax)}}>{levelMax}</small>}
+          <small data-you="true" style={{left: x(referenceLevel)}}>
+            <PokeBallMark variant="filled" />
+            {referenceLevel}
+          </small>
+        </>
+      )}
     </div>
+  );
+}
+
+const DAY_TIMES = /day|morning|noon|^5000|^11000/;
+const NIGHT_TIMES = /night|dusk|midnight|^17000/;
+
+/** Horário (sol e lua), água e raridade da espécie, só com ícones e a dica de cada um. */
+function SpawnConditions({spawns}: {spawns: CaptureSuggestion['spawns']}) {
+  const day = spawns.some((spawn) => spawn.time === null || DAY_TIMES.test(spawn.time));
+  const night = spawns.some((spawn) => spawn.time === null || NIGHT_TIMES.test(spawn.time));
+  const bucket = spawns[0]?.bucket ?? 'common';
+  const gems = 4 - ['common', 'uncommon', 'rare', 'ultra-rare'].indexOf(bucket);
+  const dayLabel = day ? 'Aparece de dia' : 'Não aparece de dia';
+  const nightLabel = night ? 'Aparece à noite' : 'Não aparece à noite';
+  return (
+    <span className={styles.conditions}>
+      <span role="img" aria-label={dayLabel} data-tooltip={dayLabel} data-off={day ? undefined : 'true'}>
+        <Sun weight="fill" />
+      </span>
+      <span role="img" aria-label={nightLabel} data-tooltip={nightLabel} data-off={night ? undefined : 'true'}>
+        <MoonStars weight="fill" />
+      </span>
+      {spawns[0]?.position === 'submerged' && (
+        <span role="img" aria-label="Dentro da água" data-tooltip="Dentro da água">
+          <Waves weight="fill" />
+        </span>
+      )}
+      <span className={styles.gems} role="img" aria-label={captureBucketLabel(bucket)} data-tooltip={captureBucketLabel(bucket)}>
+        {[1, 2, 3, 4].map((gem) => (
+          <i key={gem} data-on={gem <= gems ? 'true' : undefined} />
+        ))}
+      </span>
+    </span>
   );
 }
 
@@ -75,9 +127,15 @@ function SuggestionCard({
             </span>
           )}
           {suggestion.stages.length > 0 && (
-            <em className={styles.artBadge} data-overlap="ok">
-              {suggestion.stages[0].level}
-            </em>
+            <span className={styles.artBadge} data-overlap="ok">
+              <EventBadge
+                event={{
+                  kind: 'level',
+                  level: suggestion.stages[0].level,
+                  missing: Math.max(0, suggestion.stages[0].level - suggestion.evaluatedLevel),
+                }}
+              />
+            </span>
           )}
         </span>
         <span className={styles.cardName}>
@@ -99,8 +157,13 @@ function SuggestionCard({
           </span>
           <span className={styles.covers}>
             {filled.map((opponent) => (
-              <span key={opponent.id} className={styles.coverArt}>
+              <span
+                key={opponent.id}
+                className={styles.coverArt}
+                data-tooltip={`Vence ${speciesDisplay(opponent.speciesId, 'normal').name}, e hoje ninguém da equipe vence`}
+              >
                 <PokemonArtwork speciesId={opponent.speciesId} formId="normal" variant="fill" />
+                <Check weight="bold" aria-hidden="true" />
               </span>
             ))}
           </span>
@@ -152,26 +215,46 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
   const selected = all.find((suggestion) => suggestion.speciesId === chosenSpecies) ?? focus ?? all[0];
   const selectedSpecies = speciesDisplay(selected.speciesId, 'normal');
   const replaced = selected.replaces;
-  const replacedName = speciesDisplay(replaced.speciesId, 'normal').name;
-  const chartY = (wins: number) => 94 - (wins / Math.max(1, selected.total)) * 88;
-  // Com valores quase iguais os números se encostam: separa na vertical, mantendo os dois no eixo do início.
-  const outTodayY = chartY(replaced.winsToday);
-  const inTodayY = chartY(selected.winsToday);
-  const closeToday = Math.abs(outTodayY - inTodayY) < 18;
-  const outTodayTop = Math.max(4, Math.min(96, outTodayY + (closeToday ? (outTodayY <= inTodayY ? -9.5 : 9.5) : 0)));
-  const inTodayTop = Math.max(4, Math.min(96, inTodayY + (closeToday ? (outTodayY <= inTodayY ? 9.5 : -9.5) : 0)));
-  const closeHorizon = Math.abs(chartY(replaced.winsHorizon) - chartY(selected.winsHorizon)) < 12;
-  const outArtX = closeHorizon ? 87 : 92;
-  const inArtX = closeHorizon ? 96 : 92;
+  const final = selected.stages.at(-1);
+  // Quem sai aparece antes, quem entra depois: os anéis não se cobrem mesmo com valores iguais.
+  const y = (wins: number) => 88 - (wins / Math.max(1, selected.total)) * 76;
+  const lines = [
+    ...(replaced === null
+      ? []
+      : [
+          {
+            tone: 'out',
+            speciesId: replaced.speciesId,
+            finalId: replaced.speciesId,
+            from: 10,
+            to: 74,
+            today: replaced.winsToday,
+            later: replaced.winsHorizon,
+          },
+        ]),
+    {
+      tone: 'in',
+      speciesId: selected.speciesId,
+      finalId: final?.speciesId ?? selected.speciesId,
+      from: replaced === null ? 10 : 26,
+      to: 90,
+      today: selected.winsToday,
+      later: selected.winsHorizon,
+    },
+  ];
+  const replaceTitle = replaced === null ? 'Na vaga livre da party' : `No lugar do ${speciesDisplay(replaced.speciesId, 'normal').name}`;
+  const gaps = selected.fillsOpponentIds
+    .map((id) => result.opponents.find((opponent) => opponent.id === id))
+    .filter((opponent): opponent is NonNullable<typeof opponent> => opponent !== undefined);
   const style = {
     '--c1': typeColorVar(selectedSpecies.types[0] ?? null),
     '--c2': typeColorVar(selectedSpecies.types[1] ?? selectedSpecies.types[0] ?? null),
   } as CSSProperties;
   const detailBiomes = [...new Map(selected.spawns.map((spawn) => [spawn.biomeIds[0] ?? spawn.biomes[0], spawn])).values()];
 
-  const groups: Array<{key: 'growing' | 'ready'; title: string; items: CaptureSuggestion[]}> = [
-    {key: 'growing', title: 'Crescem com você', items: result.growing},
-    {key: 'ready', title: 'Já chegam fortes', items: result.ready},
+  const groups: Array<{key: 'growing' | 'ready'; title: string; items: CaptureSuggestion[]; Icon: typeof Sword}> = [
+    {key: 'growing', title: 'Crescem com você', items: result.growing, Icon: TrendUp},
+    {key: 'ready', title: 'Já chegam fortes', items: result.ready, Icon: Sword},
   ];
 
   return (
@@ -180,7 +263,10 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
         {groups.map((group) =>
           group.items.length === 0 ? null : (
             <section key={group.key} className={styles.group} aria-label={group.title}>
-              <h4>{group.title}</h4>
+              <h4>
+                <group.Icon aria-hidden="true" />
+                {group.title}
+              </h4>
               <ul className={styles.cards}>
                 {group.items.map((suggestion) => (
                   <SuggestionCard
@@ -199,95 +285,113 @@ export function CaptureView({captures, opponents, focusOpponentId}: CaptureViewP
       </div>
 
       <div className={styles.right} data-column="detalhe">
-        <div className={styles.detailBanner} style={style}>
-          <div className={styles.evolutionLine}>
-            <div>
-              <PokemonArtwork speciesId={selected.speciesId} formId="normal" variant="fill" />
-              <span>{selectedSpecies.name}</span>
-            </div>
-            {selected.stages.map((stage) => (
-              <div key={stage.speciesId}>
-                <i data-overlap="ok">{stage.level}</i>
-                <PokemonArtwork speciesId={stage.speciesId} formId="normal" variant="fill" />
-                <span>{speciesDisplay(stage.speciesId, 'normal').name}</span>
-              </div>
-            ))}
-          </div>
-          <div className={styles.types}>
-            {selectedSpecies.types.map((type) => (
-              <span key={type} className={styles.typeDot} style={{background: typeColorVar(type), color: typeInkVar(type)}}>
-                <TypeIcon type={type} label={typeLabel(type)} className={styles.typeIcon} />
-              </span>
-            ))}
-          </div>
+        <div className={styles.detailBanner} style={style} data-stages={selected.stages.length + 1}>
+          {[{speciesId: selected.speciesId, level: null}, ...selected.stages].map((stage) => {
+            const species = speciesDisplay(stage.speciesId, 'normal');
+            return (
+              <Fragment key={stage.speciesId}>
+                {stage.level !== null && (
+                  <EventBadge event={{kind: 'level', level: stage.level, missing: Math.max(0, stage.level - selected.evaluatedLevel)}} />
+                )}
+                <div className={styles.stage}>
+                  <span className={styles.stageArt}>
+                    <PokemonArtwork speciesId={stage.speciesId} formId="normal" variant="fill" />
+                  </span>
+                  <b>{species.name}</b>
+                  <span className={styles.cardTypes}>
+                    {species.types.map((type) => (
+                      <span key={type} className={styles.typeDot} style={{background: typeColorVar(type), color: typeInkVar(type)}}>
+                        <TypeIcon type={type} label={typeLabel(type)} className={styles.typeIcon} />
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              </Fragment>
+            );
+          })}
         </div>
 
-        <section className={styles.replace} aria-label={`No lugar do ${replacedName}`}>
-          <h4>No lugar do {replacedName}</h4>
-          <div
-            className={styles.chart}
-            role="img"
-            aria-label={`${replacedName}: ${replaced.winsToday} hoje e ${replaced.winsHorizon} no horizonte; ${selectedSpecies.name}: ${selected.winsToday} hoje e ${selected.winsHorizon} no horizonte.`}
-          >
-            <svg className={styles.chartLines} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <line x1="8" y1={chartY(replaced.winsToday)} x2={outArtX} y2={chartY(replaced.winsHorizon)} className={styles.chartOutLine} />
-              <line x1="8" y1={chartY(selected.winsToday)} x2={inArtX} y2={chartY(selected.winsHorizon)} className={styles.chartInLine} />
-            </svg>
-            <span className={styles.chartNumber} data-tone="out" style={{left: '8%', top: `${outTodayTop}%`}}>
-              {replaced.winsToday}
-            </span>
-            <span className={styles.chartNumber} data-tone="in" style={{left: '8%', top: `${inTodayTop}%`}}>
-              {selected.winsToday}
-            </span>
-            <span
-              className={styles.chartArt}
-              style={{left: `${outArtX}%`, top: `${chartY(replaced.winsHorizon)}%`}}
-              data-tooltip={`${replacedName} no horizonte`}
-            >
-              <PokemonArtwork speciesId={replaced.speciesId} formId="normal" variant="fill" />
-            </span>
-            <span
-              className={styles.chartArt}
-              data-tone="in"
-              style={{left: `${inArtX}%`, top: `${chartY(selected.winsHorizon)}%`}}
-              data-tooltip={`${selectedSpecies.name} no horizonte`}
-            >
-              <PokemonArtwork speciesId={selected.speciesId} formId="normal" variant="fill" />
-            </span>
-            <span className={styles.chartAxis} style={{left: '8%'}}>
-              hoje
-            </span>
-            <span className={styles.chartAxis} style={{left: '92%'}}>
-              horizonte
-            </span>
+        <section className={styles.replace} aria-label={replaceTitle}>
+          <h4>
+            {replaceTitle}
+            <small>adversários vencidos, de {selected.total}</small>
+          </h4>
+          <div className={styles.chart}>
+            <div className={styles.chartArea}>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                {lines.map((line) => (
+                  <line key={line.tone} x1={line.from} y1={y(line.today)} x2={line.to} y2={y(line.later)} data-tone={line.tone} />
+                ))}
+              </svg>
+              {lines.flatMap((line) => [
+                <span key={`${line.tone}-hoje`} style={{left: `${line.from}%`, top: `${y(line.today)}%`}} data-overlap="ok">
+                  <StrengthRing
+                    speciesId={line.speciesId}
+                    formId="normal"
+                    wins={line.today}
+                    total={selected.total}
+                    name={speciesDisplay(line.speciesId, 'normal').name}
+                    when="hoje"
+                  />
+                </span>,
+                <span key={`${line.tone}-depois`} style={{left: `${line.to}%`, top: `${y(line.later)}%`}} data-overlap="ok">
+                  <StrengthRing
+                    speciesId={line.finalId}
+                    formId="normal"
+                    wins={line.later}
+                    total={selected.total}
+                    name={speciesDisplay(line.finalId, 'normal').name}
+                    when={`no Nv. ${result.horizonLevel}`}
+                  />
+                </span>,
+              ])}
+            </div>
+            <div className={styles.chartAxis}>
+              <small>hoje</small>
+              <small>Nv. {result.horizonLevel}</small>
+            </div>
           </div>
         </section>
 
-        <section
-          className={styles.where}
-          aria-label={`Onde aparece · ${captureLevelRangeLabel({levelMin: selected.levelMin, levelMax: selected.levelMax})}`}
-        >
-          <h4>Onde aparece · {captureLevelRangeLabel({levelMin: selected.levelMin, levelMax: selected.levelMax})}</h4>
+        <section className={styles.where} aria-label="Onde aparece">
+          <h4>
+            Onde aparece
+            <small>{captureLevelRangeLabel({levelMin: selected.levelMin, levelMax: selected.levelMax})}</small>
+          </h4>
           <div className={styles.whereRow}>
-            {detailBiomes.slice(0, 4).map((spawn) => (
-              <BiomeIcon
-                key={`${spawn.biomeIds[0] ?? ''}-${spawn.biomes.join()}-${spawn.levelMin}`}
-                id={spawn.biomeIds[0] ?? ''}
-                text={spawn.biomes[0]}
-              />
-            ))}
-            <span className={styles.rarity}>{captureBucketLabel(selected.spawns[0]?.bucket ?? 'common')}</span>
+            <span className={styles.biomes}>
+              {detailBiomes.slice(0, 3).map((spawn) => (
+                <BiomeIcon
+                  key={`${spawn.biomeIds[0] ?? ''}-${spawn.biomes.join()}-${spawn.levelMin}`}
+                  id={spawn.biomeIds[0] ?? ''}
+                  text={spawn.biomes[0]}
+                />
+              ))}
+            </span>
+            <SpawnConditions spawns={selected.spawns} />
           </div>
+          <LevelBar suggestion={selected} referenceLevel={result.referenceLevel} big />
         </section>
 
         <div className={styles.result}>
-          <p>
-            <strong>{selected.coveredWith}</strong> dos {selected.total} adversários vencidos com ele na equipe
-          </p>
-          {selected.catchable !== 'depende-do-nível' && (
-            <span className={styles.catchStatus} data-status={selected.catchable}>
-              {captureCatchableLabel(selected.catchable)}
+          {gaps.length > 0 && (
+            <span className={styles.gaps}>
+              {gaps.slice(0, 3).map((opponent) => (
+                <span
+                  key={opponent.id}
+                  className={styles.coverArt}
+                  data-tooltip={`Vence ${speciesDisplay(opponent.speciesId, 'normal').name}, e hoje ninguém da equipe vence`}
+                >
+                  <PokemonArtwork speciesId={opponent.speciesId} formId="normal" variant="fill" />
+                  <Check weight="bold" aria-hidden="true" />
+                </span>
+              ))}
             </span>
+          )}
+          <strong>{selected.coveredWith}</strong>
+          <p>dos {selected.total} adversários vencidos com ele na equipe</p>
+          {selected.catchable === 'não verificado' && (
+            <span className={styles.catchStatus}>{captureCatchableLabel(selected.catchable)}</span>
           )}
         </div>
         {selected.requirements.length > 0 && (

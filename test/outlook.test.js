@@ -200,15 +200,33 @@ describe('perspectiva da equipe', () => {
   it('troca aceita quando o PC melhora o horizonte e recusada quando derruba a cobertura', async () => {
     const result = await run([
       individual('charizard', 40, ['flamethrower'], {slot: 0}),
-      individual('bidoof', 1, ['tackle'], {slot: 1}),
+      ...[1, 2, 3, 4, 5].map((slot) => individual('bidoof', 1, ['tackle'], {slot})),
       individual('pikachu', 85, ['thunderbolt'], {container: 'pc', slot: 0}),
     ]);
-    const weak = result.members.find((member) => member.speciesId === 'cobblemon:bidoof');
+    const weak = result.members.find((member) => member.next.kind === 'troca');
+    expect(result.members).toHaveLength(6);
+    expect(weak?.speciesId).toBe('cobblemon:bidoof');
     expect(weak?.next).toMatchObject({kind: 'troca', speciesId: 'cobblemon:pikachu'});
     expect(weak?.stay).toMatchObject({kind: 'horizonte'});
     expect(swapAccepted(3, 1)).toBe(true);
     expect(swapAccepted(2, 0)).toBe(false);
     expect(swapAccepted(5, 2)).toBe(false);
+  });
+
+  it('vaga livre da party recebe quem ajuda do PC, sem troca e sem contar na cobertura da party', async () => {
+    const party = [individual('bidoof', 1, ['tackle'], {slot: 0})];
+    const pc = [
+      individual('pikachu', 85, ['thunderbolt'], {container: 'pc', slot: 0}),
+      individual('bidoof', 1, ['tackle'], {container: 'pc', slot: 1}),
+    ];
+    const alone = await run(party);
+    const result = await run([...party, ...pc]);
+    expect(result.members.map((member) => [member.speciesId, member.fromPc])).toEqual([
+      ['cobblemon:bidoof', false],
+      ['cobblemon:pikachu', true],
+    ]);
+    expect(result.members.every((member) => member.next.kind !== 'troca')).toBe(true);
+    expect(result.covered).toBe(alone.covered);
   });
 
   it('golpe novo fica no espaço do mesmo tipo; fora do catálogo nunca é trocado; ganho nulo sem dano', () => {

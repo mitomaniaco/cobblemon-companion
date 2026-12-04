@@ -19,6 +19,7 @@ const members = [
     speciesId: 'cobblemon:gardevoir',
     formId: 'normal',
     level: 24,
+    fromPc: false,
     wins: [],
     steps: [],
     next: {kind: 'mantém' as const, speciesId: 'cobblemon:gardevoir', formId: 'normal', level: 24, wins: 0, total: 0},

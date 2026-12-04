@@ -1,12 +1,23 @@
 import {useId, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
-import {ArrowLeft, ArrowsLeftRight, CaretDown, CaretUp, Clock, GlobeHemisphereWest, Heart, Package, Sword} from '@phosphor-icons/react';
+import {
+  ArrowLeft,
+  ArrowsLeftRight,
+  CaretDown,
+  CaretUp,
+  Clock,
+  GlobeHemisphereWest,
+  Heart,
+  Package,
+  Shield,
+  Sword,
+} from '@phosphor-icons/react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {abilityName, dexId, formChipLabel, moveDisplay, natureDisplay, speciesBaseStats, speciesDisplay} from '../../domain/dex';
 import {locationLabel} from '../../domain/location-label';
 import {getMoveSwapView, type MoveSwapPlan} from '../../domain/move-swap';
 import {movePowerLabel} from '../../domain/move-power';
-import {computedStat, MAX_IV, potentialDots, statValue, summarizeEvs} from '../../domain/stats-format';
+import {computedStat, MAX_IV, potentialDots, statValue} from '../../domain/stats-format';
 import {attackMultipliers, ALL_TYPES, defensiveMultipliers} from '../../domain/type-chart';
 import {MovePreparation} from '../damage/MovePreparation';
 import type {PackContext, PlayerIndividual, PlayerSnapshot, PlayerStat} from '../../platform/api';
@@ -22,12 +33,11 @@ import {
   PokemonArtwork,
   RichTip,
   TypeBadge,
-  TypeIcon,
+  TypeDot,
   TypeMultiplier,
   typeColorVar,
 } from '../../ui';
 import styles from './IndividualWorkspace.module.css';
-import {typeGridTone} from './type-grid';
 
 export interface IndividualWorkspaceProps {
   individual: PlayerIndividual;
@@ -105,7 +115,7 @@ function StatRow({
         className={styles.potential}
         role="img"
         aria-label={`Potencial ${potential ?? 'desconhecido'} de ${MAX_IV}`}
-        data-tooltip={`Potencial ${potential ?? 'desconhecido'} de ${MAX_IV}`}
+        data-tooltip={`Potencial ${potential ?? 'desconhecido'} de ${MAX_IV} · treino ${ev ?? 'desconhecido'} de 252`}
       >
         {[0, 1, 2, 3, 4].map((dot) => (
           <i key={dot} data-on={dot < dots ? 'true' : undefined} />
@@ -118,17 +128,16 @@ function StatRow({
 function TypeGrid({kind, factors}: {kind: 'defense' | 'attack'; factors: Record<string, number>}) {
   return (
     <section className={styles.typeGridBox} aria-label={kind === 'defense' ? 'Tipos que recebe' : 'Tipos que causa'} data-kind={kind}>
-      <h4>{kind === 'defense' ? 'Recebe' : 'Causa'}</h4>
+      <h4>
+        {kind === 'defense' ? <Shield weight="fill" aria-hidden="true" /> : <Sword weight="fill" aria-hidden="true" />}
+        {kind === 'defense' ? 'Recebe' : 'Causa'}
+      </h4>
       <div className={styles.typeGrid}>
         {ALL_TYPES.map((type) => {
           const factor = factors[type] ?? 1;
           return (
-            <span
-              key={type}
-              data-factor={factor === 1 ? undefined : factor}
-              data-tone={factor === 1 ? undefined : typeGridTone(kind, factor)}
-            >
-              <TypeIcon type={type} label={type} />
+            <span key={type} data-factor={factor === 1 ? undefined : factor}>
+              <TypeDot type={type} />
               {factor !== 1 && <TypeMultiplier value={factor as 0 | 0.25 | 0.5 | 2 | 4} />}
             </span>
           );
@@ -195,7 +204,6 @@ export function IndividualWorkspace({
       return {type: display.type, power: display.power};
     }),
   );
-  const evSummary = summarizeEvs(STAT_ROWS.map((stat) => individual.battleStats.evs[stat.key]));
   const baseStats = speciesBaseStats(individual.speciesId, individual.formId);
   const statScale = 200;
   const bandStyle = {
@@ -292,16 +300,10 @@ export function IndividualWorkspace({
               {species.types.map((type) => (
                 <TypeBadge key={type} type={type} />
               ))}
-              <span className={styles.pill}>Nv. {individual.level ?? '?'}</span>
-              {chipText && <span className={styles.pill}>{chipText}</span>}
-              <span className={styles.pill}>{placeLabel}</span>
-              {equippedPicker !== null && learnedPicker !== null && (
-                <Button variant="quiet" className={styles.swapButton} onPress={() => setSwapOpen(true)}>
-                  Trocar golpe
-                </Button>
-              )}
             </div>
             <div className={styles.bandFacts}>
+              <span className={styles.pill}>Nv. {individual.level ?? '?'}</span>
+              {chipText && <span className={styles.pill}>{chipText}</span>}
               <span className={styles.nature} data-tooltip={nature === null ? 'Natureza não capturada' : `Natureza ${nature.name}`}>
                 {nature === null ? 'Natureza não capturada' : nature.name}
                 {naturePlus !== null && (
@@ -315,25 +317,22 @@ export function IndividualWorkspace({
                   </em>
                 )}
               </span>
-              <span className={styles.item}>
-                {heldItem !== null ? (
-                  <>
-                    <ItemIcon itemDexId={dexId(heldItem)} />
-                    {itemLabel(heldItem)}
-                  </>
-                ) : (
-                  'Sem item'
-                )}
-              </span>
-            </div>
-            <div className={styles.ability}>
-              <b>{ability === null ? 'Habilidade não capturada' : abilityName(ability)}</b>
-              {abilityText !== null && (
-                <p>
-                  <KeywordText text={abilityText} />
-                </p>
+              {heldItem !== null && (
+                <span className={styles.pill} data-tooltip="Item segurado">
+                  <ItemIcon itemDexId={dexId(heldItem)} />
+                  {itemLabel(heldItem)}
+                </span>
               )}
+              <span className={styles.place}>{placeLabel}</span>
             </div>
+          </div>
+          <div className={styles.ability}>
+            <b>{ability === null ? 'Habilidade não capturada' : abilityName(ability)}</b>
+            {abilityText !== null && (
+              <p>
+                <KeywordText text={abilityText} />
+              </p>
+            )}
           </div>
           {evolutionBranches.length > 0 ? (
             <section className={styles.evolutionBranches} aria-label="Evoluções possíveis">
@@ -390,7 +389,6 @@ export function IndividualWorkspace({
 
         <div className={styles.body}>
           <section className={styles.movesPanel} data-column="golpes" aria-label="Golpes">
-            <h3 className={styles.panelTitle}>Golpes</h3>
             {!individual.equippedMovesKnown ? (
               <p className={styles.emptyState} role="status">
                 Lista de golpes não capturada.
@@ -437,7 +435,6 @@ export function IndividualWorkspace({
             )}
             {individual.learnedMoves.length > 0 && (
               <section className={styles.learned} aria-label="Golpes aprendidos">
-                <span className={styles.learnedTitle}>Aprendidos</span>
                 <span className={styles.learnedTags}>
                   {individual.learnedMoves.slice(0, 2).map((move) => {
                     const display = moveDisplay(move.id);
@@ -458,6 +455,11 @@ export function IndividualWorkspace({
                     </span>
                   )}
                 </span>
+                {equippedPicker !== null && learnedPicker !== null && (
+                  <Button variant="quiet" className={styles.swapButton} onPress={() => setSwapOpen(true)}>
+                    Trocar golpe
+                  </Button>
+                )}
               </section>
             )}
             {equippedPicker !== null && learnedPicker !== null && (
@@ -472,9 +474,6 @@ export function IndividualWorkspace({
           </section>
 
           <section className={styles.statsPanel} data-column="atributos" aria-label="Atributos">
-            <h3 className={styles.panelTitle}>
-              Atributos <small>{evSummary.text}</small>
-            </h3>
             <div className={styles.statList}>
               {STAT_ROWS.map((stat) => {
                 const iv = statValue(individual.battleStats.ivs[stat.key]);

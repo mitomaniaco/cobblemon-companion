@@ -4,7 +4,7 @@ import {ArrowRight} from '@phosphor-icons/react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {dexId, speciesDisplay} from '../../domain/dex';
 import type {PlayerIndividual, TrainingStatKey} from '../../platform/api';
-import {BiomeIcon, Button, ItemIcon, PokemonArtwork, StatusMessage, TypeIcon, typeColorVar, typeInkVar, typeLabel} from '../../ui';
+import {biomeInfo, Button, ItemIcon, PokemonArtwork, StatusMessage, TypeIcon, typeColorVar, typeInkVar, typeLabel} from '../../ui';
 import {EV_SHORTCUTS} from './ev-shortcuts';
 import {EventBadge} from './EventBadge';
 import {growthMoveChanges, memberPins, placePins, recommendedStats, selectedStat, trailScale} from './growth-model';
@@ -114,6 +114,7 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
     result.horizonLevel,
   );
   const evolutionMember = evolutions.result?.members.find((member) => member.uuid === selected?.uuid) ?? undefined;
+  const moveChanges = selected ? growthMoveChanges(evolutionMember, selected) : [];
   const trainingMember = training.result?.members.find((member) => member.uuid === selected?.uuid) ?? undefined;
   const evs = trainingMember?.evs ?? null;
   const recommended = recommendedStats(evs);
@@ -149,7 +150,7 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
             const species = speciesOf(individual, member.speciesId);
             const currentX = scale.x(member.level);
             const hasNext = member.next.kind !== 'mantém';
-            const evolvedNow = member.next.kind === 'item' || (member.next.kind === 'evolui' && member.next.level <= member.level);
+            const evolvedNow = member.next.level <= member.level;
             const nextX = hasNext ? (evolvedNow ? Math.min(97, currentX + 9) : scale.x(member.next.level)) : currentX;
             const pins = placePins(
               memberPins(member, scale),
@@ -181,6 +182,7 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                           <TypeIcon type={type} label={typeLabel(type)} className={styles.typeIcon} />
                         </span>
                       ))}
+                      {member.fromPc && <small>do PC</small>}
                     </span>
                   </span>
                   <span className={styles.lane}>
@@ -269,28 +271,28 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
               )}
             </section>
 
-            <section className={styles.changes} aria-label="Golpes que mudam de nível">
-              <h4 className={styles.sectionTitle}>Golpes que mudam de nível</h4>
-              {growthMoveChanges(evolutionMember, selected).map((change) => (
-                <div key={change.moveId} className={styles.change} data-tone={change.tone}>
-                  <MoveTag moveId={change.moveId} />
-                  <span>
-                    {change.from === null || change.to === null ? (
-                      <b>{change.from ?? change.to ?? '—'}</b>
-                    ) : (
-                      <>
-                        <s>{change.from}</s>
-                        <ArrowRight aria-hidden="true" />
-                        <b>{change.to}</b>
-                      </>
-                    )}
-                  </span>
-                </div>
-              ))}
-            </section>
+            {moveChanges.length > 0 && (
+              <section className={styles.changes} aria-label="Golpes que mudam de nível">
+                {moveChanges.map((change) => (
+                  <div key={change.moveId} className={styles.change} data-tone={change.tone}>
+                    <MoveTag moveId={change.moveId} />
+                    <span>
+                      {change.from === null || change.to === null ? (
+                        <b>{change.from ?? change.to ?? '—'}</b>
+                      ) : (
+                        <>
+                          <s>{change.from}</s>
+                          <ArrowRight aria-hidden="true" />
+                          <b>{change.to}</b>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </section>
+            )}
 
             <section className={styles.stats} aria-label="Atributos">
-              <h4 className={styles.sectionTitle}>Atributos</h4>
               {STAT_ORDER.map((key) => {
                 const value = stats?.[key]?.now ?? null;
                 const max = stats?.[key]?.max ?? null;
@@ -346,15 +348,20 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                   <ul className={styles.sources}>
                     {sources.map((source) => {
                       const sourceSpecies = speciesDisplay(source.speciesId, 'normal');
-                      const biome = source.spawns[0]?.biomeIds[0];
+                      const spawn = source.spawns[0];
+                      const biome = spawn ? (biomeInfo(spawn.biomeIds[0] ?? '').short ?? spawn.biomes[0]) : null;
                       return (
-                        <li key={`${source.speciesId}-${source.stat}`}>
+                        <li
+                          key={`${source.speciesId}-${source.stat}`}
+                          data-tooltip={spawn ? spawn.biomes.join(', ') : undefined}
+                          data-tooltip-heading={sourceSpecies.name}
+                        >
                           <span className={styles.sourceArt}>
                             <PokemonArtwork speciesId={source.speciesId} formId="normal" variant="fill" />
                           </span>
                           <span className={styles.sourceName}>
                             <strong>{sourceSpecies.name}</strong>
-                            {biome !== undefined && <BiomeIcon id={biome} />}
+                            {biome && <small>{biome}</small>}
                           </span>
                           <b>+{source.amount}</b>
                         </li>
@@ -371,15 +378,17 @@ export function GrowthView({outlook, evolutions, training, individuals, onRefres
                       <ItemIcon itemDexId={dexId(EV_SHORTCUTS[stat].heldItemId)} />
                       <span>
                         <strong>{itemLabel(EV_SHORTCUTS[stat].heldItemId)}</strong>
-                        <small>+8 por vitória, segurando</small>
+                        <small>por vitória, segurando</small>
                       </span>
+                      <b>+8</b>
                     </li>
                     <li>
                       <ItemIcon itemDexId={dexId(EV_SHORTCUTS[stat].vitaminId)} />
                       <span>
                         <strong>{itemLabel(EV_SHORTCUTS[stat].vitaminId)}</strong>
-                        <small>+10 a cada uso</small>
+                        <small>a cada uso</small>
                       </span>
+                      <b>+10</b>
                     </li>
                   </ul>
                 </>

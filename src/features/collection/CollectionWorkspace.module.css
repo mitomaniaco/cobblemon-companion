@@ -1,6 +1,4 @@
 .root {
-  --u: clamp(10px, min(1.5vh, 1vw), 15px);
-
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -28,7 +26,7 @@
 .sideList {
   display: grid;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   grid-auto-rows: minmax(0, 1fr);
   gap: calc(0.6 * var(--u, 14px));
   margin: 0;
@@ -119,14 +117,19 @@
 
 .emptyTeam {
   display: grid;
-  flex: 0 0 auto;
-  grid-auto-rows: minmax(calc(4 * var(--u, 14px)), 1fr);
+  min-height: 0;
+  flex: 1 1 0;
+  grid-auto-rows: minmax(0, 1fr);
   gap: calc(0.6 * var(--u, 14px));
+}
+
+.emptyTeam[hidden] {
+  display: none;
 }
 
 .emptySlot {
   display: flex;
-  min-height: calc(4 * var(--u, 14px));
+  min-height: 0;
   align-items: center;
   justify-content: center;
   gap: calc(0.5 * var(--u, 14px));
@@ -227,6 +230,7 @@
 .boxCount {
   flex: none;
   align-self: flex-end;
+  padding-right: calc(0.4 * var(--u, 14px));
   color: var(--color-muted);
   font-size: calc(0.8 * var(--u, 14px));
 }
@@ -241,7 +245,12 @@
     grid-auto-rows: auto;
   }
 
-  .sideCard {
+  .emptyTeam {
+    flex: none;
+  }
+
+  .sideCard,
+  .emptySlot {
     min-height: calc(4.6 * var(--u, 14px));
   }
 

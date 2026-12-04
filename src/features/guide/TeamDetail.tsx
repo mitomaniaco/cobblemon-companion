@@ -200,7 +200,7 @@ export function TeamDetail({member, slot, individual, result, onOpenCalculation}
           <PokeBallMark />
         </span>
         <div className={styles.bannerArt}>
-          <PokemonArtwork speciesId={member.speciesId} formId={individual?.formId ?? 'normal'} variant="detail" className={styles.fill} />
+          <PokemonArtwork speciesId={member.speciesId} formId={individual?.formId ?? 'normal'} variant="fill" className={styles.fill} />
         </div>
         <div className={styles.bannerInfo}>
           <h3 className={styles.name}>{species.name}</h3>
@@ -208,30 +208,19 @@ export function TeamDetail({member, slot, individual, result, onOpenCalculation}
             {species.types.map((type) => (
               <TypeBadge key={type} type={type} size="md" />
             ))}
+            <span className={styles.level}>Nv. {member.level}</span>
           </div>
-          <span className={styles.level}>Nv. {member.level}</span>
-          {slot?.role && <p className={styles.role}>{slot.role}</p>}
-          <p className={styles.reason}>{member.reason}</p>
+          <p className={styles.role} data-tooltip={member.reason}>
+            {slot?.role ?? 'Por que entra'}
+          </p>
+          <strong className={styles.abilityName}>{abilityId === null ? 'Habilidade não capturada' : abilityName(abilityId)}</strong>
+          {abilityText !== null && (
+            <p className={styles.abilityText}>
+              <KeywordText text={abilityText} />
+            </p>
+          )}
         </div>
         <div className={styles.bannerStats}>
-          <div className={styles.abilityHeader}>
-            <span className={styles.caption}>Habilidade</span>
-            <Button variant="quiet" className={styles.detailsButton} onPress={() => setDetailsOpen(true)}>
-              Ver detalhes
-            </Button>
-          </div>
-          {abilityId === null ? (
-            <strong className={styles.abilityName}>Habilidade não capturada</strong>
-          ) : (
-            <>
-              <strong className={styles.abilityName}>{abilityName(abilityId)}</strong>
-              {abilityText !== null && (
-                <p className={styles.abilityText}>
-                  <KeywordText text={abilityText} />
-                </p>
-              )}
-            </>
-          )}
           {baseStats && (
             <div className={styles.stats} data-tooltip="Atributos base da espécie">
               {STAT_ROWS.map((row) => (
@@ -245,6 +234,9 @@ export function TeamDetail({member, slot, individual, result, onOpenCalculation}
               ))}
             </div>
           )}
+          <Button variant="quiet" className={styles.detailsButton} onPress={() => setDetailsOpen(true)}>
+            Ver detalhes
+          </Button>
         </div>
       </div>
 

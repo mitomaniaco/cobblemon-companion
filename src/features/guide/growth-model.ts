@@ -15,12 +15,13 @@ export type TrailScale = {
 export function trailScale(levels: readonly number[], horizon: number): TrailScale {
   const known = levels.filter((level) => Number.isSafeInteger(level));
   const lowest = known.length > 0 ? Math.min(...known) : horizon;
-  const min = Math.max(1, Math.floor(Math.min(lowest, horizon) / TICK_STEP) * TICK_STEP);
+  // Dois níveis de folga à esquerda: a arte do menor nível não encosta no nome.
+  const min = Math.max(1, Math.floor((Math.min(lowest, horizon) - 2) / TICK_STEP) * TICK_STEP);
   const max = Math.max(min + TICK_STEP, Math.ceil(Math.max(horizon, ...known) / TICK_STEP) * TICK_STEP);
   const byFive: number[] = [];
-  for (let level = min; level <= max; level += TICK_STEP) byFive.push(level);
+  for (let level = Math.ceil(min / TICK_STEP) * TICK_STEP; level <= max; level += TICK_STEP) byFive.push(level);
   const step = byFive.length > MAX_TICKS ? 10 : 5;
-  const ticks = byFive.filter((level) => (level - min) % step === 0);
+  const ticks = byFive.filter((level) => level % step === 0);
   return {
     min,
     max,
@@ -31,7 +32,7 @@ export function trailScale(levels: readonly number[], horizon: number): TrailSca
 
 export type PinObstacle = {x: number; halfWidth: number};
 
-const TAG_HALF = 5.5;
+const TAG_HALF = 8.5;
 const ICON_HALF = 1.1;
 const PIN_PAD = 1.2;
 const MAX_SLOTS = 3;

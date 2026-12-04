@@ -98,6 +98,7 @@ describe('growthMoveChanges', () => {
     speciesId: 'cobblemon:wingull',
     formId: 'normal',
     level: 24,
+    fromPc: false,
     wins: [],
     steps: [],
     next: {kind: 'evolui', speciesId: 'cobblemon:pelipper', formId: 'normal', level: 25, wins: 1, total: 1},

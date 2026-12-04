@@ -1,6 +1,7 @@
 import {lazy, Suspense, useCallback, useEffect, useRef, useState} from 'react';
 import {Archive, ArrowClockwise, Compass, Flask, Lifebuoy, LockSimple, SignOut, Sword, UsersThree, Warning} from '@phosphor-icons/react';
 import {useDamagePlanner} from '../features/damage/controller';
+import {damageActorBlocker} from '../features/damage/model';
 import {CollectionWorkspace} from '../features/collection/CollectionWorkspace';
 import {IndividualWorkspace} from '../features/individual/IndividualWorkspace';
 import {
@@ -684,6 +685,11 @@ export function TrainerApp() {
     if (workspace !== 'damage') setDamageReturnWorkspace(workspace);
     if (candidateMoveId) damageController.selectCandidate(candidateMoveId);
     if (slotIndex !== undefined) damageController.selectSlot(slotIndex);
+    // Aberto pela navegação, o planejador começa por alguém da party que dê para calcular.
+    if (!candidateMoveId && slotIndex === undefined && (!selectedIndividual || damageActorBlocker(selectedIndividual))) {
+      const ready = session.snapshot?.individuals.find((entry) => entry.location.container === 'party' && !damageActorBlocker(entry));
+      if (ready) session.selectIndividual(ready.uuid);
+    }
     setWorkspace('damage');
   }
 
@@ -881,7 +887,12 @@ export function TrainerApp() {
               />
             </Suspense>
           ) : session.snapshot ? (
-            <div className={styles.workspaceGrid} data-wide={isWideLayout ? 'true' : 'false'} data-panel={compactPanel}>
+            <div
+              className={styles.workspaceGrid}
+              data-wide={isWideLayout ? 'true' : 'false'}
+              data-panel={compactPanel}
+              data-view={collectionView}
+            >
               <section className={styles.collectionPane} aria-label={collectionView === 'team' ? 'Equipe' : 'PC'}>
                 <CollectionWorkspace
                   snapshot={session.snapshot}

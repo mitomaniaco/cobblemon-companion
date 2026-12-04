@@ -260,7 +260,6 @@
 
 .capButton:focus-visible,
 .capToggle:focus-visible,
-.stepsToggle:focus-visible,
 .pill:focus-visible,
 .freeButton:focus-visible,
 .mineCard:focus-visible,
@@ -860,8 +859,16 @@ button.trailRow {
 }
 
 .swap {
+  display: flex;
+  align-items: center;
+  gap: calc(0.2 * var(--u));
   border: 1px solid var(--hp-high);
   color: var(--hp-high);
+}
+
+.swapArt {
+  width: calc(1.7 * var(--u));
+  height: calc(1.7 * var(--u));
 }
 
 .moved {
@@ -877,56 +884,6 @@ button.trailRow {
   font-weight: 700;
   line-height: 1;
   transform: rotate(90deg);
-}
-
-.keyMoved {
-  display: inline-block;
-  color: var(--color-highlight);
-  font-style: normal;
-  font-weight: 700;
-  transform: rotate(90deg);
-}
-
-.key {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(0.3 * var(--u)) calc(1 * var(--u));
-  color: var(--color-muted);
-  font-size: calc(0.75 * var(--u));
-}
-
-.key > span {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(0.4 * var(--u));
-}
-
-.key i {
-  font-style: normal;
-}
-
-.keyFirst {
-  display: grid;
-  width: calc(1.1 * var(--u));
-  height: calc(1.1 * var(--u));
-  padding: 0;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--color-highlight);
-  color: #11141c;
-  font-size: calc(0.7 * var(--u));
-  font-weight: 700;
-  line-height: 1;
-}
-
-.keySwap {
-  padding: 0 calc(0.45 * var(--u));
-  border: 1px solid var(--hp-high);
-  border-radius: var(--radius-pill);
-  color: var(--hp-high);
-  font-weight: 700;
 }
 
 /* ---------- advers?rio ---------- */
@@ -1517,25 +1474,8 @@ button.answerRow:hover {
 }
 
 .summary {
-  display: grid;
-  min-width: 0;
-  line-height: 1.25;
-}
-
-.summary strong {
   font-size: calc(0.95 * var(--u));
-}
-
-.stepsToggle {
-  justify-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: calc(0.8 * var(--u));
-  text-decoration: underline dotted;
+  line-height: 1.25;
 }
 
 .footerAction {
@@ -1548,21 +1488,6 @@ button.answerRow:hover {
 
 .footerAction > p {
   margin: 0;
-}
-
-.stepsRegion {
-  flex-basis: 100%;
-}
-
-.stepsRegion[hidden] {
-  display: none;
-}
-
-.steps {
-  margin: 0;
-  padding-left: calc(1.5 * var(--u));
-  color: var(--color-muted);
-  font-size: calc(0.85 * var(--u));
 }
 
 /* ---------- esqueleto ---------- */

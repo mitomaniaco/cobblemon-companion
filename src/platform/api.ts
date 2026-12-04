@@ -441,8 +441,8 @@ export type CaptureSuggestion = {
   total: number;
   /** Adversários que hoje ninguém da party vence e este vence. */
   fillsOpponentIds: string[];
-  /** Membro da party que ele melhor substitui. */
-  replaces: {uuid: string; speciesId: string; winsToday: number; winsHorizon: number};
+  /** Membro da party que ele melhor substitui; `null` quando há vaga livre e ninguém precisa sair. */
+  replaces: {uuid: string; speciesId: string; winsToday: number; winsHorizon: number} | null;
   /** Adversários cobertos pela party com ele no lugar de `replaces`, hoje. */
   coveredWith: number;
   catchable: 'liberada' | 'depende-do-nível' | 'bloqueada' | 'não verificado';
@@ -595,6 +595,8 @@ type OutlookMoveSlot = {
 
 export type OutlookMember = {
   uuid: string;
+  /** Está no PC e é sugerido para uma vaga livre da party; não conta em `covered`. */
+  fromPc: boolean;
   speciesId: string;
   formId: string;
   level: number;
@@ -612,7 +614,7 @@ export type OutlookResult = {
   referenceLevel: number;
   horizonLevel: number;
   opponents: OutlookOpponent[];
-  /** Na ordem da party; no máximo 6. */
+  /** Na ordem da party, seguidos dos sugeridos do PC para as vagas livres; no máximo 6. */
   members: OutlookMember[];
   /** Quantos adversários ao menos um membro vence hoje. */
   covered: number;

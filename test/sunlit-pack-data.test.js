@@ -288,7 +288,8 @@ describe('dados versionados do perfil society-sunlit-cobblemon', () => {
     expect(capture.opponents.length).toBeGreaterThan(0);
     for (const suggestion of [...capture.growing, ...capture.ready]) {
       expect(suggestion.catchable).not.toBe('bloqueada');
-      expect(suggestion.replaces.uuid.length).toBeGreaterThan(0);
+      // A party desta fixture tem vaga: ninguém precisa sair.
+      expect(suggestion.replaces).toBeNull();
     }
   }, 30_000);
 });

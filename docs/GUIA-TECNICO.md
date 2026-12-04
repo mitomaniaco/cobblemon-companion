@@ -125,11 +125,11 @@ O Guia é uma página única: em janela larga (≥ 1100 px) o `.workspace` é s�
 
 ### Perspectiva da equipe e capturas (PvE)
 
-O PvE geral (`TeamOutlookView`) usa a party atual: seis linhas com vitórias hoje, cadeia de evolução e golpe ideal, cobertura da faixa e a troca pelo PC; o cálculo vem de `outlook.cjs` e fica em cache. A aba Capturas ranqueia “Crescem com você” e “Já chegam fortes”, mostra a linha evolutiva, a troca contra o membro substituído, onde aparece e a cobertura; clicar numa lacuna do PvE abre a aba. A aba única “Evoluir e treinar” reúne trilha, pinos, trocas de golpe e treino por atributo, com fontes de EV e atalhos de item/vitamina.
+O PvE geral (`TeamOutlookView`) usa a party atual: seis linhas com vitórias hoje, cadeia de evolução e golpe ideal, cobertura da faixa e a troca pelo PC; o cálculo vem de `outlook.cjs` e fica em cache. Com menos de 6 na party, as vagas são completadas com quem mais ajuda do PC (`fromPc: true`, rótulo “do PC”); `covered` conta só a party, e uma captura sugerida ocupa a vaga sem tirar ninguém (`replaces: null`). A aba Capturas ranqueia “Crescem com você” e “Já chegam fortes”, mostra a linha evolutiva, a troca contra o membro substituído, onde aparece e a cobertura; clicar numa lacuna do PvE abre a aba. A aba única “Evoluir e treinar” reúne trilha, pinos, trocas de golpe e treino por atributo, com fontes de EV e atalhos de item/vitamina.
 
 ### Equipe/PC e ficha
 
-A coleção mantém seleção por UUID. A ficha individual separa resumo, golpes e atributos, exibindo valores desconhecidos em vez de preencher; a seção “Dados da captura” guarda só identificação, localização, data e avisos. Um refresh remove o estado derivado antigo imediatamente; falha de leitura não deve deixar análise/prévia de outro snapshot aparentando estar atual.
+A coleção mantém seleção por UUID. A ficha individual é uma folha única (faixa, golpes, atributos e tipos), exibindo valores desconhecidos em vez de preencher. Um refresh remove o estado derivado antigo imediatamente; falha de leitura não deve deixar análise/prévia de outro snapshot aparentando estar atual.
 
 ### Prévia de troca
 

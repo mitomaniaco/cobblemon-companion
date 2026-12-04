@@ -771,15 +771,14 @@ async function exerciseCollectionAndDamage(window, snapshot) {
     const details = document.querySelector('[data-testid="individual-details"]');
     const rows = [...(details?.querySelectorAll('[data-stat]') || [])];
     return {
-      text: details?.innerText || '',
       ivs: rows.map(row => row.dataset.iv),
       evs: rows.map(row => row.dataset.ev),
     };
   })()`,
   );
   check(
-    evView.text.includes('Pontos de treino 510/510') && JSON.stringify(evView.evs) === JSON.stringify(['6', '0', '0', '252', '0', '252']),
-    'Os EVs 252/252/6 do indivíduo sintético não aparecem no total da ficha.',
+    JSON.stringify(evView.evs) === JSON.stringify(['6', '0', '0', '252', '0', '252']),
+    'Os EVs 252/252/6 do indivíduo sintético não aparecem nos atributos da ficha.',
   );
   check(
     evView.ivs.every((value) => /^\d+$/.test(value) && Number(value) <= 31),
@@ -2971,22 +2970,14 @@ async function exerciseGuideWorkspace(window) {
     `({
       swap: Boolean(document.querySelector('[aria-label="Trainer Card"] [aria-label="no lugar de Bulbasaur"]')),
       footer: document.querySelector('[aria-label="Próximo desafio"], [aria-label="Desafio escolhido"]')?.innerText || '',
+      steps: document.querySelector('[aria-label="Trainer Card"] [data-tooltip^="Guarde no PC"]')?.dataset.tooltip || '',
       details: document.querySelectorAll('ol[aria-label="Equipe recomendada"] > li[data-change="mantém"][data-slot="1"]').length,
     })`,
   );
   check(!partyCard.swap, 'O Trainer Card mostrou uma troca de Pokémon que o fixture não tem.');
   check(
-    partyCard.footer.includes('0 entram · 1 saem da party'),
-    'O rodapé do Trainer Card não resumiu a arrumação da party (0 entram · 1 saem).',
-  );
-  await evaluate(
-    contents,
-    `[...document.querySelectorAll('[aria-label="Trainer Card"] button')].find(node => node.textContent.trim().startsWith('Como arrumar a party')).click()`,
-  );
-  await waitFor(
-    contents,
-    `document.querySelector('ol[aria-label="Como arrumar a party"]')?.innerText.includes('Guarde no PC: Bulbasaur.')`,
-    'passos de arrumação da party no rodapé do Trainer Card',
+    partyCard.footer.includes('1 sai') && partyCard.steps.includes('Guarde no PC: Bulbasaur.'),
+    'O rodapé do Trainer Card não resumiu a arrumação da party (1 sai, com o nome na dica).',
   );
   // Etapa com várias equipes possíveis: linha compacta "RCT sorteia a equipe" com pílulas A, B, C.
   await clickCardButton('Mostrar todas as etapas');
@@ -3094,7 +3085,10 @@ async function exerciseGuideWorkspace(window) {
   );
   const detailText = await evaluate(
     contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Detalhes de Gardevoir"]')?.textContent || ''`,
+    `(() => {
+      const panel = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Detalhes de Gardevoir"]');
+      return (panel?.textContent || '') + [...(panel?.querySelectorAll('[data-tooltip]') || [])].map(node => node.dataset.tooltip).join(' ');
+    })()`,
   );
   for (const expected of [
     'Gardevoir entra porque vence 1 de 2 adversários',
@@ -3327,14 +3321,7 @@ async function exerciseGuideWorkspace(window) {
     'trilha, atributos e treino do motor sintético',
   );
   const growthText = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]').innerText`);
-  for (const expected of [
-    'Evoluir e treinar',
-    'Forma final',
-    'Golpes que mudam de nível',
-    'Atributos',
-    'Como treinar',
-    'Para ir mais rápido',
-  ]) {
+  for (const expected of ['Evoluir e treinar', 'Forma final', 'Como treinar', 'Para ir mais rápido']) {
     check(growthText.toLowerCase().includes(expected.toLowerCase()), `A aba Evoluir e treinar não mostrou "${expected}".`);
   }
   await capture(window, screenshotPaths.evolutions, '[aria-label="Trilha de evolução e treino"]');
@@ -3433,7 +3420,7 @@ async function exerciseGuideWorkspace(window) {
 
   // O treino usa o cap informado e mantém os mesmos seis membros da perspectiva.
   const informedTraining = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]')?.innerText || ''`);
-  for (const expected of ['Gardevoir', 'Atributos', 'Como treinar', 'Para ir mais rápido']) {
+  for (const expected of ['Gardevoir', 'Como treinar', 'Para ir mais rápido']) {
     check(
       informedTraining.toLowerCase().includes(expected.toLowerCase()),
       `Evoluir e treinar com cap informado não mostrou "${expected}".`,

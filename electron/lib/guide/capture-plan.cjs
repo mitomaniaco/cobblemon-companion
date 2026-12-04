@@ -231,6 +231,7 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
       future: horizon ? horizon.wins : future.map(() => false),
     });
   }
+  const hasVacancy = individuals.filter((individual) => individual.location.container === 'party').length < 6;
   const partyToday = partyRows.map((row) => row.today);
   const partyFuture = partyRows.map((row) => row.future);
   const baseValue = teamValue(partyToday) + teamValue(partyFuture);
@@ -299,9 +300,13 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
     const catchable = CATCH_ORDER.find((status) => statuses.includes(status)) ?? 'não verificado';
     if (catchable === 'bloqueada') continue;
 
+    if (futureWins === null) continue;
     let replaces = null;
     let bestValue = baseValue;
-    if (futureWins !== null) {
+    if (hasVacancy) {
+      // Com vaga na party ninguém precisa sair: basta a captura melhorar a equipe.
+      if (teamValue([...partyToday, today]) + teamValue([...partyFuture, futureWins]) <= baseValue) continue;
+    } else {
       for (const [index, member] of partyRows.entries()) {
         const nextFuture = partyFuture.with(index, futureWins);
         // Tapar um buraco de hoje vale, desde que a equipe não fique pior depois.
@@ -313,11 +318,10 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
         }
       }
     }
-    if (replaces === null) continue;
+    if (replaces === null && !hasVacancy) continue;
     // Troca só entra se o substituto vence mais hoje ou no horizonte; não basta ganhar cobertura.
-    if (winsToday <= vectorCount(replaces.today) && winsHorizon <= vectorCount(replaces.future)) continue;
-    const replacedIndex = partyRows.findIndex((member) => member.uuid === replaces.uuid);
-    const coveredWith = coverage(partyRows.map((entry, index) => (index === replacedIndex ? today : entry.today)));
+    if (replaces !== null && winsToday <= vectorCount(replaces.today) && winsHorizon <= vectorCount(replaces.future)) continue;
+    const coveredWith = coverage([...partyRows.filter((member) => member !== replaces).map((member) => member.today), today]);
     const requirementRegions = candidate.regions ?? [];
     const requirements = [];
     if (hasCatchLevelRule) {
@@ -353,7 +357,7 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
       winsHorizon,
       total: now.length,
       fillsOpponentIds: fills,
-      replaces: {
+      replaces: replaces && {
         uuid: replaces.uuid,
         speciesId: replaces.speciesId,
         winsToday: vectorCount(replaces.today),

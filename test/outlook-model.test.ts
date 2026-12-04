@@ -15,6 +15,7 @@ const step = (kind: 'hoje' | 'evolução' | 'horizonte', level: number) => ({
 
 function member(patch: Partial<OutlookMember> & {uuid: string}): OutlookMember {
   return {
+    fromPc: false,
     speciesId: 'cobblemon:wingull',
     formId: 'normal',
     level: 24,

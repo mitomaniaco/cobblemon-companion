@@ -20,8 +20,8 @@ export function selectedMember(result: OutlookResult, uuid: string | null): Outl
 export function boardCells(result: OutlookResult, selectedUuid: string | null): BoardCell[] {
   const selected = selectedMember(result, selectedUuid);
   return result.opponents.map((opponent, index) => {
-    const winners = result.members.filter((member) => member.wins[index]).map((member) => member.uuid);
-    const state: BoardCellState = winners.length === 0 ? 'gap' : selected?.wins[index] ? 'selected' : 'covered';
+    const winners = result.members.filter((member) => !member.fromPc && member.wins[index]).map((member) => member.uuid);
+    const state: BoardCellState = selected?.wins[index] ? 'selected' : winners.length === 0 ? 'gap' : 'covered';
     return {opponent, index, state, winners};
   });
 }
@@ -63,5 +63,5 @@ export function captureSuggestionFor(
   captures: CapturePlanResult | null,
 ): CapturePlanResult['growing'][number] | null {
   if (captures === null || member.next.kind !== 'mantém') return null;
-  return [...captures.growing, ...captures.ready].find((suggestion) => suggestion.replaces.uuid === member.uuid) ?? null;
+  return [...captures.growing, ...captures.ready].find((suggestion) => suggestion.replaces?.uuid === member.uuid) ?? null;
 }

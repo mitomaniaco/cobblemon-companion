@@ -418,7 +418,14 @@ function YourTeam({
             <span className={styles.slotNo}>{index + 1}</span>
             {replaced !== null && (
               <span className={styles.swap} role="img" data-tooltip={`no lugar de ${replaced}`} aria-label={`no lugar de ${replaced}`}>
-                ⇄ {replaced}
+                ⇄
+                <span className={styles.swapArt}>
+                  <PokemonArtwork
+                    speciesId={slot.replaces?.speciesId ?? ''}
+                    formId={individuals.get(slot.replaces?.uuid ?? '')?.formId ?? 'normal'}
+                    variant="fill"
+                  />
+                </span>
               </span>
             )}
             {moved && (
@@ -743,10 +750,8 @@ export function TrainerCard({
   const [showAll, setShowAll] = useState(false);
   const [seriesChoice, setSeriesChoice] = useState<string | null>(null);
   const [expandedStageId, setExpandedStageId] = useState<string | null>(null);
-  const [stepsOpen, setStepsOpen] = useState(false);
   const [selectedUuid, setSelectedUuid] = useState<string | null>(null);
   const [capChoice, setCapChoice] = useState<boolean | null>(null);
-  const stepsId = useId();
   const capRegionId = useId();
   const trailPanelId = useId();
   const stripRef = useRef<HTMLDivElement>(null);
@@ -759,7 +764,6 @@ export function TrainerCard({
     setShowAll(false);
     setSeriesChoice(null);
     setExpandedStageId(null);
-    setStepsOpen(false);
   }, [pack.id, hasCampaign]);
 
   // Lista completa de etapas: painel sob a faixa; fecha com Esc, clique fora ou ao escolher uma etapa.
@@ -1039,23 +1043,6 @@ export function TrainerCard({
           ))}
         </ul>
       )}
-      {activeResult && (
-        <div className={styles.key}>
-          <span>
-            <i className={styles.keyFirst}>1</i> abre
-          </span>
-          {entering > 0 && (
-            <span>
-              <i className={styles.keySwap}>⇄</i> no lugar de quem sai
-            </span>
-          )}
-          {plan?.slots.some((slot) => slot.change === 'muda de slot') && (
-            <span>
-              <i className={styles.keyMoved}>⇄</i> só muda de posição
-            </span>
-          )}
-        </div>
-      )}
       {note && <p className={styles.muted}>{note}</p>}
     </div>
   );
@@ -1195,22 +1182,17 @@ export function TrainerCard({
           </span>
         )}
         {!pveMode && plan && (
-          <div className={styles.summary}>
-            <strong>
-              {steps.length === 0 ? 'Sua party já está como o guia recomenda' : `${entering} entram · ${plan.toPc.length} saem da party`}
-            </strong>
-            {steps.length > 0 && (
-              <button
-                type="button"
-                className={styles.stepsToggle}
-                aria-expanded={stepsOpen}
-                aria-controls={stepsId}
-                onClick={() => setStepsOpen((value) => !value)}
-              >
-                Como arrumar a party ▾
-              </button>
-            )}
-          </div>
+          <strong className={styles.summary} data-tooltip={steps.length > 0 ? steps.join(' ') : undefined}>
+            {steps.length === 0
+              ? 'Sua party já está como o guia recomenda'
+              : [
+                  entering > 0 && `${entering} ${entering === 1 ? 'entra' : 'entram'}`,
+                  plan.toPc.length > 0 && `${plan.toPc.length} ${plan.toPc.length === 1 ? 'sai' : 'saem'}`,
+                  entering + plan.toPc.length === 0 && 'Só muda a ordem',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+          </strong>
         )}
       </div>
       <div className={styles.footerAction}>
@@ -1233,15 +1215,6 @@ export function TrainerCard({
               Montar time para este desafio
             </Button>
           </>
-        )}
-      </div>
-      <div id={stepsId} className={styles.stepsRegion} hidden={pveMode || !(stepsOpen && steps.length > 0)}>
-        {!pveMode && stepsOpen && steps.length > 0 && (
-          <ol aria-label="Como arrumar a party" className={styles.steps}>
-            {steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
         )}
       </div>
     </div>

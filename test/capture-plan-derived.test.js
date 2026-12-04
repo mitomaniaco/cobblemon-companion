@@ -37,5 +37,16 @@ describe('capturas ao alcance da party', () => {
       expect(suggestion.winsToday > suggestion.replaces.winsToday || suggestion.winsHorizon > suggestion.replaces.winsHorizon).toBe(true);
     }
     expect(Date.now() - started).toBeLessThan(60_000);
+
+    // Com vaga na party ninguém sai: a captura só precisa melhorar a equipe.
+    const last = snapshot.individuals.findLast((individual) => individual.location.container === 'party');
+    const vacant = await buildCapturePlan({
+      snapshot: {...snapshot, individuals: snapshot.individuals.filter((individual) => individual !== last)},
+      data,
+      request: {sources: [], goal: {kind: 'pve'}, levelCap: null, pikaStar: {}},
+    });
+    const additions = [...vacant.growing, ...vacant.ready];
+    expect(additions.length).toBeGreaterThan(0);
+    expect(additions.every((suggestion) => suggestion.replaces === null)).toBe(true);
   }, 120_000);
 });

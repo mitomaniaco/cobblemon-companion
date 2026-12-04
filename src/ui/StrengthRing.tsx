@@ -29,7 +29,7 @@ export function StrengthRing({speciesId, formId, shiny, wins, total, name, when}
   const label = `${name} ${when}: vence ${wins} de ${total}`;
   const percent = total > 0 ? (Math.max(0, Math.min(wins, total)) / total) * 100 : 0;
   const tone = strengthTone(wins, total);
-  const toneVar = tone === 'good' ? '--color-success' : tone === 'mid' ? '--color-accent-bright' : '--color-error';
+  const toneVar = tone === 'good' ? '--color-success' : tone === 'mid' ? '--color-warning' : '--color-error';
   const style = {'--p': percent, '--ring': `var(${toneVar})`} as CSSProperties;
   return (
     <span className={styles.ring} style={style} role="img" aria-label={label} data-tooltip={label} data-tone={tone} data-strength-ring>

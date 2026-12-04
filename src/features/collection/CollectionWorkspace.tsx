@@ -213,6 +213,7 @@ export function CollectionWorkspace({snapshot, view, selectedUuid, onSelect}: Co
           <ListBox
             aria-label="Pokémon da equipe"
             className={styles.sideList}
+            style={{flexGrow: party.length}}
             items={party}
             selectedKeys={selectedUuid !== null && party.some((individual) => individual.uuid === selectedUuid) ? [selectedUuid] : []}
             selectionMode="single"
@@ -229,7 +230,7 @@ export function CollectionWorkspace({snapshot, view, selectedUuid, onSelect}: Co
           </ListBox>
         )}
         {snapshot !== null && (
-          <div className={styles.emptyTeam}>
+          <div className={styles.emptyTeam} style={{flexGrow: emptySlots.length}} hidden={emptySlots.length === 0}>
             {emptySlots.map((slot) => (
               <EmptySlot key={slot} slot={slot} />
             ))}

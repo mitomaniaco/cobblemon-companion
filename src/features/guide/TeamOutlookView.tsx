@@ -303,7 +303,7 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
               '--c2': typeColorVar(species.types[1] ?? species.types[0] ?? null),
             } as CSSProperties;
             return (
-              <li key={row.uuid} className={styles.row} style={rowTint}>
+              <li key={row.uuid} className={styles.row} style={rowTint} data-from-pc={member.fromPc ? 'true' : undefined}>
                 <button
                   type="button"
                   ref={(node) => {
@@ -339,7 +339,10 @@ export function TeamOutlookView({outlook, captures, individuals, onOpenCaptures,
                           <TypeIcon type={type} label={typeLabel(type)} className={styles.rowTypeIcon} />
                         </span>
                       ))}
-                      <small>Nv. {member.level}</small>
+                      <small>
+                        Nv. {member.level}
+                        {member.fromPc && <em data-tooltip="Sugestão para a vaga livre da party">do PC</em>}
+                      </small>
                     </span>
                   </span>
                   <EventBadge event={badge} />

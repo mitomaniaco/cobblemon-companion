@@ -9,12 +9,12 @@
 }
 
 .multiplier[data-tone="good"] {
-  background: color-mix(in oklab, var(--color-success) 32%, var(--color-raised));
+  background: color-mix(in oklab, var(--color-success) 58%, var(--color-canvas));
   color: var(--color-text);
 }
 
 .multiplier[data-tone="bad"] {
-  background: color-mix(in oklab, var(--color-error) 30%, var(--color-raised));
+  background: color-mix(in oklab, var(--color-error) 58%, var(--color-canvas));
   color: var(--color-text);
 }
 

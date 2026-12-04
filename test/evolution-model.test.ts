@@ -19,6 +19,7 @@ const members = [
     speciesId: 'cobblemon:donphan',
     formId: 'normal',
     level: 20,
+    fromPc: false,
     wins: [],
     steps: [],
     next: {kind: 'mantém' as const, speciesId: 'cobblemon:donphan', formId: 'normal', level: 20, wins: 0, total: 0},

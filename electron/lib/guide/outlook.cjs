@@ -537,13 +537,28 @@ async function buildTeamOutlook({snapshot, request, data, texts = null, checkpoi
     pcRows.push(row);
   }
 
+  // Vaga livre na party: primeiro traz do PC quem mais ajuda hoje e no horizonte.
+  const usedPc = new Set();
+  const fills = [];
+  const partySize = individuals.filter((individual) => individual.location.container === 'party').length;
+  const addedValue = (row) =>
+    teamValue([...rows, ...fills, row].map((entry) => entry.todayWins)) +
+    teamValue([...rows, ...fills, row].map((entry) => entry.futureWins));
+  while (partySize + fills.length < 6) {
+    const best = pcRows
+      .filter((row) => !usedPc.has(row.entry.individual.uuid) && countWins(row.todayWins) + row.horizonWins > 0)
+      .map((row) => ({row, value: addedValue(row), wins: countWins(row.todayWins) + row.horizonWins}))
+      .sort((left, right) => right.value - left.value || right.wins - left.wins)[0];
+    if (!best) break;
+    fills.push(best.row);
+    usedPc.add(best.row.entry.individual.uuid);
+  }
+
   // Troca: substitui um membro pelo Pokémon do PC que mais melhora a cobertura no horizonte, sem derrubar a de hoje.
   const swapped = new Map();
-  const usedPc = new Set();
-  const nowVectors = () =>
-    rows.map((row) => (swapped.has(row.entry.individual.uuid) ? swapped.get(row.entry.individual.uuid).todayWins : row.todayWins));
-  const futureVectors = () =>
-    rows.map((row) => (swapped.has(row.entry.individual.uuid) ? swapped.get(row.entry.individual.uuid).futureWins : row.futureWins));
+  const withSwaps = () => [...rows, ...fills].map((row) => swapped.get(row.entry.individual.uuid) ?? row);
+  const nowVectors = () => withSwaps().map((row) => row.todayWins);
+  const futureVectors = () => withSwaps().map((row) => row.futureWins);
   for (let round = 0; round < rows.length; round += 1) {
     const currentFuture = futureVectors();
     const currentNow = nowVectors();
@@ -577,9 +592,9 @@ async function buildTeamOutlook({snapshot, request, data, texts = null, checkpoi
     usedPc.add(best.candidate.entry.individual.uuid);
   }
 
-  const members = rows.map((row) => {
+  const members = [...rows, ...fills].map((row) => {
     const individual = row.entry.individual;
-    const member = {...row.member};
+    const member = {...row.member, fromPc: fills.includes(row)};
     const nextBase = {
       speciesId: row.final.speciesId,
       formId: row.final.formId,
@@ -619,7 +634,7 @@ async function buildTeamOutlook({snapshot, request, data, texts = null, checkpoi
     return member;
   });
 
-  const covered = coverage(members.map((member) => member.wins));
+  const covered = coverage(rows.map((row) => row.todayWins));
   return {
     referenceLevel,
     horizonLevel,

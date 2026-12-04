@@ -82,7 +82,7 @@
   display: grid;
   min-height: 0;
   flex: 1 1 0;
-  grid-auto-rows: minmax(0, 1fr);
+  grid-template-rows: repeat(6, minmax(0, 1fr));
   gap: calc(0.4 * var(--u));
   margin: 0;
   padding: 0;
@@ -841,7 +841,7 @@
   }
 
   .team {
-    grid-auto-rows: auto;
+    grid-template-rows: none;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 

@@ -48,18 +48,12 @@ export interface BiomeIconProps {
 export function BiomeIcon({id, text, variant = 'label'}: BiomeIconProps) {
   const info = biomeInfo(id);
   const IconComponent = ICONS[info.icon];
-  const known = info.label !== null;
   const spoken = info.label ?? text ?? 'Bioma';
   const iconOnly = variant === 'icon';
   return (
-    <span
-      className={styles.biome}
-      data-variant={!known || !iconOnly ? 'label' : 'icon'}
-      style={{'--biome': info.color} as CSSProperties}
-      data-tooltip={spoken}
-    >
+    <span className={styles.biome} data-variant={variant} style={{'--biome': info.color} as CSSProperties} data-tooltip={spoken}>
       <IconComponent weight="fill" aria-hidden="true" />
-      {!iconOnly && <span>{info.short ?? text}</span>}
+      {!iconOnly && <span>{info.short ?? text?.replace(/ \(.*\)$/, '')}</span>}
       {iconOnly && <span className={styles.visuallyHidden}>{spoken}</span>}
     </span>
   );
