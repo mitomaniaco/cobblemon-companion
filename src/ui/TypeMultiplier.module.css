@@ -1,0 +1,32 @@
+.multiplier {
+  display: inline-block;
+  padding: calc(0.12 * var(--u, 14px)) calc(0.4 * var(--u, 14px));
+  border-radius: var(--radius-control);
+  font-size: calc(0.8 * var(--u, 14px));
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.multiplier[data-tone="good"] {
+  background: color-mix(in oklab, var(--color-success) 58%, var(--color-canvas));
+  color: var(--color-text);
+}
+
+.multiplier[data-tone="bad"] {
+  background: color-mix(in oklab, var(--color-error) 58%, var(--color-canvas));
+  color: var(--color-text);
+}
+
+.multiplier[data-tone="none"] {
+  background: var(--color-raised);
+  color: var(--color-muted);
+}
+
+@media (forced-colors: active) {
+  .multiplier {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

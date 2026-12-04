@@ -104,6 +104,7 @@ const IPC_BATTLE_PLAN_BUILD = 'companion:battle-plan-build';
 const IPC_EVOLUTION_PLAN_BUILD = 'companion:evolution-plan-build';
 const IPC_CAPTURE_PLAN_BUILD = 'companion:capture-plan-build';
 const IPC_TRAINING_PLAN_BUILD = 'companion:training-plan-build';
+const IPC_TEAM_OUTLOOK_BUILD = 'companion:team-outlook-build';
 const IPC_GUIDE_TRAINERS = 'companion:guide-trainers';
 const IPC_GUIDE_TRAINER_DETAIL = 'companion:guide-trainer-detail';
 const IPC_PLAYER_AVATAR = 'companion:player-avatar';
@@ -130,6 +131,8 @@ let latestJobId;
 let nextTestBehavior = 'normal';
 // Fonte ativa só em memória: 'save' (padrão, leitura real) ou 'demo' (dados de data/demo, sem tocar save/config/rede).
 let dataSource = 'save';
+// No modo de teste com a demonstração ligada, o worker real calcula; a fixture só vale quando a fonte é o save.
+const usesGuideFixture = () => TRAINER_UI_TEST_MODE && dataSource === 'save';
 let syntheticProfileId = 'all-the-mons';
 const SYNTHETIC_PACK_ICON =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -495,7 +498,7 @@ function handleGuideBuild(event, request) {
   const {jobId, goal, levelCap, respectLevelCap, previousTeamUuids} = validateGuideRequest(request);
   const snapshot = readSnapshotForRenderer();
   assertFreshSources(request.sources, snapshot.sources);
-  if (TRAINER_UI_TEST_MODE) {
+  if (usesGuideFixture()) {
     if (goal.kind === 'trainer' && goal.trainerId === TRAINER_UI_MATCHUPS?.trainer.id)
       return structuredClone({...TRAINER_UI_MATCHUPS.result, goal});
     if (goal.kind === 'trainer' && goal.trainerId !== TRAINER_UI_GUIDE.result.goal.trainerId && !goal.trainerId.startsWith('rctmod:'))
@@ -539,7 +542,7 @@ function handleBattlePlanBuild(event, request) {
   const {jobId, plan} = validateBattlePlanRequest(request);
   const snapshot = readSnapshotForRenderer();
   assertFreshSources(request.sources, snapshot.sources);
-  if (TRAINER_UI_TEST_MODE) {
+  if (usesGuideFixture()) {
     if (plan.trainerId !== TRAINER_UI_GUIDE.battlePlan.trainer.id) throw new Error('Treinador sintético não encontrado');
     return structuredClone(TRAINER_UI_GUIDE.battlePlan);
   }
@@ -562,35 +565,30 @@ function validateEvolutionPlanRequest(request) {
       throw new TypeError(`request.team[${index}].usefulMoveIds precisa ter até 40 ids`);
     return {uuid: member.uuid, usefulMoveIds: [...member.usefulMoveIds]};
   });
-  if (request.levelCap !== null) integer(request.levelCap, 'request.levelCap', 1, 100);
   if (request.jobId !== undefined) identifier(request.jobId, 'request.jobId');
   const jobId = request.jobId ?? `evolution-${Date.now()}-${++guideSequence}`;
   if (guideJobs.has(jobId) || jobs.has(jobId)) throw new TypeError('request.jobId já está ativo');
-  return {jobId, plan: {team, levelCap: request.levelCap}};
+  const levelCap = request.levelCap ?? null;
+  if (levelCap !== null) integer(levelCap, 'request.levelCap', 1, 100);
+  return {jobId, plan: {team, levelCap}};
 }
 function handleEvolutionPlanBuild(event, request) {
   requireSender(event);
   const {jobId, plan} = validateEvolutionPlanRequest(request);
   const snapshot = readSnapshotForRenderer();
   assertFreshSources(request.sources, snapshot.sources);
-  if (TRAINER_UI_TEST_MODE) return structuredClone({...TRAINER_UI_GUIDE.evolutionPlan, levelCap: plan.levelCap});
+  if (usesGuideFixture()) return structuredClone({...TRAINER_UI_GUIDE.evolutionPlan, levelCap: plan.levelCap});
   const packId = activePack().meta.id;
   return runGuideJob(jobId, {type: 'run', task: 'evolution-plan', jobId, packId, snapshot, request: {sources: request.sources, ...plan}});
 }
 function validateCapturePlanRequest(request, pack = null) {
-  exactKeys(request, ['sources', 'goal', 'teamUuids', 'gapOpponentIds', 'pikaStar', 'jobId'], 'request');
-  const {goal} = validateGuideRequest({sources: request.sources, goal: request.goal, jobId: request.jobId});
-  const uuids = (value, name, max) => {
-    if (
-      !Array.isArray(value) ||
-      value.length > max ||
-      value.some((item) => typeof item !== 'string' || item.length === 0 || item.length > 200)
-    )
-      throw new TypeError(`request.${name} precisa ser uma lista de até ${max} textos`);
-    return [...value];
-  };
-  const teamUuids = uuids(request.teamUuids, 'teamUuids', 6);
-  const gapOpponentIds = uuids(request.gapOpponentIds, 'gapOpponentIds', 30);
+  exactKeys(request, ['sources', 'goal', 'levelCap', 'pikaStar', 'jobId'], 'request');
+  const {goal, levelCap} = validateGuideRequest({
+    sources: request.sources,
+    goal: request.goal,
+    levelCap: request.levelCap ?? null,
+    jobId: request.jobId,
+  });
   const regions = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea'];
   const hasPikaStar = pack?.meta?.capabilities?.pikaStar !== false;
   const rawPika = request.pikaStar ?? (hasPikaStar ? undefined : {});
@@ -604,7 +602,7 @@ function validateCapturePlanRequest(request, pack = null) {
     }),
   );
   const jobId = request.jobId ?? `capture-${Date.now()}-${++guideSequence}`;
-  return {jobId, plan: {goal, teamUuids, gapOpponentIds, pikaStar}};
+  return {jobId, plan: {goal, levelCap, pikaStar}};
 }
 function handleCapturePlanBuild(event, request) {
   requireSender(event);
@@ -612,7 +610,7 @@ function handleCapturePlanBuild(event, request) {
   const {jobId, plan} = validateCapturePlanRequest(request, pack);
   const snapshot = readSnapshotForRenderer();
   assertFreshSources(request.sources, snapshot.sources);
-  if (TRAINER_UI_TEST_MODE) return structuredClone(TRAINER_UI_GUIDE.capturePlan);
+  if (usesGuideFixture()) return structuredClone(TRAINER_UI_GUIDE.capturePlan);
   return runGuideJob(jobId, {
     type: 'run',
     task: 'capture-plan',
@@ -638,21 +636,21 @@ function validateTrainingPlanRequest(request) {
       throw new TypeError(`request.team[${index}].usefulMoveIds precisa ter até 40 ids`);
     return {uuid: member.uuid, usefulMoveIds: [...member.usefulMoveIds]};
   });
-  if (request.levelCap !== null) integer(request.levelCap, 'request.levelCap', 1, 100);
+  const levelCap = request.levelCap ?? null;
+  if (levelCap !== null) integer(levelCap, 'request.levelCap', 1, 100);
   if (request.capOrigin !== 'informado' && request.capOrigin !== 'desconhecida') throw new TypeError('request.capOrigin inválido');
-  if ((request.capOrigin === 'informado') !== (request.levelCap !== null))
-    throw new TypeError('request.capOrigin e request.levelCap não combinam');
+  if ((request.capOrigin === 'informado') !== (levelCap !== null)) throw new TypeError('request.capOrigin e request.levelCap não combinam');
   if (request.jobId !== undefined) identifier(request.jobId, 'request.jobId');
   const jobId = request.jobId ?? `training-${Date.now()}-${++guideSequence}`;
   if (guideJobs.has(jobId) || jobs.has(jobId)) throw new TypeError('request.jobId já está ativo');
-  return {jobId, plan: {team, levelCap: request.levelCap, capOrigin: request.capOrigin}};
+  return {jobId, plan: {team, levelCap, capOrigin: request.capOrigin}};
 }
 function handleTrainingPlanBuild(event, request) {
   requireSender(event);
   const {jobId, plan} = validateTrainingPlanRequest(request);
   const snapshot = readSnapshotForRenderer();
   assertFreshSources(request.sources, snapshot.sources);
-  if (TRAINER_UI_TEST_MODE) {
+  if (usesGuideFixture()) {
     const result = structuredClone(TRAINER_UI_GUIDE.trainingPlan);
     if (plan.levelCap === 21) {
       const cap21Member = TRAINER_UI_GUIDE.trainingPlanCap21Member;
@@ -668,6 +666,32 @@ function handleTrainingPlanBuild(event, request) {
   }
   const packId = activePack().meta.id;
   return runGuideJob(jobId, {type: 'run', task: 'training-plan', jobId, packId, snapshot, request: {sources: request.sources, ...plan}});
+}
+function validateOutlookRequest(request) {
+  exactKeys(request, ['sources', 'goal', 'levelCap', 'jobId'], 'request');
+  const {goal, levelCap, jobId} = validateGuideRequest({
+    sources: request.sources,
+    goal: request.goal,
+    levelCap: request.levelCap ?? null,
+    jobId: request.jobId,
+  });
+  return {jobId, plan: {goal, levelCap}};
+}
+function handleTeamOutlookBuild(event, request) {
+  requireSender(event);
+  const pack = activePack();
+  const {jobId, plan} = validateOutlookRequest(request);
+  const snapshot = readSnapshotForRenderer();
+  assertFreshSources(request.sources, snapshot.sources);
+  if (usesGuideFixture()) return structuredClone({...TRAINER_UI_GUIDE.outlook, ...plan});
+  return runGuideJob(jobId, {
+    type: 'run',
+    task: 'team-outlook',
+    jobId,
+    packId: pack.meta.id,
+    snapshot,
+    request: {sources: request.sources, ...plan},
+  });
 }
 function runGuideJob(jobId, message) {
   return new Promise((resolve, reject) => {
@@ -698,7 +722,7 @@ function runGuideJob(jobId, message) {
 function handleGuideTrainers(event, ...args) {
   requireSender(event);
   if (args.length !== 0) throw new TypeError('A lista de treinadores não aceita argumentos');
-  if (TRAINER_UI_TEST_MODE) return structuredClone(TRAINER_UI_GUIDE.trainers);
+  if (usesGuideFixture()) return structuredClone(TRAINER_UI_GUIDE.trainers);
   return listGuideTrainers(activePack().loadGuideData());
 }
 function handleGuideTrainerDetail(event, ...args) {
@@ -706,8 +730,8 @@ function handleGuideTrainerDetail(event, ...args) {
   if (args.length !== 1 || typeof args[0] !== 'string' || args[0].length < 1 || args[0].length > 200)
     throw new TypeError('trainerId precisa ser texto');
   const trainerId = args[0];
-  if (TRAINER_UI_TEST_MODE && trainerId === TRAINER_UI_GUIDE.trainers[0].id) return structuredClone(TRAINER_UI_GUIDE.trainerDetail);
-  if (TRAINER_UI_TEST_MODE && trainerId === TRAINER_UI_MATCHUPS.trainer.id) return structuredClone(TRAINER_UI_MATCHUPS.trainerDetail);
+  if (usesGuideFixture() && trainerId === TRAINER_UI_GUIDE.trainers[0].id) return structuredClone(TRAINER_UI_GUIDE.trainerDetail);
+  if (usesGuideFixture() && trainerId === TRAINER_UI_MATCHUPS.trainer.id) return structuredClone(TRAINER_UI_MATCHUPS.trainerDetail);
   return guideTrainerDetail(activePack().loadGuideData(), trainerId);
 }
 function handlePlayerAvatar(event, ...args) {
@@ -720,7 +744,7 @@ function handlePlayerAvatar(event, ...args) {
   });
 }
 function guideDataForRenderer() {
-  if (!TRAINER_UI_TEST_MODE) return activePack().loadGuideData();
+  if (!usesGuideFixture()) return activePack().loadGuideData();
   const pack = activePack().meta;
   if (syntheticProfileId === 'sunlit') {
     const trainers = TRAINER_UI_GUIDE.trainers.map((trainer) => ({
@@ -1081,6 +1105,7 @@ function installIpc() {
   ipcMain.handle(IPC_EVOLUTION_PLAN_BUILD, handleEvolutionPlanBuild);
   ipcMain.handle(IPC_CAPTURE_PLAN_BUILD, handleCapturePlanBuild);
   ipcMain.handle(IPC_TRAINING_PLAN_BUILD, handleTrainingPlanBuild);
+  ipcMain.handle(IPC_TEAM_OUTLOOK_BUILD, handleTeamOutlookBuild);
   ipcMain.handle(IPC_GUIDE_TRAINERS, handleGuideTrainers);
   ipcMain.handle(IPC_GUIDE_TRAINER_DETAIL, handleGuideTrainerDetail);
   ipcMain.handle(IPC_PLAYER_AVATAR, handlePlayerAvatar);

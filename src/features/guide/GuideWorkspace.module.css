@@ -19,7 +19,7 @@
   flex: none;
 }
 
-@container guia-workspace (min-width: 1100px) {
+@container guia-workspace (min-width: 900px) {
   .stage {
     container-type: size;
     height: 100%;
@@ -27,7 +27,7 @@
   }
 }
 
-@container guia-workspace (max-width: 1099px) {
+@container guia-workspace (max-width: 899px) {
   .stage {
     margin-bottom: var(--space-6);
   }

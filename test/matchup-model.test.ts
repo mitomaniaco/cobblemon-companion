@@ -1,14 +1,15 @@
 import {describe, expect, it} from 'vitest';
+import type {GuideTeamMember} from '../src/platform/api';
 import {
-  accuracyLabel,
   acquireRouteText,
+  bestResponder,
   efficacyView,
   focusReasons,
   hitsToKnockOut,
   moveRow,
   percentRangeLabel,
 } from '../src/features/guide/matchup-model';
-import {damageLevel, hpDealtSegments} from '../src/ui/HpBar';
+import {damageLevel, hpDamageSegments, hpDealtSegments} from '../src/ui/HpBar';
 
 describe('efficacyView', () => {
   it.each([
@@ -23,7 +24,7 @@ describe('efficacyView', () => {
   });
 
   it('eficácia nula nunca vira zero nem "Eficaz"', () => {
-    expect(efficacyView(null)).toEqual({kind: 'unknown', label: 'Sem cálculo', multiplier: null});
+    expect(efficacyView(null)).toEqual({kind: 'unknown', label: 'Sem cálculo', multiplier: null, value: null});
     expect(efficacyView(undefined).kind).toBe('unknown');
   });
 
@@ -68,9 +69,15 @@ describe('moveRow', () => {
     expect(row).toMatchObject({kind: 'damage', best: true, level: 'some'});
   });
 
-  it('golpe sem eficácia conhecida continua com a faixa e vira "Sem cálculo"', () => {
+  it('golpe com dano e eficácia nula vira "Dano fixo"', () => {
     const row = moveRow(equipped, {moveId: 'x', minPercent: 66.7, maxPercent: 66.7, effectiveness: null}, 'Special', null);
-    expect(row).toMatchObject({kind: 'damage', efficacy: {kind: 'unknown'}});
+    expect(row).toMatchObject({kind: 'damage', efficacy: {kind: 'fixed', label: 'Dano fixo'}});
+  });
+
+  it('golpe de poder variável com dano calculado continua com faixa e eficácia', () => {
+    const lowKick = {id: 'cobblemon:lowkick', evaluated: true, source: 'equipado'} as const;
+    const row = moveRow(lowKick, {moveId: 'cobblemon:lowkick', minPercent: 39, maxPercent: 46, effectiveness: 1}, 'Physical', null);
+    expect(row).toMatchObject({kind: 'damage', minPercent: 39, maxPercent: 46, efficacy: {kind: 'neutral'}});
   });
 
   it('golpe fora do cálculo é de status quando o dex diz Status e bloqueado nos demais casos', () => {
@@ -81,14 +88,6 @@ describe('moveRow', () => {
 
   it('golpe do catálogo sem confronto calculado é bloqueado, mas não é tratado como fora do catálogo', () => {
     expect(moveRow(equipped, undefined, null, null)).toMatchObject({kind: 'blocked', inCatalog: true});
-  });
-});
-
-describe('accuracyLabel', () => {
-  it('mostra o número da precisão e "—" sem dado, nunca 0', () => {
-    expect(accuracyLabel(100)).toBe('100%');
-    expect(accuracyLabel(70)).toBe('70%');
-    expect(accuracyLabel(null)).toBe('—');
   });
 });
 
@@ -116,5 +115,30 @@ describe('textos', () => {
   it('o ovo avisa que precisa de um Pokémon novo', () => {
     expect(acquireRouteText({kind: 'ovo', level: null})).toContain('precisa de um Pokémon novo');
     expect(acquireRouteText({kind: 'nível', level: 35})).toBe('Nível 35');
+  });
+});
+
+describe('hpDamageSegments', () => {
+  it('começa na esquerda, hachura a ponta e trava em 100%', () => {
+    expect(hpDamageSegments(100, 30, 40)).toMatchObject({sure: 0.3, maybe: 0.1});
+    expect(hpDamageSegments(100, 90, 130)).toMatchObject({sure: 0.9, maybe: 0.1});
+    expect(hpDamageSegments(100, 0, 0)).toMatchObject({sure: 0, maybe: 0});
+  });
+});
+
+describe('bestResponder', () => {
+  const member = (uuid: string, outcome: 'vence' | 'perde', ourTurns: number, theirTurns: number) =>
+    ({
+      uuid,
+      matchups: [
+        {opponentId: 'o#1', outcome, ourTurns, theirTurns, holds: false, faster: false, moveId: null, theirBest: null, damage: []},
+      ],
+    }) as unknown as GuideTeamMember;
+
+  it('prefere quem vence; sem vitória, devolve quem mais resiste', () => {
+    const winner = member('winner', 'vence', 3, 2);
+    const loser = member('loser', 'perde', 2, 4);
+    expect(bestResponder([loser, winner], 'o#1')?.uuid).toBe('winner');
+    expect(bestResponder([member('quick', 'perde', 1, 2), loser], 'o#1')?.uuid).toBe('loser');
   });
 });

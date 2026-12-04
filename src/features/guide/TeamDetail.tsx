@@ -2,9 +2,23 @@ import {useState} from 'react';
 import type {CSSProperties} from 'react';
 import {itemLabel} from '../../domain/catalog-labels';
 import {abilityName, dexId, moveDisplay, speciesBaseStats, speciesDisplay} from '../../domain/dex';
+import {movePowerLabel} from '../../domain/move-power';
 import type {GuidePartySlot, GuideResult, GuideTeamMember, PlayerIndividual, PlayerStat} from '../../platform/api';
-import {Button, Dialog, ItemIcon, MoveChip, MovePpMeta, PokeBallMark, PokemonArtwork, TypeBadge, typeColorVar} from '../../ui';
+import {
+  Button,
+  Dialog,
+  ItemIcon,
+  KeywordText,
+  MoveChip,
+  MoveMeta,
+  PokeBallMark,
+  PokemonArtwork,
+  RichTip,
+  TypeBadge,
+  typeColorVar,
+} from '../../ui';
 import {acquireRouteLabel, guideMoveDamage, guideOpponentTurnsLabel} from './guide-model';
+import {MoveCardTip, MoveTag} from './MoveTip';
 import styles from './TeamDetail.module.css';
 import {abilityDescription, moveText} from './texts';
 
@@ -114,12 +128,24 @@ function MoveCard({
   return (
     <li className={styles.moveCard}>
       <div className={styles.moveTop}>
-        <MoveChip name={display.name} type={display.type} category={display.category} power={display.power} variant="tile">
-          <MovePpMeta pp={pp} ppUps={ppUps} />
-        </MoveChip>
+        <RichTip className={styles.moveTip} label={`${display.name}: ficha do golpe`} content={<MoveCardTip moveId={move.id} />}>
+          <MoveChip
+            name={display.name}
+            type={display.type}
+            category={display.category}
+            power={movePowerLabel(move.id, display.power)}
+            variant="tile"
+          >
+            <MoveMeta pp={pp} ppUps={ppUps} accuracy={text.accuracy} />
+          </MoveChip>
+        </RichTip>
         <span className={styles.moveTag}>{move.source}</span>
       </div>
-      {text.description !== null && <p className={styles.moveDescription}>{text.description}</p>}
+      {text.description !== null && (
+        <p className={styles.moveDescription}>
+          <KeywordText text={text.description} effects={text.effects} />
+        </p>
+      )}
       <div className={styles.damageRow}>
         {damage.length === 0 ? (
           <span className={styles.damageEmpty}>
@@ -174,7 +200,7 @@ export function TeamDetail({member, slot, individual, result, onOpenCalculation}
           <PokeBallMark />
         </span>
         <div className={styles.bannerArt}>
-          <PokemonArtwork speciesId={member.speciesId} formId={individual?.formId ?? 'normal'} variant="detail" className={styles.fill} />
+          <PokemonArtwork speciesId={member.speciesId} formId={individual?.formId ?? 'normal'} variant="fill" className={styles.fill} />
         </div>
         <div className={styles.bannerInfo}>
           <h3 className={styles.name}>{species.name}</h3>
@@ -182,26 +208,19 @@ export function TeamDetail({member, slot, individual, result, onOpenCalculation}
             {species.types.map((type) => (
               <TypeBadge key={type} type={type} size="md" />
             ))}
+            <span className={styles.level}>Nv. {member.level}</span>
           </div>
-          <span className={styles.level}>Nv. {member.level}</span>
-          {slot?.role && <p className={styles.role}>{slot.role}</p>}
-          <p className={styles.reason}>{member.reason}</p>
+          <p className={styles.role} data-tooltip={member.reason}>
+            {slot?.role ?? 'Por que entra'}
+          </p>
+          <strong className={styles.abilityName}>{abilityId === null ? 'Habilidade não capturada' : abilityName(abilityId)}</strong>
+          {abilityText !== null && (
+            <p className={styles.abilityText}>
+              <KeywordText text={abilityText} />
+            </p>
+          )}
         </div>
         <div className={styles.bannerStats}>
-          <div className={styles.abilityHeader}>
-            <span className={styles.caption}>Habilidade</span>
-            <Button variant="quiet" className={styles.detailsButton} onPress={() => setDetailsOpen(true)}>
-              Ver detalhes
-            </Button>
-          </div>
-          {abilityId === null ? (
-            <strong className={styles.abilityName}>Habilidade não capturada</strong>
-          ) : (
-            <>
-              <strong className={styles.abilityName}>{abilityName(abilityId)}</strong>
-              {abilityText !== null && <p className={styles.abilityText}>{abilityText}</p>}
-            </>
-          )}
           {baseStats && (
             <div className={styles.stats} data-tooltip="Atributos base da espécie">
               {STAT_ROWS.map((row) => (
@@ -215,6 +234,9 @@ export function TeamDetail({member, slot, individual, result, onOpenCalculation}
               ))}
             </div>
           )}
+          <Button variant="quiet" className={styles.detailsButton} onPress={() => setDetailsOpen(true)}>
+            Ver detalhes
+          </Button>
         </div>
       </div>
 
@@ -246,7 +268,7 @@ export function TeamDetail({member, slot, individual, result, onOpenCalculation}
             <ul>
               {member.acquire.map((entry) => (
                 <li key={entry.moveId}>
-                  <strong>{moveDisplay(entry.moveId).name}</strong> ({acquireRouteLabel(entry.route)}){' '}
+                  <MoveTag moveId={entry.moveId} /> ({acquireRouteLabel(entry.route)}){' '}
                   {entry.replacesMoveId === null ? 'ocupa um golpe livre' : `no lugar de ${moveDisplay(entry.replacesMoveId).name}`} ·{' '}
                   <span className={styles.gain}>+{entry.gainPercent}%</span>
                 </li>

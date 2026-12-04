@@ -1,5 +1,6 @@
 import {heldItemCatalogName} from '../../domain/catalog-labels';
 import {titleCaseId} from '../../domain/dex';
+import {typeEffectiveness} from '../../domain/type-chart';
 import type {
   PackCatalogSummary,
   PlayerIndividual,
@@ -8,7 +9,7 @@ import type {
   RealDamageRequest,
   RealDamageResult,
 } from '../../platform/api';
-import {getActivePackCatalog, getActivePackVersion} from '../../platform/pack-store';
+import {getActivePackCatalog, getActivePackTexts, getActivePackVersion} from '../../platform/pack-store';
 
 export type DamageTargetDraft = {
   speciesId: string;
@@ -27,6 +28,8 @@ export type DamageWorkspaceIdentity = {
   revision: number | string;
 };
 
+type DamageSlotResult = {slotIndex: number; result: RealDamageResult};
+
 export type DamagePlannerState = {
   identity: DamageWorkspaceIdentity;
   currentSlotIndex: number;
@@ -35,6 +38,8 @@ export type DamagePlannerState = {
   confirmations: DamageConfirmations;
   phase: 'idle' | 'calculating' | 'result' | 'error';
   result: RealDamageResult | null;
+  /** Dano dos quatro golpes equipados, na ordem dos slots; o slot em foco repete `result`. */
+  batch: DamageSlotResult[];
   error: string | null;
   activeRequestId: number | null;
 };
@@ -43,11 +48,18 @@ export type DamagePlannerAction =
   | {type: 'identity-changed'; identity: DamageWorkspaceIdentity}
   | {type: 'candidate-selected'; identity: DamageWorkspaceIdentity; candidateMoveId: string}
   | {type: 'slot-selected'; identity: DamageWorkspaceIdentity; slotIndex: number}
+  | {type: 'training-applied'; identity: DamageWorkspaceIdentity; training: DamageTrainingOption}
   | {type: 'target-updated'; identity: DamageWorkspaceIdentity; patch: Partial<DamageTargetDraft>}
   | {type: 'stat-updated'; identity: DamageWorkspaceIdentity; group: 'ivs' | 'evs'; stat: PlayerStat; value: string}
   | {type: 'confirmation-updated'; identity: DamageWorkspaceIdentity; key: DamageConfirmationKey; checked: boolean}
   | {type: 'calculation-started'; identity: DamageWorkspaceIdentity; requestId: number}
-  | {type: 'calculation-succeeded'; identity: DamageWorkspaceIdentity; requestId: number; result: RealDamageResult}
+  | {
+      type: 'calculation-succeeded';
+      identity: DamageWorkspaceIdentity;
+      requestId: number;
+      result: RealDamageResult;
+      batch?: DamageSlotResult[];
+    }
   | {type: 'calculation-failed'; identity: DamageWorkspaceIdentity; requestId: number; error: string}
   | {type: 'calculation-invalidated'; identity: DamageWorkspaceIdentity};
 
@@ -62,6 +74,64 @@ export const DAMAGE_STAT_LABELS: Record<PlayerStat, string> = {
   spe: 'Velocidade',
 };
 
+export type DamageTrainingOption = 'fraco' | 'comum' | 'perfeito';
+
+export const DAMAGE_TRAINING_OPTIONS: ReadonlyArray<{key: DamageTrainingOption; label: string}> = [
+  {key: 'fraco', label: 'Fraco'},
+  {key: 'comum', label: 'Comum'},
+  {key: 'perfeito', label: 'Perfeito'},
+];
+
+const TRAINING_IV: Record<DamageTrainingOption, string> = {fraco: '0', comum: '15', perfeito: '31'};
+
+/** Preenche só IV e EV do alvo: Fraco 0/0, Comum 15/0, Perfeito 31/0, como no cartão de treino. */
+export function damageTrainingStats(option: DamageTrainingOption): Pick<DamageTargetDraft, 'ivs' | 'evs'> {
+  const iv = TRAINING_IV[option];
+  return {
+    ivs: Object.fromEntries(DAMAGE_STATS.map((stat) => [stat, iv])) as Record<PlayerStat, string>,
+    evs: Object.fromEntries(DAMAGE_STATS.map((stat) => [stat, '0'])) as Record<PlayerStat, string>,
+  };
+}
+
+/** Qual opção de treino bate exatamente com os IVs/EVs digitados; `null` quando o alvo foi ajustado à mão. */
+export function damageTrainingFrom(target: DamageTargetDraft): DamageTrainingOption | null {
+  return (
+    DAMAGE_TRAINING_OPTIONS.find(({key}) => {
+      const profile = damageTrainingStats(key);
+      return DAMAGE_STATS.every((stat) => target.ivs[stat] === profile.ivs[stat] && target.evs[stat] === profile.evs[stat]);
+    })?.key ?? null
+  );
+}
+
+export type DamageEfficacyTone = 'super' | 'resisted' | 'immune' | 'neutral' | 'status';
+
+/** Eficácia do golpe contra os tipos do alvo; golpe de status nunca entra na tabela de tipos. */
+export function damageEfficacy(
+  type: string | null,
+  category: string | null,
+  targetTypes: readonly string[],
+): {factor: number; label: string; tone: DamageEfficacyTone} {
+  if (type === null || category === 'Status') return {factor: 1, label: 'Golpe de status', tone: 'status'};
+  const factor = targetTypes.reduce((value, defend) => value * typeEffectiveness(type, defend), 1);
+  if (factor === 0) return {factor: 0, label: 'Sem efeito', tone: 'immune'};
+  if (factor > 1) return {factor, label: 'Super eficaz', tone: 'super'};
+  if (factor < 1) return {factor, label: 'Pouco eficaz', tone: 'resisted'};
+  return {factor: 1, label: 'Normal', tone: 'neutral'};
+}
+
+/** Faixa de dano em % do HP do alvo, arredondada e limitada a 100%. */
+export function damagePercentRange(min: number, max: number, targetHP: number): {minPercent: number; maxPercent: number; text: string} {
+  const percent = (value: number) => (targetHP > 0 ? Math.max(0, Math.min(100, Math.round((value / targetHP) * 100))) : 0);
+  const minPercent = percent(min);
+  const maxPercent = Math.max(minPercent, percent(max));
+  return {minPercent, maxPercent, text: `${minPercent}–${maxPercent}%`};
+}
+
+/** Precisão do golpe nos textos do modpack ativo; `null` = o golpe nunca erra ou o dado não veio. */
+export function damageMoveAccuracy(moveId: string): number | null {
+  return getActivePackTexts().moves[moveId]?.accuracy ?? null;
+}
+
 export const DAMAGE_CONFIRMATION_KEYS = [
   'rulesetMatchesActiveWorld',
   'actorBaselineConfirmed',
@@ -72,16 +142,14 @@ export const DAMAGE_CONFIRMATION_KEYS = [
 
 const STATIC_CONFIRMATION_COPY: Record<Exclude<DamageConfirmationKey, 'rulesetMatchesActiveWorld'>, {label: string; detail?: string}> = {
   actorBaselineConfirmed: {
-    label: 'Seu Pokémon sem status ou aspecto de batalha',
+    label: 'Meu Pokémon sem status',
   },
   actorFullHpConfirmed: {
-    label: 'Seu Pokémon com HP cheio',
-    detail: 'Necessário para habilidades e golpes que dependem do HP.',
+    label: 'Meu Pokémon com HP cheio',
   },
-  targetBaselineConfirmed: {label: 'Alvo na forma normal, sem aspectos, item ou status, com HP cheio'},
+  targetBaselineConfirmed: {label: 'Alvo normal, sem item nem status, com HP cheio'},
   fieldBaselineConfirmed: {
     label: 'Campo neutro',
-    detail: 'Sem clima, terreno, telas, salas, trocas de habilidade, boosts ou Terastal.',
   },
 };
 
@@ -91,17 +159,14 @@ const STATIC_CONFIRMATION_COPY: Record<Exclude<DamageConfirmationKey, 'rulesetMa
  */
 export function damageConfirmationCopy(key: DamageConfirmationKey, heldItem: string | null): {label: string; detail?: string} {
   if (key === 'rulesetMatchesActiveWorld') {
-    const {cobblemonVersion, showdownVersion} = getActivePackCatalog().ruleset;
-    return {
-      label: `Mundo com Cobblemon ${cobblemonVersion} e Showdown ${showdownVersion}`,
-      detail: 'O app não detecta a versão do servidor.',
-    };
+    const {cobblemonVersion} = getActivePackCatalog().ruleset;
+    return {label: `Meu mundo usa Cobblemon ${cobblemonVersion}`};
   }
   if (key !== 'actorBaselineConfirmed') return STATIC_CONFIRMATION_COPY[key];
   return heldItem === null
     ? {
-        label: 'Seu Pokémon sem status, aspecto de batalha nem item',
-        detail: 'O save não registra o item (heldItem ausente). Confirme que ele não segura nenhum item.',
+        label: 'Meu Pokémon sem status nem item',
+        detail: 'O save não registra o item. Confirme que ele não segura nenhum item.',
       }
     : {label: STATIC_CONFIRMATION_COPY[key].label, detail: 'O item registrado no save entra no cálculo.'};
 }
@@ -171,6 +236,7 @@ export function createDamagePlannerState(identity: DamageWorkspaceIdentity): Dam
     confirmations: createDamageConfirmations(),
     phase: 'idle',
     result: null,
+    batch: [],
     error: null,
     activeRequestId: null,
   };
@@ -185,6 +251,7 @@ function clearCalculation(state: DamagePlannerState): DamagePlannerState {
     ...state,
     phase: 'idle',
     result: null,
+    batch: [],
     error: null,
     activeRequestId: null,
   };
@@ -201,6 +268,7 @@ export function damagePlannerReducer(state: DamagePlannerState, action: DamagePl
       confirmations: createDamageConfirmations(),
       phase: 'idle',
       result: null,
+      batch: [],
       error: null,
       activeRequestId: null,
     };
@@ -213,6 +281,11 @@ export function damagePlannerReducer(state: DamagePlannerState, action: DamagePl
       return {...clearCalculation(state), candidateMoveId: action.candidateMoveId};
     case 'slot-selected':
       return {...clearCalculation(state), currentSlotIndex: action.slotIndex};
+    case 'training-applied':
+      return {
+        ...clearCalculation(state),
+        target: {...state.target, ...damageTrainingStats(action.training)},
+      };
     case 'target-updated':
       return {
         ...clearCalculation(state),
@@ -245,7 +318,14 @@ export function damagePlannerReducer(state: DamagePlannerState, action: DamagePl
       };
     case 'calculation-succeeded':
       if (state.activeRequestId !== action.requestId) return state;
-      return {...state, phase: 'result', result: action.result, error: null, activeRequestId: null};
+      return {
+        ...state,
+        phase: 'result',
+        result: action.result,
+        batch: action.batch ?? [],
+        error: null,
+        activeRequestId: null,
+      };
     case 'calculation-failed':
       if (state.activeRequestId !== action.requestId) return state;
       return {...state, phase: 'error', result: null, error: action.error, activeRequestId: null};
@@ -271,11 +351,11 @@ export function damageActorBlocker(individual: PlayerIndividual): string | null 
   const catalog = getActivePackCatalog();
   if (individual.formId !== 'normal' || !catalog.species[individual.speciesId])
     return 'espécie ou forma não pertence ao catálogo normal compatível';
-  if (individual.level === null || individual.level < 1 || individual.level > 100) return 'nível do indivíduo não foi capturado';
+  if (individual.level === null || individual.level < 1 || individual.level > 100) return 'nível do Pokémon não foi capturado';
   if (!individual.observed.nature || !catalog.natures[individual.observed.nature])
-    return 'natureza do indivíduo não foi capturada ou não está mapeada';
+    return 'natureza do Pokémon não foi capturada ou não está mapeada';
   if (!individual.observed.ability || !catalog.abilities[individual.observed.ability])
-    return 'habilidade do indivíduo não foi capturada ou não está mapeada';
+    return 'habilidade do Pokémon não foi capturada ou não está mapeada';
   const species = catalog.species[individual.speciesId];
   const abilityId = individual.observed.ability.startsWith('cobblemon:')
     ? individual.observed.ability
@@ -283,12 +363,13 @@ export function damageActorBlocker(individual: PlayerIndividual): string | null 
   if (!species.abilities.includes(abilityId)) return 'habilidade observada não pertence ao mapeamento da espécie';
   if (individual.observed.heldItem !== null && heldItemCatalogName(individual.observed.heldItem) === null)
     return `o item segurado ${titleCaseId(individual.observed.heldItem)} não está no catálogo compatível`;
-  if (individual.battleStats.hyperTrainedIvs === undefined) return 'IVs Hyper Trained não foram capturados';
+  if (individual.battleStats.hyperTrainedIvs === undefined) return 'o treino especial não foi capturado';
   for (const stat of DAMAGE_STATS) {
     const override = individual.battleStats.hyperTrainedIvs[stat];
-    if (override.state !== 'known') return 'algum IV efetivo permanece desconhecido';
-    if (override.value === null && individual.battleStats.ivs[stat].state !== 'known') return 'algum IV efetivo permanece desconhecido';
-    if (individual.battleStats.evs[stat].state !== 'known') return 'algum EV permanece desconhecido';
+    if (override.state !== 'known') return 'algum potencial efetivo permanece desconhecido';
+    if (override.value === null && individual.battleStats.ivs[stat].state !== 'known')
+      return 'algum potencial efetivo permanece desconhecido';
+    if (individual.battleStats.evs[stat].state !== 'known') return 'algum ponto de treino permanece desconhecido';
   }
   if (individual.equippedMovesKnown !== true || individual.learnedMovesKnown !== true)
     return 'listas de golpes equipados/aprendidos não foram capturadas';
@@ -302,7 +383,7 @@ export function damageSwapBlocker(individual: PlayerIndividual, slotIndex: numbe
   const actorBlocker = damageActorBlocker(individual);
   if (actorBlocker) return actorBlocker;
   if (!damageMoveSupported(individual.equippedMoves[slotIndex]?.id ?? ''))
-    return `o golpe do slot ${slotIndex + 1} não pertence ao subconjunto direto compatível`;
+    return `o golpe equipado ${slotIndex + 1} não pertence ao subconjunto direto compatível`;
   if (!damageCandidateMoves(individual).some((move) => move.id === candidateMoveId))
     return 'o golpe candidato não pertence ao subconjunto direto compatível';
   return null;
@@ -319,6 +400,7 @@ export type DamagePlannerView = {
   confirmationBlocker: boolean;
   selectedSpecies: PackCatalogSummary['species'][string] | undefined;
   abilities: Array<{id: string; name: string}>;
+  training: DamageTrainingOption | null;
   ready: boolean;
 };
 
@@ -327,9 +409,9 @@ export function getDamagePlannerView(individual: PlayerIndividual | null, state:
   const natureOptions = damageNatureOptions();
   const candidateMoves = individual ? damageCandidateMoves(individual) : [];
   const blocker = !individual
-    ? 'Selecione um indivíduo da captura para iniciar um cálculo.'
+    ? 'Selecione um Pokémon da captura para iniciar um cálculo.'
     : state.identity.individualUuid !== individual.uuid
-      ? 'O indivíduo selecionado mudou. Atualize a captura do cálculo.'
+      ? 'O Pokémon selecionado mudou. Atualize a captura do cálculo.'
       : damageActorBlocker(individual);
   const selectedSpecies = catalog.species[state.target.speciesId];
   const abilities =
@@ -337,7 +419,7 @@ export function getDamagePlannerView(individual: PlayerIndividual | null, state:
 
   let profileBlocker: string | null = null;
   if (!damageMoveSupported(individual?.equippedMoves[state.currentSlotIndex]?.id ?? ''))
-    profileBlocker = 'escolha um slot equipado com golpe compatível';
+    profileBlocker = 'escolha um golpe equipado compatível';
   else if (!state.candidateMoveId || !candidateMoves.some((move) => move.id === state.candidateMoveId))
     profileBlocker = 'escolha um golpe aprendido compatível';
   else if (!selectedSpecies) profileBlocker = 'escolha uma espécie do catálogo compatível';
@@ -346,15 +428,24 @@ export function getDamagePlannerView(individual: PlayerIndividual | null, state:
   else if (!abilities.some((ability) => ability.id === state.target.ability))
     profileBlocker = 'escolha uma habilidade disponível para a espécie';
   else if (DAMAGE_STATS.some((stat) => parseDamageInteger(state.target.ivs[stat], 0, 31) === null))
-    profileBlocker = 'informe os seis IVs do alvo, de 0 a 31';
+    profileBlocker = 'informe os seis potenciais do alvo, de 0 a 31';
   else if (DAMAGE_STATS.some((stat) => parseDamageInteger(state.target.evs[stat], 0, 252) === null))
-    profileBlocker = 'informe os seis EVs do alvo, de 0 a 252';
+    profileBlocker = 'informe os seis pontos de treino do alvo, de 0 a 252';
   else if (DAMAGE_STATS.reduce((sum, stat) => sum + Number(state.target.evs[stat]), 0) > 510)
-    profileBlocker = 'a soma dos EVs do alvo não pode exceder 510';
+    profileBlocker = 'a soma dos pontos de treino do alvo não pode exceder 510';
 
   const confirmationBlocker = DAMAGE_CONFIRMATION_KEYS.some((key) => !state.confirmations[key]);
   const ready = !blocker && !profileBlocker && !confirmationBlocker && state.phase !== 'calculating';
-  return {blocker, candidateMoves, profileBlocker, confirmationBlocker, selectedSpecies, abilities, ready};
+  return {
+    blocker,
+    candidateMoves,
+    profileBlocker,
+    confirmationBlocker,
+    selectedSpecies,
+    abilities,
+    training: damageTrainingFrom(state.target),
+    ready,
+  };
 }
 
 export function buildRealDamageRequest(

@@ -8,7 +8,7 @@ export const MAX_EV_TOTAL = 510;
 export type StatFact = PlayerStatFact<number> | PlayerStatFact<number | null>;
 
 export const UNKNOWN_STAT_TEXT = 'Não capturado';
-export const NO_OVERRIDE_TEXT = 'Sem override';
+export const NO_OVERRIDE_TEXT = 'Sem treino especial';
 
 /** Valor numérico conhecido; desconhecido e "sem override" são `null`, nunca zero. */
 export function statValue(fact: StatFact): number | null {
@@ -40,8 +40,35 @@ export function summarizeEvs(facts: readonly StatFact[]): EvTotal {
   const values = facts.map(statValue);
   const knownCount = values.filter((value) => value !== null).length;
   if (knownCount < facts.length) {
-    return {total: null, knownCount, text: `EVs incompletos (${knownCount}/${facts.length} capturados)`, fill: null};
+    return {total: null, knownCount, text: `Pontos de treino incompletos (${knownCount}/${facts.length} capturados)`, fill: null};
   }
   const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-  return {total, knownCount, text: `EVs ${total}/${MAX_EV_TOTAL}`, fill: Math.min(1, total / MAX_EV_TOTAL)};
+  return {total, knownCount, text: `Pontos de treino ${total}/${MAX_EV_TOTAL}`, fill: Math.min(1, total / MAX_EV_TOTAL)};
+}
+
+/** Atributo real no nível, com IV/EV e a natureza (×1,1 / ×0,9); `null` quando falta algum dado. */
+export function computedStat({
+  base,
+  iv,
+  ev,
+  level,
+  nature,
+  hp,
+}: {
+  base: number | null;
+  iv: number | null;
+  ev: number | null;
+  level: number | null;
+  nature: number;
+  hp: boolean;
+}): number | null {
+  if (base === null || iv === null || ev === null || level === null) return null;
+  const core = Math.floor(((2 * base + iv + Math.floor(ev / 4)) * level) / 100);
+  if (hp) return core + level + 10;
+  return Math.floor((core + 5) * nature);
+}
+
+/** Cinco pontos de potencial: IV 0–31 arredondado para 0–5. */
+export function potentialDots(iv: number | null): number {
+  return iv === null ? 0 : Math.max(0, Math.min(5, Math.round((iv / MAX_IV) * 5)));
 }

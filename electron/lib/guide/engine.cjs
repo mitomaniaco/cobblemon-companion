@@ -165,6 +165,30 @@ function theirBestPercents(opponents, pokemon) {
   });
 }
 
+/** Golpe do adversário que mais machuca este membro, com a faixa em % do HP; nulo quando nenhum causa dano. */
+function theirBestMove(opponent, pokemon) {
+  let best = null;
+  for (const move of opponent.moves ?? []) {
+    let range;
+    try {
+      range = percentRange(opponent.pokemon, pokemon, move.name);
+    } catch {
+      continue;
+    }
+    if (!Number.isFinite(range.avg) || range.avg <= 0) continue;
+    if (best === null || range.avg > best.average) {
+      best = {
+        average: range.avg,
+        moveId: move.id,
+        minPercent: roundOne(range.min),
+        maxPercent: roundOne(range.max),
+      };
+    }
+  }
+  if (best === null) return null;
+  return {moveId: best.moveId, minPercent: best.minPercent, maxPercent: best.maxPercent};
+}
+
 function ourPercentTable(opponents, pokemon, moveIds, compatibility = COMPATIBILITY) {
   const table = new Map();
   for (const moveId of moveIds) {
@@ -694,6 +718,7 @@ async function buildGuide({
         ourTurns: outcome.ourTurns,
         theirTurns: outcome.theirTurns,
         moveId: outcome.moveId,
+        theirBest: theirBestMove(opponents[index], result.pokemon),
         damage: damagePercents(result.pokemon, opponents[index].pokemon, result.chosen, compatibility),
       })),
       acquire: acquireSuggestions(result, opponents, data, compatibility),

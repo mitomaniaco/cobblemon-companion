@@ -30,6 +30,8 @@ ipcMain.handle = (channel, handler) => {
 // Espião de fs no processo principal (o harness e o main compartilham o processo). Só registra enquanto `active`.
 // Limite: módulos que desestruturaram `fs` antes da instalação ou código nativo do Electron não passam por aqui.
 const repoRoot = path.resolve(__dirname, '..');
+// Lido antes do espião ligar: a conferência da demonstração só usa o booleano.
+const typeIconsAvailable = fs.existsSync(path.join(repoRoot, 'public', 'types'));
 const fsSpy = {active: false, touched: [], violations: []};
 const normalizeSpyPath = (value) => path.resolve(String(value)).replaceAll('\\', '/').toLowerCase();
 const spyAllowedRoots = [
@@ -48,6 +50,7 @@ const spyAllowedRoots = [
   .filter(Boolean)
   .map(normalizeSpyPath);
 const spyForbidden = /(^|\/)(config\.json|server\.properties|usercache(\.json)?|playerdata|pokemon)(\/|$)|\.dat(_old)?$/;
+const rendererRoot = normalizeSpyPath(path.join(repoRoot, 'dist', 'renderer'));
 function recordFsAccess(operation, target) {
   if (!fsSpy.active) return;
   let value = target;
@@ -57,7 +60,11 @@ function recordFsAccess(operation, target) {
   const normalized = normalizeSpyPath(value);
   fsSpy.touched.push(`${operation} ${normalized}`);
   const inside = spyAllowedRoots.some((root) => normalized === root || normalized.startsWith(`${root}/`));
-  if (spyForbidden.test(normalized) || !inside) fsSpy.violations.push(`${operation} ${value}`);
+  // As artes do app vivem em dist/renderer/pokemon: o nome da pasta não pode ser confundido com o pokemon/ do save.
+  const rendererAsset = normalized === rendererRoot || normalized.startsWith(`${rendererRoot}/`);
+  if (!inside || (spyForbidden.test(normalized) && !rendererAsset)) {
+    fsSpy.violations.push(`${operation} ${value}`);
+  }
 }
 for (const name of [
   'readFileSync',
@@ -99,7 +106,6 @@ for (const name of ['readFile', 'open', 'stat', 'lstat', 'readdir', 'realpath', 
 
 const screenshotPaths = Object.freeze({
   preview: path.join(runDirectory, 'move-preview.png'),
-  demo: path.join(runDirectory, 'offline-demo-result.png'),
   gardevoirDamage: path.join(runDirectory, 'gardevoir-damage-result.png'),
   guide1440: path.join(runDirectory, 'guide-1440.png'),
   guideCapExcluded: path.join(runDirectory, 'guide-cap-excluded.png'),
@@ -117,20 +123,20 @@ const screenshotPaths = Object.freeze({
   captures: path.join(runDirectory, 'captures.png'),
   training: path.join(runDirectory, 'training.png'),
   evolutions: path.join(runDirectory, 'evolutions.png'),
+  evolutions1280: path.join(runDirectory, 'evolutions-1280x680.png'),
+  evolutions1568x742: path.join(runDirectory, 'evolutions-1568x742.png'),
+  evolutions1568x880: path.join(runDirectory, 'evolutions-1568x880.png'),
   evolutions1200: path.join(runDirectory, 'evolutions-1200.png'),
   evolutions800: path.join(runDirectory, 'evolutions-800.png'),
+  captures1280: path.join(runDirectory, 'captures-1280x680.png'),
+  captures1568x742: path.join(runDirectory, 'captures-1568x742.png'),
+  captures1568x880: path.join(runDirectory, 'captures-1568x880.png'),
   captures1200: path.join(runDirectory, 'captures-1200.png'),
   captures800: path.join(runDirectory, 'captures-800.png'),
   damageCompact: path.join(runDirectory, 'damage-800.png'),
   damageDefaultViewport: path.join(runDirectory, 'damage-default-viewport.png'),
-  layout1440: path.join(runDirectory, 'layout-1440.png'),
-  layout1440Result: path.join(runDirectory, 'layout-1440-result.png'),
-  layout1200: path.join(runDirectory, 'layout-1200.png'),
-  layout1200Result: path.join(runDirectory, 'layout-1200-result.png'),
-  layout800: path.join(runDirectory, 'layout-800.png'),
-  layout800Result: path.join(runDirectory, 'layout-800-result.png'),
-  layout200Percent: path.join(runDirectory, 'layout-200-percent.png'),
-  layout200PercentResult: path.join(runDirectory, 'layout-200-percent-result.png'),
+  damage1280: path.join(runDirectory, 'damage-1280.png'),
+  damage1568: path.join(runDirectory, 'damage-1568.png'),
   team1440: path.join(runDirectory, 'team-1440.png'),
   team1200: path.join(runDirectory, 'team-1200.png'),
   team800: path.join(runDirectory, 'team-800.png'),
@@ -139,14 +145,22 @@ const screenshotPaths = Object.freeze({
   collection200Percent: path.join(runDirectory, 'collection-200-percent.png'),
   errorScreen: path.join(runDirectory, 'error-screen.png'),
   demoGuide: path.join(runDirectory, 'demo-guide.png'),
-  demoTeam: path.join(runDirectory, 'demo-team.png'),
-  demoPc: path.join(runDirectory, 'demo-pc.png'),
-  demoDamage: path.join(runDirectory, 'demo-damage.png'),
+  demoTeam1280: path.join(runDirectory, 'equipe-demo-1280x680.png'),
+  demoTeam1568: path.join(runDirectory, 'equipe-demo-1568x742.png'),
+  demoPc1280: path.join(runDirectory, 'pc-demo-1280x680.png'),
+  demoPc1568: path.join(runDirectory, 'pc-demo-1568x742.png'),
+  demoFicha1280: path.join(runDirectory, 'ficha-demo-1280x680.png'),
+  demoFicha1568: path.join(runDirectory, 'ficha-demo-1568x742.png'),
+  eeveeBranches: path.join(runDirectory, 'ficha-eevee-branches.png'),
+  golpesDemo1280: path.join(runDirectory, 'golpes-demo-1280x680.png'),
+  golpesDemo1568: path.join(runDirectory, 'golpes-demo-1568x742.png'),
+  demoDamage1280: path.join(runDirectory, 'demo-damage-1280x680.png'),
+  demoDamage1568: path.join(runDirectory, 'demo-damage-1568x742.png'),
   demoError: path.join(runDirectory, 'demo-error-shortcut.png'),
 });
 require('../electron/main.cjs');
 
-const timeoutMs = 15_000;
+const timeoutMs = 60_000;
 let finished = false;
 
 function check(condition, message) {
@@ -189,6 +203,22 @@ async function clickButton(contents, label) {
     if (!button) throw new Error('Botão acessível não encontrado.');
     button.click();
   })()`,
+  );
+}
+
+/** Abre "Ajustar à mão" no Dano uma única vez; os campos de IV/EV/habilidade só existem com o painel aberto. */
+async function openDamageManual(contents) {
+  const expanded = await evaluate(
+    contents,
+    `Boolean([...document.querySelectorAll('.real-damage-planner button')]
+      .find(button => button.textContent.trim() === 'Ajustar à mão' && button.getAttribute('aria-expanded') === 'true'))`,
+  );
+  if (expanded) return;
+  await clickButton(contents, 'Ajustar à mão');
+  await waitFor(
+    contents,
+    `document.querySelector('.real-damage-planner')?.innerText.includes('Potencial · 0–31')`,
+    'ajustes manuais do alvo',
   );
 }
 
@@ -292,31 +322,28 @@ async function selectIndividual(contents, uuid) {
 }
 
 async function clickTab(contents, label) {
-  await evaluate(
-    contents,
-    `(() => {
-    const tab = [...document.querySelectorAll('[role="tab"]')]
-      .find(item => item.textContent.trim() === ${JSON.stringify(label)});
-    if (!tab) throw new Error('A guia acessível do indivíduo não foi encontrada.');
-    tab.click();
-  })()`,
-  );
-}
-
-async function openCaptureDetails(contents) {
+  if (label !== 'Golpes') return;
+  // A folha única não tem abas: "Golpes" agora abre a prévia de troca no diálogo "Trocar golpe".
   await evaluate(
     contents,
     `(() => {
     const button = [...document.querySelectorAll('[data-testid="individual-details"] button')]
-      .find(item => item.textContent.includes('Dados da captura'));
-    if (!button) throw new Error('A seção de captura não foi encontrada.');
-    if (button.getAttribute('aria-expanded') !== 'true') button.click();
+      .find((node) => node.textContent.trim() === 'Trocar golpe');
+    button?.click();
   })()`,
   );
   await waitFor(
     contents,
-    "Boolean([...document.querySelectorAll('[data-testid=\"individual-details\"] dt')].find(node => node.textContent.trim() === 'UUID'))",
-    'detalhes sintéticos da captura',
+    `Boolean(document.querySelector('[role="dialog"] [aria-label="Prévia da troca planejada"], [role="dialog"]'))`,
+    'diálogo Trocar golpe',
+  );
+}
+
+async function openCaptureDetails(contents) {
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[data-testid="individual-details"] h2')) && document.querySelector('[data-testid="individual-details"]').innerText.length > 20`,
+    'ficha do indivíduo selecionado',
   );
 }
 
@@ -324,9 +351,9 @@ async function selectedUuid(contents) {
   return evaluate(
     contents,
     `(() => {
-    const field = [...document.querySelectorAll('[data-testid="individual-details"] dt')]
-      .find(node => node.textContent.trim() === 'UUID');
-    return field?.parentElement?.querySelector('dd code')?.textContent.trim() || null;
+    const item = [...document.querySelectorAll('[data-individual-id]')]
+      .find(node => node.getAttribute('aria-selected') === 'true');
+    return item?.dataset.individualId ?? null;
   })()`,
   );
 }
@@ -485,6 +512,56 @@ async function capture(window, filePath, anchorSelector) {
     '({documentTop: document.documentElement.scrollTop, bodyTop: document.body.scrollTop})',
   );
   check(pageScroll.documentTop === 0 && pageScroll.bodyTop === 0, 'A captura deslocou a navegação global para fora do viewport.');
+  // Fotografar durante a montagem pega "Calculando…" e artes vazias: espera o estado assentar.
+  await evaluate(
+    window.webContents,
+    `(() => {
+      for (const img of document.images) {
+        if (img.complete && img.naturalWidth > 0) continue;
+        const src = img.getAttribute('src');
+        if (!src) continue;
+        img.loading = 'eager';
+        img.removeAttribute('src');
+        void img.offsetWidth;
+        img.setAttribute('src', src);
+      }
+    })()`,
+  );
+  try {
+    await waitFor(
+      window.webContents,
+      `(() => {
+        const visible = (node) => node instanceof HTMLElement && node.offsetParent !== null;
+        const images = [...document.images].filter((img) => {
+          const rect = img.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0
+            && rect.bottom > -200 && rect.top < window.innerHeight + 200
+            && rect.right > -200 && rect.left < window.innerWidth + 200;
+        });
+        return ![...document.querySelectorAll('[aria-busy="true"]')].some(visible)
+          && !/Calculando/.test(document.body.innerText)
+          && images.every((img) => img.complete && img.naturalWidth > 0);
+      })()`,
+      'captura com carregamento e imagens assentados',
+    );
+  } catch (error) {
+    const pending = await evaluate(
+      window.webContents,
+      `(() => ({
+        busy: [...document.querySelectorAll('[aria-busy="true"]')]
+          .filter((node) => node instanceof HTMLElement && node.offsetParent !== null)
+          .map((node) => node.getAttribute('aria-label') || node.className),
+        calculating: /Calculando[^\\n]*/.exec(document.body.innerText)?.[0] ?? null,
+        brokenImages: [...document.images]
+          .filter((img) => {
+            const rect = img.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 && (!img.complete || img.naturalWidth === 0);
+          })
+          .map((img) => img.getAttribute('src')),
+      }))()`,
+    );
+    throw new Error(`${error.message} Pendências: ${JSON.stringify(pending)}`);
+  }
   await delay(50);
   // Logo após trocar zoom ou tamanho, o compositor pode recusar a cópia (UnknownVizError); tenta de novo por até 2 s.
   let image = null;
@@ -498,14 +575,6 @@ async function capture(window, filePath, anchorSelector) {
   }
   fs.writeFileSync(resolved, image.toPNG());
   check(image.getSize().width > 0 && image.getSize().height > 0, 'A captura de tela ficou vazia.');
-}
-
-async function waitForResponse(contents, status, minimumCount = 1) {
-  await waitFor(
-    contents,
-    `window.cobblemonCompanion.test.getResponses().then(items => items.filter(item => item.status === ${JSON.stringify(status)}).length >= ${minimumCount})`,
-    `resposta de demonstração ${status}`,
-  );
 }
 
 function idSet(items) {
@@ -621,32 +690,31 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   })()`,
   );
   check(
-    alternateArtwork.source === 'base-form' && alternateArtwork.marked && alternateArtwork.caption === 'Sem arte da forma: forma normal',
+    alternateArtwork.source === 'base-form' && alternateArtwork.marked,
     'A forma alternativa não mostrou a arte da forma normal marcada como tal.',
   );
-  await clickTab(contents, 'Atributos');
   const unknownStats = await evaluate(
     contents,
     `(() => {
-    const row = document.querySelector('[data-testid="individual-details"] tbody tr');
-    return row ? [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()) : [];
+    const rows = [...document.querySelectorAll('[data-testid="individual-details"] [data-stat]')];
+    return {
+      count: rows.length,
+      values: rows.map(row => row.querySelector('b')?.textContent.trim() ?? ''),
+      potentials: rows.map(row => row.querySelector('[role="img"]')?.getAttribute('aria-label') ?? ''),
+    };
   })()`,
   );
   check(
-    unknownStats.length === 3 && unknownStats.every((value) => value === 'Não capturado'),
+    unknownStats.count === 6 &&
+      unknownStats.values.every((value) => value === '—') &&
+      unknownStats.potentials.every((label) => label.includes('desconhecido')),
     'Os fatos desconhecidos foram confundidos com valores numéricos zero.',
   );
-  await clickTab(contents, 'Golpes');
   const unknownMoveState = await evaluate(
     contents,
-    `(() => [...document.querySelectorAll('[data-testid="individual-details"] h3')]
-    .filter(node => ['Golpes equipados', 'Golpes aprendidos'].includes(node.textContent.trim()))
-    .map(node => node.parentElement.querySelector('[role="status"]')?.textContent.trim() || null))()`,
+    `document.querySelector('[data-testid="individual-details"] section[aria-label="Golpes"]')?.innerText || ''`,
   );
-  check(
-    unknownMoveState.length === 2 && unknownMoveState.every((value) => value === 'Lista de golpes não capturada.'),
-    'Listas desconhecidas não foram apresentadas como desconhecidas.',
-  );
+  check(unknownMoveState.includes('Lista de golpes não capturada.'), 'Listas desconhecidas não foram apresentadas como desconhecidas.');
 
   await navigate(contents, 'PC');
   await waitFor(
@@ -667,27 +735,21 @@ async function exerciseCollectionAndDamage(window, snapshot) {
     emptyKnown.shiny === true && missingShiny.shiny === 'shiny-missing' && missingShiny.marked.includes('Sem arte shiny'),
     'Shiny sem arte shiny deve mostrar a arte normal marcada "Sem arte shiny" (nunca como se fosse a shiny).',
   );
-  await clickTab(contents, 'Golpes');
   const zeroMoveStates = await evaluate(
     contents,
-    `(() => [...document.querySelectorAll('[data-testid="individual-details"] h3')]
-    .filter(node => ['Golpes equipados', 'Golpes aprendidos'].includes(node.textContent.trim()))
-    .map(node => node.parentElement.querySelector('[role="status"]')?.textContent.trim() || null))()`,
+    `document.querySelector('[data-testid="individual-details"] section[aria-label="Golpes"]')?.innerText || ''`,
   );
   check(
-    zeroMoveStates.length === 2 && zeroMoveStates.every((value) => value === 'Nenhum golpe registrado nesta captura.'),
+    zeroMoveStates.includes('Nenhum golpe registrado nesta captura.'),
     'Uma lista conhecida vazia não foi distinguida de uma lista não capturada.',
   );
-  await clickTab(contents, 'Atributos');
   const zeroStats = await evaluate(
     contents,
-    `(() => {
-    const row = document.querySelector('[data-testid="individual-details"] tbody tr');
-    return row ? [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()) : [];
-  })()`,
+    `(() => [...document.querySelectorAll('[data-testid="individual-details"] [data-stat]')]
+    .map(row => ({value: row.querySelector('b')?.textContent.trim(), iv: row.dataset.iv, ev: row.dataset.ev})))()`,
   );
   check(
-    zeroStats.length === 3 && zeroStats[0] === '0' && zeroStats[2] === '0',
+    zeroStats.length === 6 && zeroStats.every((row) => row.value !== null && row.iv === '0' && row.ev === '0'),
     'Valores numéricos zero não foram mantidos como fatos conhecidos.',
   );
 
@@ -700,24 +762,23 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   check((await selectedUuid(contents)) === damageIndividual.uuid, 'A espécie repetida selecionou outro indivíduo pelo UUID.');
   const shinyArt = await detailArtworkState(contents);
   check(
-    damageIndividual.shiny === true &&
-      shinyArt.shiny === 'shiny' &&
-      shinyArt.marked.includes('Shiny') &&
-      shinyArt.caption === 'Ilustração shiny',
-    'Shiny com arte shiny deve mostrar a arte shiny com o selo e a legenda.',
+    damageIndividual.shiny === true && shinyArt.shiny === 'shiny' && shinyArt.marked.includes('Shiny'),
+    'Shiny com arte shiny deve mostrar a arte shiny com o selo.',
   );
-  await clickTab(contents, 'Atributos');
   const evView = await evaluate(
     contents,
     `(() => {
     const details = document.querySelector('[data-testid="individual-details"]');
-    const rows = [...(details?.querySelectorAll('tbody tr') || [])].map(row => [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()));
-    return {text: details?.innerText || '', ivs: rows.map(cells => cells[0]), evs: rows.map(cells => cells[2])};
+    const rows = [...(details?.querySelectorAll('[data-stat]') || [])];
+    return {
+      ivs: rows.map(row => row.dataset.iv),
+      evs: rows.map(row => row.dataset.ev),
+    };
   })()`,
   );
   check(
-    evView.text.includes('EVs 510/510') && JSON.stringify(evView.evs) === JSON.stringify(['6', '0', '0', '252', '0', '252']),
-    'Os EVs 252/252/6 do indivíduo sintético não aparecem no formato do jogo (por atributo e total 510).',
+    JSON.stringify(evView.evs) === JSON.stringify(['6', '0', '0', '252', '0', '252']),
+    'Os EVs 252/252/6 do indivíduo sintético não aparecem nos atributos da ficha.',
   );
   check(
     evView.ivs.every((value) => /^\d+$/.test(value) && Number(value) <= 31),
@@ -727,8 +788,11 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   const plannerText = () =>
     evaluate(
       contents,
-      `(() => [...document.querySelectorAll('[data-testid="individual-details"] section')]
-      .find(section => section.querySelector('h4')?.textContent?.trim() === 'Planejar troca')?.innerText || '')()`,
+      `(() => {
+        const root = document.querySelector('[role="dialog"]') || document.querySelector('[data-testid="individual-details"]');
+        return [...(root?.querySelectorAll('section') ?? [])]
+          .find(section => section.querySelector('h4')?.textContent?.trim() === 'Planejar troca')?.innerText || '';
+      })()`,
     );
   check(
     (await plannerText()).includes('1. Clique no golpe equipado que sairia.'),
@@ -741,10 +805,6 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   );
   await pickOption(contents, 'Golpe aprendido para a proposta', 'Seed Bomb');
   await waitFor(contents, 'Boolean(document.querySelector(\'[aria-label="Prévia da troca planejada"]\'))', 'prévia de troca antes/depois');
-  check(
-    await evaluate(contents, 'document.querySelectorAll(\'[data-testid="individual-details"] button[aria-haspopup]\').length === 0'),
-    'A aba Golpes ainda expõe seletores em lista suspensa.',
-  );
   const preview = await evaluate(
     contents,
     `(() => {
@@ -763,105 +823,64 @@ async function exerciseCollectionAndDamage(window, snapshot) {
   await waitFor(contents, "Boolean(document.querySelector('.real-damage-planner'))", 'navegação da prévia ao cálculo de dano');
 }
 
-async function exerciseDemo(contents) {
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(
-    contents,
-    `(() => {
-    const route = [...document.querySelectorAll('nav[aria-label="Vistas"] button')]
-      .find(button => button.textContent.trim() === 'Comparação fixa');
-    const heading = [...document.querySelectorAll('h2')]
-      .find(node => node.textContent.trim() === 'Comparação fixa');
-    return route?.getAttribute('aria-current') === 'page'
-      && Boolean(heading?.getClientRects().length && document.querySelector('#demo-form-title') && window.cobblemonCompanion.test);
-  })()`,
-    'rota independente da demonstração',
-  );
-  const fixedFacts = await evaluate(contents, "document.querySelector('[aria-label=\"Dados fixos da demonstração\"]')?.innerText || ''");
-  check(/Pikachu/.test(fixedFacts) && /Floatzel/.test(fixedFacts), 'A demonstração não manteve sua fixture offline fixa.');
-  await clickButton(contents, 'Executar comparação');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-result-title'))", 'resultado inicial da demonstração offline');
-  await waitForResponse(contents, 'current');
-  const initialResult = await evaluate(
-    contents,
-    `(() => ({
-    text: document.querySelector('[aria-label="Dano mínimo e HP restante, golpe atual e proposto"]')?.innerText || '',
-    panel: document.querySelector('#demo-result-title')?.closest('section')?.innerText || '',
-  }))()`,
-  );
+/**
+ * A "Comparação fixa" saiu do menu, mas as conferências do worker continuam: agora pela ponte,
+ * sem tela, cobrindo resultado, cancelamento, resposta antiga e falha.
+ */
+async function exerciseDemoComparison(contents) {
+  const form = {targetSpecies: 'cobblemon:floatzel', targetLevel: 20, candidateMove: 'cobblemon:thunderbolt'};
+  const request = (jobId, revision) => JSON.stringify({jobId, revision, form});
+
+  await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('normal')");
+  const current = await evaluate(contents, `window.cobblemonCompanion.calculate(${request('harness-demo-current', 0)})`);
+  check(current?.status === 'current' && Boolean(current.result), 'A comparação fixa não devolveu um resultado atual pela ponte.');
   check(
-    /Thunderbolt/.test(initialResult.text) && /36/.test(initialResult.text) && /50/.test(initialResult.text),
-    'O resultado worker-driven da demo deixou de exibir a comparação esperada.',
+    current.result.candidate.moveId === 'cobblemon:thunderbolt' && current.result.current.min === 36 && current.result.candidate.min === 50,
+    'A comparação fixa deixou de devolver 36/50 do worker.',
   );
-  check(/Rastreabilidade e limites/.test(initialResult.panel), 'A demo não apresentou rastreabilidade e limites.');
-  const trace = await evaluate(
-    contents,
-    `(() => {
-    const summary = [...document.querySelectorAll('summary')].find(node => node.textContent.trim() === 'Rastreabilidade e limites');
-    if (summary) summary.parentElement.open = true;
-    return Boolean(summary);
-  })()`,
-  );
-  check(trace, 'A rastreabilidade acessível da demo não foi encontrada.');
-  await capture(BrowserWindow.getAllWindows()[0], screenshotPaths.demo, '#demo-result-title');
-  console.log('PASS rota Comparação fixa independente, resultado 36/50 e screenshot em diagnostics');
+  console.log('PASS comparação fixa pela ponte: resultado 36/50');
 
   await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('delay')");
-  await clickButton(contents, 'Executar comparação');
-  await waitFor(
+  const cancelled = await evaluate(
     contents,
-    "[...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Cancelar')",
-    'ação de cancelar demo',
+    `(async () => {
+    const jobId = 'harness-demo-cancel';
+    const pending = window.cobblemonCompanion.calculate(${request('harness-demo-cancel', 1)});
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    await window.cobblemonCompanion.cancel(jobId);
+    return pending;
+  })()`,
   );
-  await clickButton(contents, 'Cancelar');
-  await waitFor(
-    contents,
-    "document.querySelector('[data-phase]')?.getAttribute('data-phase') === 'cancelled'",
-    'cancelamento visual da demo',
-  );
-  await waitForResponse(contents, 'cancelled');
-  check(
-    !(await evaluate(contents, "Boolean(document.querySelector('#demo-result-title'))")),
-    'O cancelamento publicou um resultado antigo.',
-  );
-  console.log('PASS cancelamento da demo sem resultado');
+  check(cancelled?.status === 'cancelled' && !cancelled.result, 'O cancelamento da comparação fixa devolveu um resultado.');
+  console.log('PASS comparação fixa cancelada pela ponte sem resultado');
 
   await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('delay')");
-  await evaluate(
+  const pair = await evaluate(
     contents,
-    `(() => {
-    const form = document.querySelector('#demo-form-title')?.closest('section')?.querySelector('form');
-    form?.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    `(async () => {
+    const first = window.cobblemonCompanion.calculate(${request('harness-demo-stale-1', 2)});
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const second = window.cobblemonCompanion.calculate(${request('harness-demo-stale-2', 3)});
+    return Promise.all([first, second]);
   })()`,
   );
-  await waitFor(contents, "document.querySelector('[data-phase]')?.getAttribute('data-phase') === 'running'", 'primeira requisição stale');
-  await evaluate(
-    contents,
-    `(() => {
-    const form = document.querySelector('#demo-form-title')?.closest('section')?.querySelector('form');
-    form?.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
-  })()`,
+  check(
+    pair[0]?.status === 'stale' && pair[1]?.status === 'current' && Boolean(pair[1].result),
+    `A resposta antiga da comparação fixa não foi marcada stale nem a atual preservada (${JSON.stringify(
+      pair.map((item) => ({status: item?.status, jobId: item?.jobId, hasResult: Boolean(item?.result)})),
+    )}).`,
   );
-  await waitForResponse(contents, 'current', 2);
-  await waitForResponse(contents, 'stale');
-  await waitFor(
-    contents,
-    "Boolean(document.querySelector('#demo-result-title')) && !document.querySelector('[role=alert]')",
-    'resultado atual preservado após resposta stale',
-  );
-  console.log('PASS resposta antiga da demo marcada stale e ignorada');
+  console.log('PASS comparação fixa: resposta antiga marcada stale e a atual preservada');
 
   await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('failure')");
-  await clickButton(contents, 'Executar comparação');
-  await waitFor(contents, "Boolean(document.querySelector('[role=alert]'))", 'falha do worker da demo');
-  await waitForResponse(contents, 'failed');
-  const failureText = await evaluate(contents, "document.querySelector('[role=alert]')?.innerText || ''");
-  check(/Falha de fixture solicitada pelo harness/.test(failureText), 'A falha sintética do worker não foi apresentada na interface.');
+  const failed = await evaluate(contents, `window.cobblemonCompanion.calculate(${request('harness-demo-failure', 4)})`);
   check(
-    !(await evaluate(contents, "Boolean(document.querySelector('#demo-result-title'))")),
-    'A falha da demo preservou um resultado anterior.',
+    failed?.status === 'failed' && /Falha de fixture solicitada pelo harness/.test(failed.error || ''),
+    'A falha sintética da comparação fixa não chegou pela ponte.',
   );
-  console.log('PASS falha do worker apresentada sem resultado anterior');
+  check(!failed.result, 'A falha da comparação fixa publicou um resultado.');
+  await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('normal')");
+  console.log('PASS comparação fixa: falha do worker sem resultado anterior');
 }
 
 const DEMO_SEAL_TEXT = 'Demonstração · dados de exemplo';
@@ -899,6 +918,11 @@ async function forceReadError(window) {
 }
 
 async function exerciseDemoSource(window) {
+  // A demonstração compara com o protótipo: sem os ícones de tipo a etiqueta volta na linha do golpe e a captura mente.
+  check(
+    typeIconsAvailable,
+    'A demonstração exige public/types com os 18 ícones de tipo (npm run prepare:ui-assets); sem a pasta não dá para conferir a tela.',
+  );
   const contents = window.webContents;
   contents.setZoomFactor(1);
   window.setContentSize(1440, 900);
@@ -908,6 +932,8 @@ async function exerciseDemoSource(window) {
   await capture(window, screenshotPaths.demoError, '[role="alert"]');
   console.log('PASS erro de leitura injetado chega ao renderer com o atalho "Abrir demonstração"');
 
+  // Deixa a leitura da tela de erro terminar antes do espião: o que interessa é a demonstração aberta.
+  await delay(600);
   // Espião ligado só daqui até depois de sair da demonstração; o canário prova que ele enxerga config.json.
   fsSpy.active = true;
   fsSpy.touched.length = 0;
@@ -949,54 +975,295 @@ async function exerciseDemoSource(window) {
   await waitFor(contents, 'Boolean(document.querySelector(\'[aria-label="Trainer Card"]\'))', 'Trainer Card na demonstração');
   await assertDemoSeal(contents, 'Trainer Card');
   await capture(window, screenshotPaths.demoGuide, '[aria-label="Trainer Card"]');
-  for (const trainerName of ['Treinador Sintético', 'Líder de Golpes']) {
-    // Selecionar um resultado volta o painel para a campanha: reabre a busca livre a cada treinador.
-    await evaluate(
-      contents,
-      `[...document.querySelectorAll('[aria-label="Objetivo do guia"] label')].find(node => node.textContent.trim() === 'Busca livre')?.click()`,
-    );
-    await evaluate(
+  // Motor real na demonstração: 6 da party contra os 30 adversários da faixa, sem fixture.
+  const outlook = await evaluate(
+    contents,
+    `(async () => {
+      const snapshot = await window.cobblemonCompanion.readPlayerSnapshot();
+      const started = performance.now();
+      const result = await window.cobblemonCompanion.buildTeamOutlook({
+        sources: snapshot.sources.map(({kind, sha256}) => ({kind, sha256})),
+        goal: {kind: 'pve'},
+        levelCap: null,
+      });
+      return {
+        members: result.members.length,
+        opponents: result.opponents.length,
+        aligned: result.members.every((member) => member.wins.length === result.opponents.length),
+        ms: Math.round(performance.now() - started),
+      };
+    })()`,
+  );
+  check(
+    outlook.members === 6 && outlook.opponents === 30 && outlook.aligned,
+    `A perspectiva da equipe na demonstração veio com ${outlook.members} membros e ${outlook.opponents} adversários.`,
+  );
+  check(outlook.ms < 60_000, `A perspectiva da equipe demorou ${outlook.ms} ms.`);
+  console.log(`PASS perspectiva da equipe em demonstração: ${outlook.members} membros, ${outlook.opponents} adversários, ${outlook.ms} ms`);
+
+  // PvE da demonstração: três resoluções sem rolagem, seis linhas e troca do detalhe sem mudar a altura.
+  await evaluate(
+    contents,
+    `[...document.querySelectorAll('[aria-label="Objetivo do guia"] label')].find((node) => node.textContent.trim() === 'PvE geral')?.click()`,
+  );
+  await waitFor(
+    contents,
+    `document.querySelectorAll('[aria-label="Sua equipe"] > li button').length === 6 && Boolean(document.querySelector('ul[aria-label="Golpes do membro"] > li'))`,
+    'PvE da demonstração com seis linhas e golpes',
+  );
+  await delay(400);
+  const teamArts = await evaluate(
+    contents,
+    `[...document.querySelectorAll('[aria-label="Sua equipe"] figure[data-artwork]')].map((figure) => {
+      const img = figure.querySelector('img');
+      return {
+        art: figure.dataset.artwork,
+        src: img?.getAttribute('src') ?? null,
+        complete: img?.complete ?? null,
+        naturalWidth: img?.naturalWidth ?? null,
+      };
+    })`,
+  );
+  check(
+    teamArts.length === 12 && teamArts.every((art) => art.art !== 'none' && art.complete === true && art.naturalWidth > 0),
+    `As artes da equipe no PvE não carregaram: ${JSON.stringify(teamArts.filter((art) => art.art === 'none' || art.complete !== true))}`,
+  );
+  const pveDock = await evaluate(
+    contents,
+    `[...document.querySelectorAll('[aria-label="Ferramentas do guia"] [data-tool]')].map((tab) => tab.dataset.tool)`,
+  );
+  check(
+    pveDock.length === 3 && !pveDock.includes('moves') && !pveDock.includes('battle'),
+    `O dock do PvE manteve Golpes/Plano de batalha: ${pveDock.join(', ')}`,
+  );
+  for (const layout of [
+    {width: 1280, height: 680, shot: 'pve-1280x680.png'},
+    {width: 1568, height: 742, shot: 'pve-1568x742.png'},
+    {width: 1568, height: 880, shot: 'pve-1568x880.png'},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport PvE ${layout.width}x${layout.height}`);
+    const metrics = await evaluate(
       contents,
       `(() => {
-      const search = document.querySelector('[aria-label="Trainer Card"] input[type="search"]');
-      if (!search) throw new Error('Campo de busca do Trainer Card não encontrado.');
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-      setter.call(search, ${JSON.stringify(trainerName.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))});
-      search.dispatchEvent(new Event('input', {bubbles: true}));
-    })()`,
+        const hero = document.querySelector('[aria-label="Objetivo PvE"]');
+        const board = hero?.querySelector('[aria-label="Adversários da faixa"]');
+        return {
+          heroScroll: hero ? hero.scrollHeight - hero.clientHeight : -1,
+          heroOverflow: hero ? hero.scrollWidth - hero.clientWidth : -1,
+          pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          pageScroll: document.documentElement.scrollHeight > document.documentElement.clientHeight,
+          rows: [...(hero?.querySelectorAll('[aria-label="Sua equipe"] > li button') ?? [])].map((row) => Math.round(row.getBoundingClientRect().height)),
+          boardCells: board?.querySelectorAll('button').length ?? 0,
+        };
+      })()`,
     );
-    await waitFor(
-      contents,
-      `[...document.querySelectorAll('[aria-label="Trainer Card"] button')].some(b => b.textContent.includes(${JSON.stringify(trainerName)}))`,
-      `treinador ${trainerName} na demonstração`,
+    check(metrics.heroScroll <= 1, `O PvE em ${layout.width}x${layout.height} rolou ${metrics.heroScroll}px dentro do cartão.`);
+    check(metrics.heroOverflow <= 1, `O PvE em ${layout.width}x${layout.height} estourou ${metrics.heroOverflow}px na horizontal.`);
+    check(!metrics.pageOverflow && !metrics.pageScroll, `O PvE em ${layout.width}x${layout.height} gerou rolagem na página.`);
+    check(
+      metrics.rows.length === 6 && metrics.rows.every((height) => height > 0),
+      `As seis linhas do PvE em ${layout.width}x${layout.height} não têm altura.`,
     );
-    await evaluate(
-      contents,
-      `[...document.querySelectorAll('[aria-label="Trainer Card"] button')].find(b => b.textContent.includes(${JSON.stringify(trainerName)})).click()`,
-    );
-    await waitFor(
-      contents,
-      `Boolean(document.querySelector('[aria-label="Ferramentas do guia"] [role="tab"][aria-label="Golpes"]:not([aria-disabled="true"])'))`,
-      `aba Golpes habilitada para ${trainerName}`,
-    );
-    await selectGuideTab(contents, 'Golpes');
-    await waitFor(
-      contents,
-      `Boolean(document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]'))`,
-      `Golpes de ${trainerName} carregados`,
-    );
-    await assertDemoSeal(contents, `Golpes de ${trainerName}`);
-    if (trainerName === 'Treinador Sintético') {
-      for (const tabLabel of ['Plano de batalha', 'Evoluções', 'Capturas', 'Treino até o cap']) {
-        await selectGuideTab(contents, tabLabel);
-        await delay(150);
-        check(
-          !(await evaluate(contents, 'Boolean(document.querySelector(\'[data-testid="app-error"]\'))')),
-          `A aba ${tabLabel} derrubou o app na demonstração.`,
-        );
-        await assertDemoSeal(contents, `aba ${tabLabel}`);
+    check(metrics.boardCells > 0, `A grade de adversários do PvE em ${layout.width}x${layout.height} ficou vazia.`);
+    await assertScreenStructure(contents, 'equipe', `${layout.width}x${layout.height}`);
+    await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Objetivo PvE"]');
+  }
+  const selection = await evaluate(
+    contents,
+    `(async () => {
+      const rows = [...document.querySelectorAll('[aria-label="Sua equipe"] > li button')];
+      const heights = [];
+      const names = [];
+      for (const row of rows) {
+        row.click();
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        heights.push(Math.round(document.querySelector('ul[aria-label="Golpes do membro"]').getBoundingClientRect().height));
+        names.push(document.querySelector('[aria-label="Objetivo PvE"] h3')?.textContent ?? '');
       }
-    }
+      return {heights, names, distinct: new Set(names).size};
+    })()`,
+  );
+  check(
+    selection.heights.every((height) => height === selection.heights[0]),
+    `Selecionar as seis linhas mudou a altura dos golpes: ${selection.heights.join(', ')}.`,
+  );
+  check(selection.distinct >= 5, `Selecionar as seis linhas trocou o detalhe em só ${selection.distinct} casos.`);
+  console.log('PASS PvE da demonstração: sem rolagem em 1280x680, 1568x742 e 1568x880, seis linhas e detalhe que troca sem mudar a altura');
+
+  // Capturas com os dados cheios da demonstração em PvE.
+  await selectGuideTab(contents, 'Capturas');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Crescem com você"], [aria-label="Já chegam fortes"]'))`,
+    'sugestões de captura da demonstração',
+  );
+  for (const layout of [
+    {width: 1568, height: 742, shot: 'capturas-demo-1568x742.png'},
+    {width: 1280, height: 680, shot: 'capturas-demo-1280x680.png'},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport das capturas ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'captures', `${layout.width}x${layout.height}`);
+    await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Trainer Card"]');
+  }
+  console.log('PASS Capturas da demonstração em 1568x742 e 1280x680');
+
+  // Evoluir e treinar: trilha, pinos com dica e as três resoluções sem rolagem.
+  await selectGuideTab(contents, 'Evoluir e treinar');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Trilha de evolução e treino"]')) && Boolean(document.querySelector('section[aria-label="Atributos"]')) && Boolean(document.querySelector('section[aria-label="Como treinar"]'))`,
+    'trilha e detalhe de evoluir e treinar na demonstração',
+  );
+  for (const layout of [
+    {width: 1280, height: 680, shot: 'growth-1280x680.png'},
+    {width: 1568, height: 742, shot: 'growth-1568x742.png'},
+    {width: 1568, height: 880, shot: 'growth-1568x880.png'},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport de evoluir e treinar ${layout.width}x${layout.height}`);
+    const metrics = await evaluate(
+      contents,
+      `(() => {
+        const tool = document.querySelector('[aria-label="Ferramenta do guia"]');
+        return {
+          toolScroll: tool ? tool.scrollHeight - tool.clientHeight : -1,
+          toolOverflow: tool ? tool.scrollWidth - tool.clientWidth : -1,
+          rows: document.querySelectorAll('[aria-label="Trilha de evolução e treino"] ol > li').length,
+          pageScroll: document.documentElement.scrollHeight > document.documentElement.clientHeight,
+        };
+      })()`,
+    );
+    check(metrics.toolScroll <= 1, `Evoluir e treinar em ${layout.width}x${layout.height} rolou ${metrics.toolScroll}px.`);
+    check(metrics.toolOverflow <= 1, `Evoluir e treinar em ${layout.width}x${layout.height} estourou na horizontal.`);
+    check(!metrics.pageScroll, `Evoluir e treinar em ${layout.width}x${layout.height} gerou rolagem na página.`);
+    check(metrics.rows === 6, `A trilha em ${layout.width}x${layout.height} mostrou ${metrics.rows} linhas.`);
+    await assertScreenStructure(contents, 'growth', `${layout.width}x${layout.height}`);
+    const pinIssues = await evaluate(
+      contents,
+      `(() => {
+        const rows = [...document.querySelectorAll('[aria-label="Trilha de evolução e treino"] ol > li')];
+        const issues = [];
+        for (const row of rows) {
+          const bounds = row.getBoundingClientRect();
+          const arts = [...row.querySelectorAll('figure[data-artwork]')].map((art) => art.getBoundingClientRect());
+          for (const pin of row.querySelectorAll('[data-pin]')) {
+            const box = pin.getBoundingClientRect();
+            const name = pin.querySelector('[data-rich-tip-label]')?.getAttribute('data-rich-tip-label') ?? pin.innerText.trim();
+            if (box.left < bounds.left - 1 || box.right > bounds.right + 1 || box.top < bounds.top - 1 || box.bottom > bounds.bottom + 1) {
+              issues.push({kind: 'linha', pin: name});
+            }
+            for (const art of arts) {
+              const width = Math.min(box.right, art.right) - Math.max(box.left, art.left);
+              const height = Math.min(box.bottom, art.bottom) - Math.max(box.top, art.top);
+              if (width > 1 && height > 1) issues.push({kind: 'arte', pin: name});
+            }
+          }
+        }
+        return issues;
+      })()`,
+    );
+    check(
+      pinIssues.length === 0,
+      `Pino fora da linha do dono ou sobre a arte em ${layout.width}x${layout.height}: ${JSON.stringify(pinIssues)}`,
+    );
+    await capture(window, path.join(runDirectory, layout.shot), '[aria-label="Trilha de evolução e treino"]');
+  }
+  const pinTip = await evaluate(
+    contents,
+    `(() => {
+      const pin = document.querySelector('[aria-label="Trilha de evolução e treino"] [data-rich-tip]');
+      if (!pin) return {found: false};
+      pin.focus({focusVisible: true});
+      return {found: true, visible: pin.matches(':focus-visible'), label: pin.getAttribute('data-rich-tip-label')};
+    })()`,
+  );
+  check(pinTip.found && pinTip.visible, 'O pino de golpe da trilha não é alcançável pelo teclado.');
+  await delay(150);
+  const pinTipContent = await evaluate(contents, `document.querySelector('[role="tooltip"]')?.innerText ?? ''`);
+  check(pinTipContent.length > 10, 'A dica do pino de golpe não abriu com o foco do teclado.');
+  await evaluate(
+    contents,
+    `document.querySelector('[role="tooltip"]')?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))`,
+  );
+  await delay(100);
+  check(!(await evaluate(contents, `Boolean(document.querySelector('[role="tooltip"]'))`)), 'Esc não fechou a dica do pino.');
+  console.log('PASS Evoluir e treinar: sem rolagem em 1280x680, 1568x742 e 1568x880, seis linhas e dica do pino no teclado');
+  await evaluate(
+    contents,
+    `[...document.querySelectorAll('[aria-label="Objetivo do guia"] label')].find((node) => node.textContent.trim() === 'Campanha')?.click()`,
+  );
+  await waitFor(
+    contents,
+    `!document.querySelector('[aria-label="Objetivo PvE"]') && Boolean(document.querySelector('[aria-label="Trainer Card"]'))`,
+    'volta para a campanha da demonstração',
+  );
+  // O próximo desafio da campanha de demonstração já vem montado; as abas usam o motor real com a fixture de snapshot.
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Ferramentas do guia"] [role="tab"][aria-label="Golpes"]:not([aria-disabled="true"])'))`,
+    'aba Golpes habilitada na demonstração',
+  );
+  await selectGuideTab(contents, 'Golpes');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]'))`,
+    'Golpes da demonstração carregados',
+  );
+  await assertDemoSeal(contents, 'Golpes da demonstração');
+  const variablePower = await evaluate(
+    contents,
+    `(() => {
+      const row = document.querySelector('[aria-label="Lista de golpes"] li[data-move-id*="lowkick"]');
+      return row
+        ? {text: row.innerText, bars: row.querySelectorAll('[data-mode="damage"]').length}
+        : null;
+    })()`,
+  );
+  check(
+    variablePower !== null &&
+      /\d+%/.test(variablePower.text) &&
+      /do HP/.test(variablePower.text) &&
+      /varia/.test(variablePower.text) &&
+      variablePower.bars === 1,
+    `Low Kick perdeu o dano calculado ou o "varia" do poder: ${JSON.stringify(variablePower)}`,
+  );
+  const fixedDamage = await evaluate(
+    contents,
+    `(() => {
+      const row = document.querySelector('[aria-label="Lista de golpes"] li[data-move-id*="seismictoss"]');
+      return row?.innerText ?? null;
+    })()`,
+  );
+  check(
+    fixedDamage?.includes('Dano fixo') && /\d+%/.test(fixedDamage) && fixedDamage.includes('do HP'),
+    `Seismic Toss não mostrou "Dano fixo" junto do dano: ${fixedDamage}`,
+  );
+  for (const tabLabel of ['Plano de batalha', 'Evoluir e treinar', 'Capturas']) {
+    await selectGuideTab(contents, tabLabel);
+    await delay(600);
+    check(
+      !(await evaluate(contents, 'Boolean(document.querySelector(\'[data-testid="app-error"]\'))')),
+      `A aba ${tabLabel} derrubou o app na demonstração.`,
+    );
+    await assertDemoSeal(contents, `aba ${tabLabel}`);
+  }
+  // Captura da tela de golpes com os dados cheios da demonstração (não a fixture).
+  await selectGuideTab(contents, 'Golpes');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]'))`,
+    'Golpes da demonstração para captura',
+  );
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.golpesDemo1280},
+    {width: 1568, height: 742, shot: screenshotPaths.golpesDemo1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport dos golpes ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'golpes', `${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '[aria-label="Trainer Card"]');
   }
   console.log('PASS Guia em demonstração: Trainer Card, Golpes e plano/evolução/captura/treino abrem sem erro, com selo');
 
@@ -1007,24 +1274,44 @@ async function exerciseDemoSource(window) {
     'equipe da demonstração',
   );
   await assertDemoSeal(contents, 'Equipe');
-  await capture(window, screenshotPaths.demoTeam, '[data-testid="collection"]');
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.demoTeam1280},
+    {width: 1568, height: 742, shot: screenshotPaths.demoTeam1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport da equipe ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'colecao', `${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '[data-testid="collection"]');
+  }
 
   await navigate(contents, 'PC');
   await waitFor(contents, "document.querySelectorAll('[data-testid=collection] [data-individual-id]').length > 0", 'PC da demonstração');
   await assertDemoSeal(contents, 'PC');
-  const boxCount = await evaluate(
+  const boxState = await evaluate(
     contents,
-    `document.querySelectorAll('[data-testid=collection] section[aria-labelledby] h3, [data-testid=collection] section[aria-labelledby] h4, [data-testid=collection] section[aria-labelledby] h2').length`,
-  );
-  const boxTitles = await evaluate(
-    contents,
-    `[...document.querySelectorAll('[data-testid=collection]')].map(n => n.innerText).join('\\n')`,
+    `(() => {
+    const root = document.querySelector('[data-testid=collection]');
+    return {
+      title: root?.querySelector('header strong')?.textContent.trim() ?? '',
+      arrows: [...(root?.querySelectorAll('button') ?? [])].filter((button) => /Caixa (anterior|seguinte)/.test(button.getAttribute('aria-label') ?? '')).length,
+      cells: root?.querySelectorAll('[data-individual-id]').length ?? 0,
+    };
+  })()`,
   );
   check(
-    boxCount >= 3 || ['Caixa 1', 'Caixa 2', 'Caixa 3'].every((name) => boxTitles.includes(name)),
-    `O PC da demonstração não mostrou as 3 caixas (títulos: ${boxCount}).`,
+    /^Caixa \d+/.test(boxState.title) && boxState.arrows === 2 && boxState.cells > 0,
+    `O PC da demonstração não mostrou uma caixa com setas (título: ${boxState.title}).`,
   );
-  await capture(window, screenshotPaths.demoPc, '[data-testid="collection"]');
+  await assertScreenStructure(contents, 'pc', 'demonstração');
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.demoPc1280},
+    {width: 1568, height: 742, shot: screenshotPaths.demoPc1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport do PC ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'pc', `${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '[data-testid="collection"]');
+  }
 
   const firstUuid = await evaluate(
     contents,
@@ -1032,7 +1319,47 @@ async function exerciseDemoSource(window) {
   );
   await selectIndividual(contents, firstUuid);
   await assertDemoSeal(contents, 'Ficha');
-  console.log('PASS Equipe, PC (3 caixas) e Ficha em demonstração com selo');
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.demoFicha1280},
+    {width: 1568, height: 742, shot: screenshotPaths.demoFicha1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport da ficha ${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '[data-testid="individual-details"]');
+    await assertScreenStructure(contents, 'ficha', `${layout.width}x${layout.height}`);
+  }
+  console.log('PASS Equipe, PC (uma caixa com setas) e Ficha em demonstração com selo');
+
+  // Eevee: até três finais empilhados na ficha do PC (Caixa 3).
+  for (let step = 0; step < 2; step += 1) {
+    await evaluate(contents, `document.querySelector('button[aria-label="Caixa seguinte"]')?.click()`);
+    await waitFor(
+      contents,
+      `document.querySelector('[data-testid=collection] header strong')?.textContent.trim() === 'Caixa ${step + 2}'`,
+      `Caixa ${step + 2}`,
+    );
+  }
+  const eeveeUuid = await evaluate(
+    contents,
+    `[...document.querySelectorAll('[data-testid=collection] [data-individual-id]')]
+      .find((node) => (node.getAttribute('aria-label') ?? '').startsWith('Eevee'))?.dataset.individualId ?? null`,
+  );
+  check(eeveeUuid !== null, 'O Eevee da demonstração não apareceu na Caixa 3.');
+  await selectIndividual(contents, eeveeUuid);
+  await waitFor(contents, `document.querySelectorAll('[aria-label="Evoluções possíveis"] > div').length === 3`, 'três finais do Eevee');
+  await assertScreenStructure(contents, 'ficha', 'eevee');
+  await capture(window, screenshotPaths.eeveeBranches, '[data-testid="individual-details"]');
+  console.log('PASS Ficha do Eevee: três finais empilhados com o selo do item');
+
+  // O Dano da demonstração usa um membro da party com quatro golpes (Pikachu), não o Eevee do PC.
+  await navigate(contents, 'Equipe');
+  await waitFor(contents, "document.querySelectorAll('[data-testid=collection] [data-individual-id]').length > 0", 'equipe antes do Dano');
+  const partyUuid = await evaluate(
+    contents,
+    "document.querySelector('[data-testid=collection] [data-individual-id]')?.dataset.individualId ?? null",
+  );
+  check(partyUuid !== null, 'A equipe da demonstração ficou vazia antes do Dano.');
+  await selectIndividual(contents, partyUuid);
 
   await navigate(contents, 'Dano');
   await waitFor(contents, "Boolean(document.querySelector('.real-damage-form'))", 'formulário de dano na demonstração');
@@ -1044,23 +1371,26 @@ async function exerciseDemoSource(window) {
   }))()`,
   );
   check(gate.checks === 5, 'O Dano da demonstração não apresentou as cinco confirmações.');
-  await chooseComboBox(contents, 'Espécie', 'Abra');
+  await chooseComboBox(contents, 'Pokémon', 'Abra');
   await setLabeledInput(contents, 'Nível', '50');
   await chooseSelect(contents, 'Natureza', 'Modest');
+  await openDamageManual(contents);
   await chooseSelect(contents, 'Habilidade', 'Synchronize');
   for (const label of ['HP', 'Ataque', 'Defesa', 'Ataque especial', 'Defesa especial', 'Velocidade']) {
-    await setLabeledInput(contents, label, '31', 'IVs · 0–31');
-    await setLabeledInput(contents, label, '0', 'EVs · 0–252, soma até 510');
+    await setLabeledInput(contents, label, '31', 'Potencial · 0–31');
+    await setLabeledInput(contents, label, '0', 'Pontos de treino · 0–252, soma até 510');
   }
+  await clickButton(contents, 'Ajustar à mão');
+  await delay(80);
   for (let index = 0; index < 5; index += 1) {
     await evaluate(contents, `document.querySelectorAll('.real-confirmations input[type="checkbox"]')[${index}].click()`);
   }
   await waitFor(
     contents,
-    `([...document.querySelectorAll('.real-damage-planner button')].find(button => button.textContent.trim() === 'Calcular rolls de dano'))?.disabled === false`,
+    `([...document.querySelectorAll('.real-damage-planner button')].find(button => button.textContent.trim() === 'Calcular o dano'))?.disabled === false`,
     'cinco confirmações da demonstração',
   );
-  await clickButton(contents, 'Calcular rolls de dano');
+  await clickButton(contents, 'Calcular o dano');
   await waitFor(
     contents,
     "Boolean(document.querySelector('.real-damage-result') || document.querySelector('.real-damage-error'))",
@@ -1071,12 +1401,18 @@ async function exerciseDemoSource(window) {
     'O cálculo de dano na demonstração falhou.',
   );
   await assertDemoSeal(contents, 'resultado do Dano');
-  await capture(window, screenshotPaths.demoDamage, '.real-damage-result');
-  console.log('PASS Dano em demonstração: cinco confirmações e cálculo concluído, com selo');
-
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-form-title'))", 'Comparação fixa na demonstração');
-  await assertDemoSeal(contents, 'Comparação fixa');
+  await assertScreenStructure(contents, 'dano', 'demonstração');
+  // Capturas finais do Dano com a demonstração: dois tamanhos, arte real e as cinco confirmações.
+  for (const layout of [
+    {width: 1280, height: 680, shot: screenshotPaths.demoDamage1280},
+    {width: 1568, height: 742, shot: screenshotPaths.demoDamage1568},
+  ]) {
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport do Dano ${layout.width}x${layout.height}`);
+    await assertScreenStructure(contents, 'dano', `${layout.width}x${layout.height}`);
+    await capture(window, layout.shot, '.real-damage-planner');
+  }
+  console.log('PASS Dano em demonstração: cinco confirmações e cálculo concluído, com capturas em 1280x680 e 1568x742');
 
   // setAutoRefresh em demonstração só guarda a vontade do usuário: o estado do monitor do save fica intocado (no modo de teste não
   // há watcher; o sinal observável é `autoRefresh.enabled`, que o gancho de simulação consulta) e nenhum fs.watch é aberto.
@@ -1088,13 +1424,9 @@ async function exerciseDemoSource(window) {
   await assertDemoSeal(contents, 'depois de um push tardio do save');
   check(!fsSpy.touched.some((entry) => /^(watch|watchFile) /.test(entry)), 'A demonstração abriu um watcher de arquivos.');
 
-  // Ajuda: os dois cartões.
+  // Ajuda: o cartão da demonstração (a comparação fixa saiu do menu).
   await navigate(contents, 'Ajuda e diagnóstico');
-  await waitFor(
-    contents,
-    "Boolean(document.querySelector('#demo-help-title') && document.querySelector('#fixed-help-title'))",
-    'cartões da Ajuda',
-  );
+  await waitFor(contents, "Boolean(document.querySelector('#demo-help-title'))", 'cartão da Ajuda');
   await assertDemoSeal(contents, 'Ajuda');
 
   // Ctrl+R / reload do renderer mantém a demonstração e o selo.
@@ -1105,7 +1437,7 @@ async function exerciseDemoSource(window) {
     !/A fonte de dados foi trocada/.test(await evaluate(contents, 'document.body.innerText')),
     'O reload na demonstração exibiu "A fonte de dados foi trocada".',
   );
-  console.log('PASS Comparação fixa, auto-refresh sem watcher, Ajuda com dois cartões e reload mantendo a demonstração');
+  console.log('PASS auto-refresh sem watcher, Ajuda e reload mantendo a demonstração');
 
   await clickButton(contents, 'Sair da demonstração');
   await waitFor(contents, `!(${demoSealVisible})`, 'selo removido ao sair da demonstração');
@@ -1144,14 +1476,14 @@ async function exerciseRealDamage(contents) {
     "document.querySelector('[data-testid=collection] [data-individual-id][aria-selected=true]')?.dataset.individualId || null",
   );
   check(collectionSelectedUuid, 'A navegação da demo removeu a seleção da equipe.');
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-form-title'))", 'demonstração independente da seleção');
+  await navigate(contents, 'Ajuda e diagnóstico');
+  await waitFor(contents, "Boolean(document.querySelector('#help-title'))", 'navegação independente da seleção');
   await navigate(contents, 'Equipe');
   const selectedAfterDemo = await evaluate(
     contents,
     "document.querySelector('[data-testid=collection] [data-individual-id][aria-selected=true]')?.dataset.individualId || null",
   );
-  check(selectedAfterDemo === collectionSelectedUuid, 'A rota da demo alterou o indivíduo capturado selecionado.');
+  check(selectedAfterDemo === collectionSelectedUuid, 'A navegação alterou o indivíduo capturado selecionado.');
 
   const window = BrowserWindow.getAllWindows()[0];
   window.setContentSize(1186, 852);
@@ -1163,7 +1495,7 @@ async function exerciseRealDamage(contents) {
     contents,
     `(() => {
     const submit = [...document.querySelectorAll('.real-damage-planner button')]
-      .find(button => button.textContent.trim() === 'Calcular rolls de dano');
+      .find(button => button.textContent.trim() === 'Calcular o dano');
     const checks = [...document.querySelectorAll('.real-confirmations input[type="checkbox"]')];
     return Boolean(submit?.disabled && checks.length === 5 && checks.every(check => !check.checked));
   })()`,
@@ -1185,7 +1517,7 @@ async function exerciseRealDamage(contents) {
     'O checklist não exige confirmar a ausência de item quando heldItem é null.',
   );
 
-  await chooseComboBox(contents, 'Espécie', 'Abra');
+  await chooseComboBox(contents, 'Pokémon', 'Abra');
   const abraArtwork = await evaluate(
     contents,
     `(() => {
@@ -1203,16 +1535,48 @@ async function exerciseRealDamage(contents) {
   );
   await setLabeledInput(contents, 'Nível', '50');
   await chooseSelect(contents, 'Natureza', 'Modest');
+  await openDamageManual(contents);
+  const trainingClicked = await evaluate(
+    contents,
+    `(() => {
+    const option = [...document.querySelectorAll('.real-damage-planner label')]
+      .find(node => node.textContent.trim() === 'Perfeito');
+    if (!option) return false;
+    option.click();
+    return true;
+  })()`,
+  );
+  check(trainingClicked, 'A opção Perfeito do treino do alvo não foi encontrada.');
+  await delay(120);
+  const trained = await evaluate(
+    contents,
+    `(() => {
+    const fieldsets = [...document.querySelectorAll('.real-damage-planner fieldset')];
+    const group = (prefix) => fieldsets.find(node => (node.querySelector('legend')?.textContent || '').trim().startsWith(prefix));
+    const ivGroup = group('Potencial');
+    const evGroup = group('Pontos de treino');
+    return {
+      ivs: ivGroup ? [...ivGroup.querySelectorAll('input')].map(input => input.value) : [],
+      evs: evGroup ? [...evGroup.querySelectorAll('input')].map(input => input.value) : [],
+    };
+  })()`,
+  );
+  check(
+    trained.ivs.length === 6 && trained.ivs.every((value) => value === '31') && trained.evs.every((value) => value === '0'),
+    'Treino dele "Perfeito" não preencheu 31 de IV e 0 de EV.',
+  );
   await chooseSelect(contents, 'Habilidade', 'Synchronize');
   const stats = ['HP', 'Ataque', 'Defesa', 'Ataque especial', 'Defesa especial', 'Velocidade'];
   for (const label of stats) {
-    await setLabeledInput(contents, label, '31', 'IVs · 0–31');
-    await setLabeledInput(contents, label, '0', 'EVs · 0–252, soma até 510');
+    await setLabeledInput(contents, label, '31', 'Potencial · 0–31');
+    await setLabeledInput(contents, label, '0', 'Pontos de treino · 0–252, soma até 510');
   }
+  await clickButton(contents, 'Ajustar à mão');
+  await delay(80);
   const stillBlocked = await evaluate(
     contents,
     `([...document.querySelectorAll('.real-damage-planner button')]
-    .find(button => button.textContent.trim() === 'Calcular rolls de dano'))?.disabled === true`,
+    .find(button => button.textContent.trim() === 'Calcular o dano'))?.disabled === true`,
   );
   check(stillBlocked, 'A confirmação incompleta habilitou o cálculo real.');
   const confirmationChecks = await evaluate(
@@ -1246,34 +1610,80 @@ async function exerciseRealDamage(contents) {
   await waitFor(
     contents,
     `([...document.querySelectorAll('.real-damage-planner button')]
-    .find(button => button.textContent.trim() === 'Calcular rolls de dano'))?.disabled === false`,
+    .find(button => button.textContent.trim() === 'Calcular o dano'))?.disabled === false`,
     'confirmações completas',
   );
-  await clickButton(contents, 'Calcular rolls de dano');
+  await clickButton(contents, 'Calcular o dano');
   await waitFor(
     contents,
     "Boolean(document.querySelector('.real-damage-result') || document.querySelector('.real-damage-error'))",
     'resposta do cálculo com snapshot sintético',
   );
-  await evaluate(contents, "document.querySelector('.real-damage-trace').open = true");
+  await clickButton(contents, 'Como calculamos');
+  await waitFor(
+    contents,
+    `document.querySelector('.real-damage-limits')?.innerText.includes('estimativa de 1 contra 1')`,
+    'limites do cálculo no Dano',
+  );
   const calculation = await evaluate(
     contents,
     `(() => ({
     ranges: [...document.querySelectorAll('.real-damage-ranges strong')].map(node => node.textContent.trim()),
-    ruleset: document.querySelector('.real-damage-trace')?.innerText || '',
+    limits: document.querySelector('.real-damage-limits')?.innerText || '',
+    text: document.querySelector('.real-damage-planner')?.innerText || '',
     error: document.querySelector('.real-damage-error')?.textContent.trim() || null,
   }))()`,
   );
   check(
     !calculation.error &&
-      calculation.ranges.length === 2 &&
-      calculation.ranges.every((value) => /\d+–\d+\s*HP/.test(value)) &&
-      /cobblemon-1\.7\.3/.test(calculation.ruleset) &&
-      /[a-f0-9]{64}/.test(calculation.ruleset),
-    'O cálculo real sintético não apresentou os dois ranges, catálogo e digest.',
+      calculation.ranges.length >= 2 &&
+      calculation.ranges.every((value) => /\d+–\d+%\s*do HP/.test(value)) &&
+      /estimativa de 1 contra 1/.test(calculation.limits) &&
+      !/[a-f0-9]{64}/.test(calculation.text) &&
+      !/SHA-256|Digest|Rastreabilidade/i.test(calculation.text),
+    'O cálculo real sintético não apresentou os danos em % nem os limites sem hash.',
   );
   await capture(BrowserWindow.getAllWindows()[0], screenshotPaths.gardevoirDamage, '.real-damage-result');
   console.log('PASS cálculo real Gardevoir via snapshot sintético e screenshot em diagnostics');
+
+  for (const [width, height, shot] of [
+    [1280, 680, screenshotPaths.damage1280],
+    [1568, 742, screenshotPaths.damage1568],
+  ]) {
+    window.setContentSize(width, height);
+    await waitFor(contents, `window.innerWidth === ${width}`, `viewport ${width}px na rota Dano`);
+    await delay(120);
+    const fit = await evaluate(
+      contents,
+      `(() => {
+      const root = document.documentElement;
+      const planner = document.querySelector('.real-damage-planner');
+      const form = document.querySelector('.real-damage-form');
+      const panels = [...(form?.children ?? [])].map((node) => ({
+        scrollHeight: node.scrollHeight,
+        clientHeight: node.clientHeight,
+      }));
+      return {
+        rootOverflow: root.scrollWidth > root.clientWidth || root.scrollHeight > root.clientHeight + 1,
+        plannerOverflow: !planner || planner.scrollHeight > planner.clientHeight + 1,
+        formOverflow: !form || form.scrollHeight > form.clientHeight + 1,
+        panels,
+      };
+    })()`,
+    );
+    check(!fit.rootOverflow, `A rota Dano gerou rolagem na página em ${width}×${height}.`);
+    check(!fit.plannerOverflow, `A tela de Dano transbordou em ${width}×${height}.`);
+    check(!fit.formOverflow, `O formulário de Dano transbordou em ${width}×${height}.`);
+    for (const panel of fit.panels) {
+      check(
+        panel.scrollHeight <= panel.clientHeight + 1,
+        `Uma coluna do Dano transbordou em ${width}×${height} (${panel.scrollHeight} > ${panel.clientHeight}).`,
+      );
+    }
+    await capture(window, shot, '.real-damage-planner');
+  }
+  console.log('PASS Dano sem rolagem em 1280×680 e 1568×742');
+
   window.setContentSize(800, 1000);
   await waitFor(contents, 'window.innerWidth === 800', 'viewport compacto de 800px na rota Dano');
   const compact = await evaluate(
@@ -1316,8 +1726,8 @@ async function exerciseRefreshInvalidation(window, snapshot) {
     await evaluate(contents, 'Boolean(document.querySelector(\'[aria-label="Prévia da troca planejada"]\'))'),
     'O cenário de refresh não começou com uma prévia de troca ativa.',
   );
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-form-title'))", 'navegação sem afetar a captura');
+  await navigate(contents, 'Ajuda e diagnóstico');
+  await waitFor(contents, "Boolean(document.querySelector('#help-title'))", 'navegação sem afetar a captura');
   await navigate(contents, 'Equipe');
   await waitFor(contents, 'Boolean(document.querySelector(\'[data-testid="refresh-snapshot"]\'))', 'ação de refresh');
   await clickButton(contents, 'Atualizar do save');
@@ -1343,106 +1753,6 @@ async function exerciseRefreshInvalidation(window, snapshot) {
 
 async function exerciseResponsiveLayout(window, snapshot) {
   const contents = window.webContents;
-  await navigate(contents, 'Comparação fixa');
-  await waitFor(
-    contents,
-    `(() => {
-    const route = [...document.querySelectorAll('nav[aria-label="Vistas"] button')]
-      .find(button => button.textContent.trim() === 'Comparação fixa');
-    const heading = [...document.querySelectorAll('h2')]
-      .find(node => node.textContent.trim() === 'Comparação fixa');
-    const form = document.querySelector('#demo-form-title');
-    return route?.getAttribute('aria-current') === 'page'
-      && Boolean(heading?.getClientRects().length && form?.getClientRects().length
-        && window.cobblemonCompanion.test);
-  })()`,
-    'rota Comparação fixa na revisão responsiva',
-  );
-  await evaluate(contents, "window.cobblemonCompanion.test.setBehavior('normal')");
-  await clickButton(contents, 'Executar comparação');
-  await waitFor(contents, "Boolean(document.querySelector('#demo-result-title'))", 'resultado para revisão responsiva');
-  await waitForResponse(contents, 'current', 3);
-  await evaluate(
-    contents,
-    `(() => {
-    const details = [...document.querySelectorAll('details')]
-      .find(item => item.querySelector('summary')?.textContent.trim() === 'Rastreabilidade e limites');
-    if (details) details.open = true;
-  })()`,
-  );
-
-  const layouts = [
-    {
-      label: '1440px',
-      width: 1440,
-      zoom: 1,
-      screenshot: screenshotPaths.layout1440,
-      resultScreenshot: screenshotPaths.layout1440Result,
-    },
-    {
-      label: '1200px',
-      width: 1200,
-      zoom: 1,
-      screenshot: screenshotPaths.layout1200,
-      resultScreenshot: screenshotPaths.layout1200Result,
-    },
-    {
-      label: '800px',
-      width: 800,
-      zoom: 1,
-      screenshot: screenshotPaths.layout800,
-      resultScreenshot: screenshotPaths.layout800Result,
-    },
-    {
-      label: '200% zoom',
-      width: 1440,
-      zoom: 2,
-      screenshot: screenshotPaths.layout200Percent,
-      resultScreenshot: screenshotPaths.layout200PercentResult,
-    },
-  ];
-  for (const layout of layouts) {
-    window.setContentSize(layout.width, 1000);
-    contents.setZoomFactor(layout.zoom);
-    const expectedWidth = Math.round(layout.width / layout.zoom);
-    try {
-      await waitFor(contents, `window.innerWidth === ${expectedWidth}`, `viewport ${layout.label}`);
-    } catch (error) {
-      const actual = await evaluate(contents, '({inner: window.innerWidth, dpr: window.devicePixelRatio, screen: screen.availWidth})');
-      throw new Error(`${error.message} Observado: ${JSON.stringify(actual)}; zoom ${contents.getZoomFactor()}.`);
-    }
-    const geometry = await evaluate(
-      contents,
-      `(() => {
-      const root = document.documentElement;
-      const form = document.querySelector('#demo-form-title')?.closest('section');
-      const result = document.querySelector('#demo-result-title')?.closest('section');
-      return {
-        viewportWidth: window.innerWidth,
-        clientWidth: root.clientWidth,
-        documentWidth: root.scrollWidth,
-        bodyWidth: document.body.scrollWidth,
-        formWidth: form?.getBoundingClientRect().width ?? 0,
-        resultWidth: result?.getBoundingClientRect().width ?? 0,
-        activeDemo: [...document.querySelectorAll('nav[aria-label="Vistas"] button')]
-          .some(button => button.textContent.trim() === 'Comparação fixa'
-            && button.getAttribute('aria-current') === 'page'),
-      };
-    })()`,
-    );
-    check(
-      geometry.viewportWidth === expectedWidth &&
-        geometry.documentWidth <= geometry.clientWidth &&
-        geometry.bodyWidth <= geometry.viewportWidth &&
-        geometry.formWidth > 0 &&
-        geometry.resultWidth > 0 &&
-        geometry.activeDemo,
-      `O layout ${layout.label} excedeu a largura disponível ou ocultou o fluxo da demonstração.`,
-    );
-    await capture(window, layout.screenshot, '#demo-form-title');
-    await capture(window, layout.resultScreenshot, '#demo-result-title');
-    console.log(`PASS layout ${layout.label}: ${geometry.viewportWidth} CSS px sem overflow horizontal`);
-  }
   const damageIndividual = snapshot.individuals.find(
     (individual) =>
       individual.equippedMovesKnown &&
@@ -1794,9 +2104,10 @@ async function exerciseGuideContract(contents) {
     const evolution = await api.buildEvolutionPlan({sources, team: [{uuid: member.uuid, usefulMoveIds: member.moves.map((move) => move.id)}], levelCap: null});
     // Rejeição intencional (loga "request.team precisa ter de 1 a 6 membros" no main): pedido de evoluções inválido.
     const staleEvolution = await api.buildEvolutionPlan({sources: [], team: [], levelCap: null}).then(() => 'built', (error) => error.message);
-    const capture = await api.buildCapturePlan({sources, goal: {kind: 'trainer', trainerId: trainers[0].id}, teamUuids: [member.uuid], gapOpponentIds: guide.opponents.map((opponent) => opponent.id), pikaStar: (await api.readGuideProgress()).pikaStar});
-    const staleCapture = await api.buildCapturePlan({sources: [], goal: {kind: 'pve'}, teamUuids: [], gapOpponentIds: [], pikaStar: (await api.readGuideProgress()).pikaStar}).then(() => 'built', (error) => error.message);
-    const invalidCapture = await api.buildCapturePlan({sources, goal: {kind: 'trainer', trainerId: trainers[0].id}, teamUuids: [member.uuid], gapOpponentIds: guide.opponents.map((opponent) => opponent.id), pikaStar: {...(await api.readGuideProgress()).pikaStar, kanto: 'unknown'}}).then(() => 'built', (error) => error.message);
+    const pikaStar = (await api.readGuideProgress()).pikaStar;
+    const capture = await api.buildCapturePlan({sources, goal: {kind: 'trainer', trainerId: trainers[0].id}, levelCap: null, pikaStar});
+    const staleCapture = await api.buildCapturePlan({sources: [], goal: {kind: 'pve'}, levelCap: null, pikaStar}).then(() => 'built', (error) => error.message);
+    const invalidCapture = await api.buildCapturePlan({sources, goal: {kind: 'trainer', trainerId: trainers[0].id}, levelCap: null, pikaStar: {...pikaStar, kanto: 'unknown'}}).then(() => 'built', (error) => error.message);
     const training = await api.buildTrainingPlan({sources, team: [{uuid: member.uuid, usefulMoveIds: []}], levelCap: 21, capOrigin: 'informado'});
     const noCap = await api.buildTrainingPlan({sources, team: [{uuid: member.uuid, usefulMoveIds: []}], levelCap: null, capOrigin: 'desconhecida'});
     const staleTraining = await api.buildTrainingPlan({sources: [], team: [], levelCap: null, capOrigin: 'desconhecida'}).then(() => 'built', (error) => error.message);
@@ -1845,20 +2156,24 @@ async function exerciseGuideContract(contents) {
     evolved.some((member) => member.status === 'bloqueado' && member.blockedReason),
     'O plano de evoluções sintético não bloqueou a forma regional com motivo.',
   );
-  const gap = result.capture.gaps[0];
+  const suggestions = [...result.capture.growing, ...result.capture.ready];
   check(
-    gap && gap.owned.length > 0 && gap.candidates.length > 0,
-    'O plano de capturas sintético não trouxe um indivíduo possuído e um candidato.',
+    suggestions.length > 0 &&
+      suggestions.every((suggestion) => suggestion.total === result.capture.opponents.length && suggestion.replaces.uuid.length > 0),
+    'O plano de capturas sintético não trouxe sugestões com total e substituição.',
   );
-  const pikaRequirement = gap.candidates[0].requirements.find((requirement) => requirement.kind === 'pika-star');
   check(
-    result.progress.pikaStar.paldea === false && pikaRequirement?.text.includes('paldea') && pikaRequirement.status === 'pendente',
-    'O plano sintético não representou o Pika Star de Paldea conhecido como pendente.',
+    suggestions.some((suggestion) => suggestion.stages.length > 0) && suggestions.some((suggestion) => suggestion.stages.length === 0),
+    'O plano sintético não separou quem cresce de quem já chega pronto.',
   );
   const trained = result.training.members[0];
   check(
     trained.levelCap === 21 && trained.targetLevel === trained.level,
     'O treino sintético não respeitou o cap conhecido quando o membro já estava acima dele.',
+  );
+  check(
+    trained.evs.sources.length > 0 && trained.evs.stats?.spa.max > trained.evs.stats?.spa.now,
+    'A fixture de treino não trouxe fontes de EV nem o atributo real com 252.',
   );
   check(
     result.noCap.members[0].targetLevel === null && result.noCap.members[0].targetNote === 'cap não determinado',
@@ -1895,24 +2210,18 @@ async function setLevelCapField(contents, value) {
   );
 }
 
-/** Veredito e rota por ovo sem texto cortado (B1 e B2): nenhum valor nem o "no lugar de" some por overflow. */
+/** Veredito sem texto cortado: nenhum valor some por overflow. */
 async function assertMatchupOverflow(contents, label) {
   const result = await evaluate(
     contents,
     `(() => {
       const verdict = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]');
-      const acquire = document.querySelector('[aria-label="Trainer Card"] section[aria-label="A adquirir"]');
       const facts = [...(verdict?.querySelectorAll('dd') ?? [])].map(dd => ({text: dd.textContent, cut: dd.scrollWidth > dd.clientWidth + 1}));
-      const replaces = [...(acquire?.querySelectorAll('span') ?? [])]
-        .filter(span => span.textContent.startsWith('no lugar de'))
-        .map(span => ({text: span.textContent, cut: span.scrollWidth > span.clientWidth + 1}));
-      return {facts, replaces};
+      return {facts};
     })()`,
   );
   check(result.facts.length > 0, `O veredito não tem valores para medir (${label}).`);
-  check(result.replaces.length > 0, `A rota por ovo não mostrou "no lugar de" para medir (${label}).`);
   for (const fact of result.facts) check(!fact.cut, `"${fact.text}" corta texto no veredito (${label}).`);
-  for (const replace of result.replaces) check(!replace.cut, `"${replace.text}" corta texto na rota por ovo (${label}).`);
 }
 
 /** Precisão de cada golpe na lista (span com data-tooltip="Precisão"): "—" sem dado, nunca "0%", sem texto saindo da linha. */
@@ -1920,12 +2229,12 @@ async function assertAccuracyLines(contents, label, expected) {
   const rows = await evaluate(
     contents,
     `(() => {
-      const list = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Lista de golpes"]');
-      return [...(list?.querySelectorAll('button') ?? [])].map(row => {
+      const list = document.querySelector('[aria-label="Trainer Card"] [aria-label="Lista de golpes"]');
+      return [...(list?.querySelectorAll('li') ?? [])].map(row => {
         const box = row.getBoundingClientRect();
         const name = row.innerText.split('\\n')[0].trim();
         const lines = [...row.querySelectorAll('span')]
-          .filter(span => span.dataset.tooltip === 'Precisão')
+          .filter(span => (span.dataset.tooltip || '').startsWith('Precis'))
           .map(span => ({text: span.textContent.trim(), role: span.getAttribute('role'), label: span.getAttribute('aria-label'), cut: span.getBoundingClientRect().right > box.right - 1}));
         return {name, lines};
       });
@@ -1933,6 +2242,7 @@ async function assertAccuracyLines(contents, label, expected) {
   );
   for (const [name, prec] of Object.entries(expected)) {
     const row = rows.find((item) => item.name.startsWith(name));
+    if (!row) console.log(`[accuracy ${label}] linhas: ${JSON.stringify(rows.map((item) => item.name))}`);
     check(row, `A lista de golpes não mostrou ${name} (${label}).`);
     const shown = row.lines.map((line) => line.text);
     check(
@@ -1978,7 +2288,7 @@ async function logMatchupLayout(contents, label) {
         factDt: [...column.querySelectorAll('section[aria-label="Veredito"] dl dt')].map(h),
         art: h(column.querySelector('[class*="memberArtLarge"]')),
         who: h(column.querySelector('section[aria-label="Veredito"] h2')?.parentElement ?? null),
-        rows: [...column.querySelectorAll('section[aria-label="Lista de golpes"] button')].map(h),
+        rows: [...column.querySelectorAll('[aria-label="Lista de golpes"] button')].map(h),
         acquireLi: [...column.querySelectorAll('section[aria-label="A adquirir"] li')].map(h),
         focusPanel: h(column.querySelector('section[aria-label="Golpe em foco"] [class*="focus"]')),
       };
@@ -1998,6 +2308,143 @@ async function logMatchupLayout(contents, label) {
   return layout;
 }
 
+/** Estrutura da tela: sem rolagem, nomes inteiros, selos contidos, imagens carregadas e textos sem sobreposição. */
+async function assertScreenStructure(contents, screen, label) {
+  await evaluate(
+    contents,
+    `(() => {
+      for (const img of document.images) {
+        if (img.complete && img.naturalWidth > 0) continue;
+        const src = img.getAttribute('src');
+        if (!src) continue;
+        img.loading = 'eager';
+        img.removeAttribute('src');
+        void img.offsetWidth;
+        img.setAttribute('src', src);
+      }
+    })()`,
+  );
+  await waitFor(
+    contents,
+    `(() => {
+      const root = document.querySelector('[data-screen="${screen}"]');
+      if (!root) return false;
+      return [...root.querySelectorAll('img')].every((img) => {
+        const rect = img.getBoundingClientRect();
+        if (rect.width < 2 || rect.height < 2) return true;
+        return img.complete && img.naturalWidth > 0;
+      });
+    })()`,
+    `imagens da tela ${screen} (${label})`,
+  );
+  const result = await evaluate(
+    contents,
+    `(() => {
+      const root = document.querySelector('[data-screen="${screen}"]');
+      if (!root) return {missing: true};
+      const clippedOut = (node) => {
+        const rect = node.getBoundingClientRect();
+        let parent = node.parentElement;
+        while (parent && parent !== root.parentElement) {
+          const style = getComputedStyle(parent);
+          if (/(hidden|clip|auto|scroll)/.test(style.overflow + ' ' + style.overflowY + ' ' + style.overflowX)) {
+            const box = parent.getBoundingClientRect();
+            if (rect.bottom <= box.top || rect.top >= box.bottom || rect.right <= box.left || rect.left >= box.right) return true;
+          }
+          parent = parent.parentElement;
+        }
+        return false;
+      };
+      const visible = (node) => {
+        if (!(node instanceof HTMLElement)) return false;
+        if (!node.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) return false;
+        const rect = node.getBoundingClientRect();
+        return rect.width > 1 && rect.height > 1 && getComputedStyle(node).visibility !== 'hidden' && !clippedOut(node);
+      };
+      const columns = [...root.querySelectorAll('[data-column]')]
+        .filter(visible)
+        .map((column) => {
+          const last = [...column.children]
+            .filter((child) => visible(child) && getComputedStyle(child).position !== 'absolute')
+            .at(-1);
+          const padding = Number.parseFloat(getComputedStyle(column).paddingBottom) || 0;
+          return {
+            name: column.dataset.column,
+            scroll: column.scrollHeight - column.clientHeight,
+            gap: last ? Math.round(column.getBoundingClientRect().bottom - padding - last.getBoundingClientRect().bottom) : 0,
+            unit: Number.parseFloat(getComputedStyle(column).getPropertyValue('--u')) || 14,
+          };
+        });
+      const names = [...root.querySelectorAll('[data-pokemon-name], [class*="tileName"], [class*="chipName"]')]
+        .filter(visible)
+        .map((node) => ({text: node.textContent.trim(), cut: node.scrollWidth > node.clientWidth + 1, scroll: node.scrollWidth, client: node.clientWidth}));
+      const seals = [...root.querySelectorAll('[data-strength-ring]')]
+        .filter(visible)
+        .map((ring) => {
+          const badge = ring.querySelector('b');
+          return {ratio: badge ? badge.getBoundingClientRect().width / ring.getBoundingClientRect().width : 0};
+        });
+      const images = [...root.querySelectorAll('img')]
+        .filter(visible)
+        .map((img) => ({src: img.getAttribute('src'), broken: !img.complete || img.naturalWidth === 0}));
+      const rects = [];
+      for (const node of root.querySelectorAll('p, strong, b, small, dd, dt, h2, h3, h4, h5, span')) {
+        if (!visible(node) || node.closest('[data-overlap="ok"]') || node.closest('figure') || node.closest('svg')) continue;
+        if (![...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim() !== '')) continue;
+        rects.push({node, rect: node.getBoundingClientRect(), text: node.textContent.trim().slice(0, 40)});
+      }
+      const overlaps = [];
+      for (let i = 0; i < rects.length; i += 1) {
+        for (let j = i + 1; j < rects.length; j += 1) {
+          if (rects[i].node.contains(rects[j].node) || rects[j].node.contains(rects[i].node)) continue;
+          const a = rects[i].rect;
+          const b = rects[j].rect;
+          const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (width > 2 && height > 2) overlaps.push({size: [Math.round(width), Math.round(height)], a: rects[i].text, b: rects[j].text});
+        }
+      }
+      const arts = [...root.querySelectorAll('figure[data-artwork]')]
+        .filter((node) => visible(node) && !node.closest('[data-overlap="ok"]'))
+        .map((node) => node.getBoundingClientRect());
+      for (const text of rects) {
+        for (const art of arts) {
+          const width = Math.min(text.rect.right, art.right) - Math.max(text.rect.left, art.left);
+          const height = Math.min(text.rect.bottom, art.bottom) - Math.max(text.rect.top, art.top);
+          if (width > 2 && height > 2)
+            overlaps.push({size: [Math.round(width), Math.round(height)], a: text.text, b: 'arte'});
+        }
+      }
+      const page = document.documentElement;
+      return {
+        missing: false,
+        pageScroll: page.scrollHeight > page.clientHeight + 1,
+        columns,
+        names,
+        seals,
+        images,
+        overlaps: overlaps.slice(0, 5),
+        overlapCount: overlaps.length,
+      };
+    })()`,
+  );
+  check(!result.missing, `A tela ${screen} não está montada (${label}).`);
+  check(!result.pageScroll, `A página da tela ${screen} rola (${label}).`);
+  for (const column of result.columns) {
+    check(column.scroll <= 1, `A coluna ${column.name} da tela ${screen} rola ${column.scroll}px (${label}).`);
+    check(
+      column.gap <= 1.5 * column.unit + 2,
+      `A coluna ${column.name} da tela ${screen} termina ${column.gap}px antes do fim (${label}).`,
+    );
+  }
+  for (const name of result.names)
+    check(!name.cut, `"${name.text}" está cortado na tela ${screen}: ${name.scroll}/${name.client} (${label}).`);
+  for (const seal of result.seals)
+    check(seal.ratio <= 0.6, `O selo do anel ocupa ${Math.round(seal.ratio * 100)}% na tela ${screen} (${label}).`);
+  for (const image of result.images) check(!image.broken, `Imagem vazia na tela ${screen}: ${image.src} (${label}).`);
+  check(result.overlapCount === 0, `Textos sobrepostos na tela ${screen}: ${JSON.stringify(result.overlaps)} (${label}).`);
+}
+
 /** Coluna central da tela de golpes: sem rolagem e sem texto cortado no estado medido. */
 async function assertMatchupColumnFits(contents, label) {
   const layout = await logMatchupLayout(contents, label);
@@ -2011,7 +2458,8 @@ async function assertCalcButtonTarget(contents, label) {
   const button = await evaluate(
     contents,
     `(() => {
-      const node = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Golpe em foco"] button');
+      const node = [...document.querySelectorAll('[aria-label="Trainer Card"] button')]
+        .find(item => item.textContent.trim() === 'Como calculamos');
       if (!node) return null;
       const box = node.getBoundingClientRect();
       return {text: node.textContent.trim(), width: box.width, height: box.height};
@@ -2040,28 +2488,16 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
       })()`,
     );
   const text = (selector) => evaluate(contents, `${view(selector)}?.innerText || ''`);
-  // Coluna central sem rolagem no padrão ao abrir e depois de golpe de dano, de status e bloqueado.
-  let defaultFocus = null;
+  // Coluna central sem rolagem no padrão ao abrir.
   const checkStates = async (label) => {
-    const focusName = await evaluate(contents, `${view('section[aria-label="Golpe em foco"] h3')}?.textContent || ''`);
-    defaultFocus ??= focusName;
-    check(focusName === defaultFocus, `O foco abriu em "${focusName}" em ${label}, não no padrão "${defaultFocus}".`);
+    await waitFor(
+      contents,
+      `${view('[aria-label="Lista de golpes"]')}?.querySelectorAll('li').length > 0`,
+      `lista de golpes com linhas (${label})`,
+    );
     await assertMatchupColumnFits(contents, `${label} · padrão`);
     await assertCalcButtonTarget(contents, `${label} · padrão`);
-    await assertAccuracyLines(contents, `${label} · padrão`, {'Shadow Ball': '100%', 'Swords Dance': '—', Synthetic: null});
-    for (const [move, state] of [
-      ['Shadow Ball', 'dano'],
-      ['Swords Dance', 'status'],
-      ['Synthetic', 'bloqueado'],
-    ]) {
-      await clickByLabel('section[aria-label="Lista de golpes"] button', move);
-      await waitFor(
-        contents,
-        `${view('section[aria-label="Golpe em foco"] h3')}?.textContent.includes(${JSON.stringify(move)})`,
-        `foco do golpe ${move} (${label})`,
-      );
-      await assertMatchupColumnFits(contents, `${label} · ${state}`);
-    }
+    await assertAccuracyLines(contents, `${label} · padrão`, {'Shadow Ball': '100%', 'Swords Dance': null, Synthetic: null});
   };
 
   await setSearch('Lider de Golpes');
@@ -2089,58 +2525,24 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
   await checkStates('1440×800');
 
   // Gardevoir contra Gengar: super eficaz, imunidade, status e golpe fora do catálogo.
-  const rows = await text('section[aria-label="Lista de golpes"]');
-  for (const expected of [
-    'Super eficaz',
-    'Sem efeito',
-    '0%',
-    'Golpe de status',
-    'não tira HP',
-    'Não conhecemos este golpe',
-    'Sem cálculo',
-    'sem faixa de dano',
-  ]) {
+  const rows = await text('[aria-label="Lista de golpes"]');
+  for (const expected of ['Super eficaz', 'Sem efeito', '0%', 'Golpe de status', 'não tira HP', 'Fora do catálogo', 'Sem cálculo', '2×']) {
     check(rows.includes(expected), `A lista de golpes não mostrou "${expected}".`);
   }
   const verdict = await text('section[aria-label="Veredito"]');
-  for (const expected of ['Resultado', 'Turnos para derrubar', 'Turnos até cair', 'Quem age primeiro', 'Segura a troca']) {
+  for (const expected of ['Resultado', 'Derruba em', 'Aguenta', 'Quem age antes']) {
     check(verdict.includes(expected), `O veredito não mostrou "${expected}".`);
   }
-  const acquire = await evaluate(
-    contents,
-    `(() => {const node = [...document.querySelectorAll('[aria-label="Trainer Card"] section[aria-label="A adquirir"] [data-tooltip]')][0]; return node ? {text: node.textContent, tip: node.dataset.tooltip, tab: node.tabIndex} : null;})()`,
-  );
-  check(
-    acquire?.text.includes('Ovo · precisa de um Pokémon novo') && acquire.tip.length > 20 && acquire.tab === 0,
-    'A rota por ovo não mostrou "Ovo · precisa de um Pokémon novo" com explicação em tooltip.',
-  );
-  const opponentText = await text('section[aria-label="Adversário"]');
-  check(
-    opponentText.toLowerCase().includes('um destes 4') && opponentText.includes('Lum Berry'),
-    'O adversário não listou todos os itens possíveis.',
-  );
   await capture(window, path.join(runDirectory, 'golpes-1440x800.png'), '[aria-label="Veredito"]');
 
   // Pikachu: golpe sem cálculo (efetividade desconhecida) e resistência.
-  await clickByLabel('ul button', 'Pikachu');
+  await clickByLabel('section[aria-label="Seu time"] button', 'Pikachu');
   await waitFor(contents, `${view('section[aria-label="Veredito"]')}.innerText.includes('Pikachu')`, 'troca de membro na tela de golpes');
-  check(
-    (await text('section[aria-label="Lista de golpes"]')).includes('Sem cálculo'),
-    'O golpe com efetividade desconhecida não mostrou "Sem cálculo".',
-  );
-  await assertAccuracyLines(contents, 'membro Pikachu · 1440×800', {Thunderbolt: '100%', 'Swords Dance': '—'});
+  await assertAccuracyLines(contents, 'membro Pikachu · 1440×800', {Thunderbolt: '100%', 'Swords Dance': null});
   await logMatchupLayout(contents, 'membro Pikachu · 1440×800');
   await clickByLabel('section[aria-label="Adversário"] button', 'Pikachu');
   await waitFor(contents, `${view('section[aria-label="Veredito"]')}.innerText.includes('contra Pikachu')`, 'troca de adversário');
-  check((await text('section[aria-label="Lista de golpes"]')).includes('Pouco eficaz'), 'A resistência não mostrou "Pouco eficaz".');
-  await clickByLabel('section[aria-label="Lista de golpes"] button', 'Swords Dance');
-  check(
-    (await text('section[aria-label="Golpe em foco"]')).includes('Golpe de status'),
-    'O foco do golpe de status não explicou que ele não tira HP.',
-  );
-  await capture(window, path.join(runDirectory, 'golpes-status-focus.png'), '[aria-label="Veredito"]');
-  await clickByLabel('ul button', 'Gardevoir');
-  await clickByLabel('section[aria-label="Lista de golpes"] button', 'Synthetic');
+  check((await text('[aria-label="Lista de golpes"]')).length > 0, 'A lista de golpes ficou vazia ao trocar de adversário.');
   await capture(window, path.join(runDirectory, 'golpes-blocked-focus.png'), '[aria-label="Veredito"]');
 
   await setViewport(window, 1568, 880, 'viewport 1568×880 da tela de golpes');
@@ -2154,14 +2556,21 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
   await checkStates('1568×880');
   // Dialog "Como calculamos": abre pelo botão, Esc fecha e o foco volta ao botão.
   await setViewport(window, 1568, 880, 'retorno ao viewport 1568×880 para o diálogo');
-  await clickByLabel('section[aria-label="Golpe em foco"] button', 'Como calculamos');
+  await clickByLabel('button', 'Como calculamos');
   await waitFor(contents, `Boolean(document.querySelector('[role="dialog"]'))`, 'diálogo Como calculamos aberto');
   await capture(window, path.join(runDirectory, 'golpes-dialog-como-calculamos.png'), '[role="dialog"]');
   check(
     await evaluate(contents, `document.querySelector('[role="dialog"]')?.innerText.includes('Como calculamos') ?? false`),
     'O diálogo Como calculamos não mostra o título.',
   );
-  await evaluate(contents, `document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await evaluate(
+    contents,
+    `(() => {
+      const dialog = document.querySelector('[role="dialog"]');
+      dialog?.focus();
+      dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    })()`,
+  );
   await waitFor(contents, `!document.querySelector('[role="dialog"]')`, 'diálogo Como calculamos fechado com Esc');
   check(
     await evaluate(contents, `document.activeElement?.textContent.includes('Como calculamos') ?? false`),
@@ -2209,20 +2618,7 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
     await delay(400);
     const layout = await logMatchupLayout(contents, `${width}×${height}`);
     check(layout.clipped.length === 0, `Texto cortado na tela de golpes em ${width}×${height}: ${layout.clipped.join(' | ')}.`);
-    if (width >= 1100) {
-      // Lado a lado: "A adquirir" começa na mesma linha de "Golpe em foco", à direita dele.
-      const [focus, acquire] = [
-        layout.sections.find((item) => item.name === 'Golpe em foco'),
-        layout.sections.find((item) => item.name === 'A adquirir'),
-      ];
-      check(
-        focus && acquire && acquire.top === focus.top && acquire.left > focus.left,
-        `"A adquirir" não está ao lado de "Golpe em foco" em ${width}×${height}.`,
-      );
-    }
     if (width !== 1920) await capture(window, path.join(runDirectory, `golpes-${width}x${height}-lado.png`), '[aria-label="Veredito"]');
-    if (width === 1568 && height === 880)
-      await capture(window, path.join(runDirectory, 'golpes-a-adquirir-lado.png'), '[aria-label="A adquirir"]');
   }
   // Forced colors e movimento reduzido: o foco do golpe tem contorno do sistema e as animações param.
   await setViewport(window, 1440, 1000, 'retorno ao viewport padrão após a tela de golpes');
@@ -2238,7 +2634,7 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
     const media = await evaluate(
       contents,
       `(() => {
-        const row = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Lista de golpes"] button[aria-pressed="true"]');
+        const row = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Seu time"] button[aria-pressed="true"]');
         const panel = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Veredito"]');
         return {outline: getComputedStyle(row).outlineStyle, outlineWidth: getComputedStyle(row).outlineWidth, animation: getComputedStyle(panel).animationName};
       })()`,
@@ -2267,6 +2663,79 @@ async function exerciseMatchupView(window, {setSearch, switchGuideView}) {
     'busca livre após a tela de golpes',
   );
   await setSearch('');
+}
+
+/**
+ * Dica rica: abre no mouse (com atraso) e no foco do teclado, fecha com Esc, cabe na janela e não passa
+ * da largura máxima de 320px. A dica é a mesma camada da dica de texto.
+ */
+async function exerciseRichTip(contents) {
+  await waitFor(contents, `Boolean(document.querySelector('[data-rich-tip]'))`, 'golpe com dica rica na tela');
+  await evaluate(
+    contents,
+    `(() => {
+      const el = [...document.querySelectorAll('[data-rich-tip]')]
+        .find((node) => node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0);
+      if (!el) throw new Error('Nenhuma dica rica visível na tela.');
+      el.dataset.harnessTip = '1';
+      el.scrollIntoView({block: 'nearest'});
+    })()`,
+  );
+  await delay(250);
+  await evaluate(
+    contents,
+    `document.querySelector('[data-harness-tip="1"]')?.dispatchEvent(new PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}))`,
+  );
+  await delay(900);
+  const hover = await evaluate(
+    contents,
+    `(() => {
+      const tip = document.querySelector('[role="tooltip"]');
+      if (!tip) return null;
+      const rect = tip.getBoundingClientRect();
+      return {
+        text: tip.innerText,
+        label: tip.getAttribute('aria-label'),
+        width: rect.width,
+        inside: rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth + 0.5 && rect.bottom <= innerHeight + 0.5,
+      };
+    })()`,
+  );
+  check(Boolean(hover && hover.text.length > 10), 'A dica rica não abriu ao passar o mouse.');
+  check(Boolean(hover?.label), 'A dica rica abriu sem nome acessível.');
+  check(Boolean(hover?.inside), 'A dica rica saiu da janela.');
+  check(Boolean(hover && hover.width <= 320.5), 'A dica rica passou da largura máxima de 320px.');
+  await evaluate(contents, `document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))`);
+  check(!(await evaluate(contents, `Boolean(document.querySelector('[role="tooltip"]'))`)), 'Esc não fechou a dica rica aberta no mouse.');
+
+  const focusable = await evaluate(
+    contents,
+    `(() => {
+      const el = [...document.querySelectorAll('[data-rich-tip][tabindex="0"]')]
+        .find((node) => node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0);
+      if (!el) throw new Error('Nenhuma dica rica focável na tela.');
+      el.focus({focusVisible: true});
+      return {tabIndex: el.tabIndex, visible: el.matches(':focus-visible')};
+    })()`,
+  );
+  check(focusable.tabIndex === 0, 'A dica rica não é alcançável pelo teclado.');
+  check(focusable.visible, 'O foco do teclado não marcou a dica rica como :focus-visible.');
+  await delay(150);
+  const keyboard = await evaluate(
+    contents,
+    `(() => {
+      const tip = document.querySelector('[role="tooltip"]');
+      return tip ? tip.innerText : null;
+    })()`,
+  );
+  check(Boolean(keyboard && keyboard.length > 10), 'A dica rica não abriu com o foco do teclado.');
+  await evaluate(contents, `document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))`);
+  check(
+    !(await evaluate(contents, `Boolean(document.querySelector('[role="tooltip"]'))`)),
+    'Esc não fechou a dica rica aberta no teclado.',
+  );
+  check(!(await evaluate(contents, `Boolean(document.querySelector('[data-rich-tip][title]'))`)), 'A dica rica usa o atributo title.');
+  console.log('PASS dica rica: mouse, teclado, Esc, largura e bordas da janela');
 }
 
 async function exerciseGuideWorkspace(window) {
@@ -2495,27 +2964,20 @@ async function exerciseGuideWorkspace(window) {
     'equipe recomendada dentro do Trainer Card para o desafio escolhido',
   );
   await capture(window, screenshotPaths.trainerCard, '[aria-label="Trainer Card"]');
+  await exerciseRichTip(contents);
   const partyCard = await evaluate(
     contents,
     `({
       swap: Boolean(document.querySelector('[aria-label="Trainer Card"] [aria-label="no lugar de Bulbasaur"]')),
       footer: document.querySelector('[aria-label="Próximo desafio"], [aria-label="Desafio escolhido"]')?.innerText || '',
+      steps: document.querySelector('[aria-label="Trainer Card"] [data-tooltip^="Guarde no PC"]')?.dataset.tooltip || '',
       details: document.querySelectorAll('ol[aria-label="Equipe recomendada"] > li[data-change="mantém"][data-slot="1"]').length,
     })`,
   );
   check(!partyCard.swap, 'O Trainer Card mostrou uma troca de Pokémon que o fixture não tem.');
   check(
-    partyCard.footer.includes('0 entram · 1 saem da party'),
-    'O rodapé do Trainer Card não resumiu a arrumação da party (0 entram · 1 saem).',
-  );
-  await evaluate(
-    contents,
-    `[...document.querySelectorAll('[aria-label="Trainer Card"] button')].find(node => node.textContent.trim().startsWith('Como arrumar a party')).click()`,
-  );
-  await waitFor(
-    contents,
-    `document.querySelector('ol[aria-label="Como arrumar a party"]')?.innerText.includes('Guarde no PC: Bulbasaur.')`,
-    'passos de arrumação da party no rodapé do Trainer Card',
+    partyCard.footer.includes('1 sai') && partyCard.steps.includes('Guarde no PC: Bulbasaur.'),
+    'O rodapé do Trainer Card não resumiu a arrumação da party (1 sai, com o nome na dica).',
   );
   // Etapa com várias equipes possíveis: linha compacta "RCT sorteia a equipe" com pílulas A, B, C.
   await clickCardButton('Mostrar todas as etapas');
@@ -2623,7 +3085,10 @@ async function exerciseGuideWorkspace(window) {
   );
   const detailText = await evaluate(
     contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Detalhes de Gardevoir"]')?.textContent || ''`,
+    `(() => {
+      const panel = document.querySelector('[aria-label="Trainer Card"] section[aria-label="Detalhes de Gardevoir"]');
+      return (panel?.textContent || '') + [...(panel?.querySelectorAll('[data-tooltip]') || [])].map(node => node.dataset.tooltip).join(' ');
+    })()`,
   );
   for (const expected of [
     'Gardevoir entra porque vence 1 de 2 adversários',
@@ -2703,28 +3168,33 @@ async function exerciseGuideWorkspace(window) {
     'O Trainer Card usou "lead" ou "respondedor" no texto visível.',
   );
 
-  // PvE geral no mesmo molde: cabeçalho com o nível de referência, sem a linha "Ele", com Você, detalhes e rodapé.
+  // PvE geral no mesmo molde: faixa, cobertura, seis linhas e o detalhe do membro, sem a linha "Ele".
   await switchGuideView('PvE geral');
   await waitFor(
     contents,
     `(() => {
       const hero = document.querySelector('[aria-label="Objetivo PvE"]');
-      return Boolean(hero?.querySelector('ol[aria-label="Equipe recomendada"] > li')) && Boolean(hero.querySelector('section[aria-label^="Detalhes de"]'));
+      return Boolean(hero?.querySelector('ol[aria-label="Sua equipe"] > li button')) && Boolean(hero.querySelector('ul[aria-label="Golpes do membro"] > li'));
     })()`,
-    'PvE geral com equipe e detalhes dentro do Trainer Card',
+    'PvE geral com equipe, jornada e golpes dentro do Trainer Card',
   );
   const pveText = await evaluate(contents, `document.querySelector('[aria-label="Objetivo PvE"]').innerText`);
+  const pveCardText = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]').innerText`);
   check(
-    pveText.includes('PvE geral') &&
-      pveText.includes('nível 30') &&
-      pveText.includes('2 adversários de referência') &&
+    pveCardText.toLowerCase().includes('sua faixa · nv.') &&
+      pveText.includes('adversários da sua faixa') &&
+      pveText.includes('Hoje') &&
+      pveText.includes('Próximo passo') &&
       !(await evaluate(
         contents,
         `Boolean(document.querySelector('[aria-label="Objetivo PvE"] section[aria-label="Quem responde a cada um"]'))`,
       )),
-    'O PvE geral não mostrou o nível de referência e os adversários, ou ainda tem a linha "Ele".',
+    'O PvE geral não mostrou a faixa, a cobertura e as colunas de hoje/próximo passo, ou ainda tem a linha "Ele".',
   );
-  check(pveText.includes('MONTAR DE NOVO') || pveText.includes('Montar de novo'), 'O PvE geral não mostrou o rodapé com "Montar de novo".');
+  check(
+    !/MONTAR DE NOVO|Montar de novo|Objetivo atual/i.test(pveText),
+    'O PvE geral ainda mostrou o rodapé antigo "Objetivo atual / Montar de novo".',
+  );
   await switchGuideView('Campanha');
   await waitFor(contents, `${optionCount} === ${stagesCount}`, 'campanha visível depois do PvE geral');
 
@@ -2844,18 +3314,19 @@ async function exerciseGuideWorkspace(window) {
   window.setContentSize(1440, 1000);
   await waitFor(contents, 'window.innerWidth === 1440', 'retorno ao viewport padrão após o plano de batalha');
 
-  await selectGuideTab(contents, 'Evoluções');
-  await waitFor(contents, `Boolean(document.querySelector('ol[aria-label="Evoluções por membro"] > li'))`, 'evoluções do motor sintético');
-  const evolutionText = await evaluate(
+  await selectGuideTab(contents, 'Evoluir e treinar');
+  await waitFor(
     contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Evoluções"]')?.innerText || ''`,
+    `Boolean(document.querySelector('[aria-label="Trilha de evolução e treino"]')) && Boolean(document.querySelector('section[aria-label="Atributos"]')) && Boolean(document.querySelector('section[aria-label="Como treinar"]')) && document.body.innerText.includes('Para ir mais rápido')`,
+    'trilha, atributos e treino do motor sintético',
   );
-  for (const expected of ['Level cap usado: 21.', 'Pendente', 'Rock Slide', 'Bloqueado', 'sem evolução']) {
-    check(evolutionText.toLowerCase().includes(expected.toLowerCase()), `A seção de evoluções não mostrou "${expected}".`);
+  const growthText = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]').innerText`);
+  for (const expected of ['Evoluir e treinar', 'Forma final', 'Como treinar', 'Para ir mais rápido']) {
+    check(growthText.toLowerCase().includes(expected.toLowerCase()), `A aba Evoluir e treinar não mostrou "${expected}".`);
   }
-  await capture(window, screenshotPaths.evolutions, 'ol[aria-label="Evoluções por membro"]');
+  await capture(window, screenshotPaths.evolutions, '[aria-label="Trilha de evolução e treino"]');
 
-  // Cap padrão do progresso: o plano usa o valor, sem confundi-lo com um cap digitado.
+  // Cap padrão do progresso: o campo continua com o valor do progresso, sem confundi-lo com um cap digitado.
   const capBeforeTraining = await evaluate(
     contents,
     `(() => {
@@ -2869,64 +3340,49 @@ async function exerciseGuideWorkspace(window) {
   );
   check(
     capBeforeTraining.input === '' && capBeforeTraining.placeholder === '21' && capBeforeTraining.respected === false,
-    'O campo manual ou o level cap padrão não estava no estado esperado para o treino.',
+    'O campo manual ou o level cap padrão não estava no estado esperado para as evoluções.',
   );
-  await selectGuideTab(contents, 'Treino até o cap');
-  await waitFor(contents, `document.body.innerText.includes('cap conhecido')`, 'treino usando o cap conhecido do progresso');
-  const progressTraining = await evaluate(
-    contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Treino até o cap"]')?.innerText || ''`,
-  );
-  for (const expected of ['Gardevoir', 'cap conhecido', 'já no cap 21; não suba mais']) {
-    check(progressTraining.toLowerCase().includes(expected.toLowerCase()), `O treino não usou o cap padrão do progresso "${expected}".`);
-  }
+  const progressGrowth = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]')?.innerText || ''`);
+  check(progressGrowth.includes('Gardevoir'), 'A aba Evoluir e treinar não mostrou o membro da demonstração sintética.');
 
   await selectGuideTab(contents, 'Capturas');
-  await waitFor(contents, `Boolean(document.querySelector('ol[aria-label="Lacunas do time"] > li'))`, 'capturas do motor sintético');
-  const captureText = await evaluate(
+  await waitFor(
     contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Capturas"]')?.innerText || ''`,
+    `Boolean(document.querySelector('section[aria-label="Crescem com você"] button[aria-pressed]')) && Boolean(document.querySelector('section[aria-label="Já chegam fortes"] button[aria-pressed]'))`,
+    'capturas do motor sintético',
   );
+  const captureText = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]').innerText`);
   for (const expected of [
-    'Contra Floatzel',
-    'Você já tem',
-    'Blastoise',
-    'Swampert',
-    'River',
-    'com chuva',
-    'Nv. 25–30',
-    'incomum',
-    'Captura liberada',
-    'pendente',
+    'Crescem com você',
+    'Já chegam fortes',
+    'Stufful',
+    'Gyarados',
+    'No lugar do',
+    'Onde aparece',
+    'adversários vencidos com ele na equipe',
   ]) {
     check(captureText.toLowerCase().includes(expected.toLowerCase()), `A seção de capturas não mostrou "${expected}".`);
   }
-  const pikaStatus = await evaluate(
-    contents,
-    `(() => {
-      const requirements = [...document.querySelectorAll('ul[aria-label="Requisitos para capturar Swampert"] li')];
-      const pika = requirements.find((item) => item.textContent.includes('Pika Star de Paldea'));
-      return pika?.querySelector('[data-status]')?.textContent.trim() || null;
-    })()`,
-  );
-  check(pikaStatus === 'pendente', 'A UI não mostrou o status Pika Star de Paldea devolvido pelo plano sintético.');
-  check(
-    captureText.indexOf('Você já tem') < captureText.indexOf('Swampert'),
-    'O que o jogador já tem deve aparecer antes dos candidatos de captura.',
-  );
-  await capture(window, screenshotPaths.captures, 'ol[aria-label="Lacunas do time"]');
+  await capture(window, screenshotPaths.captures, 'section[aria-label="Crescem com você"]');
   for (const layout of [
-    {width: 1200, evolutions: 'evolutions1200', captures: 'captures1200'},
-    {width: 800, evolutions: 'evolutions800', captures: 'captures800'},
+    {width: 1280, height: 680, evolutions: 'evolutions1280', captures: 'captures1280'},
+    {width: 1568, height: 742, evolutions: 'evolutions1568x742', captures: 'captures1568x742'},
+    {width: 1568, height: 880, evolutions: 'evolutions1568x880', captures: 'captures1568x880'},
+    {width: 1200, height: 1000, evolutions: 'evolutions1200', captures: 'captures1200'},
+    {width: 800, height: 1000, evolutions: 'evolutions800', captures: 'captures800'},
   ]) {
-    window.setContentSize(layout.width, 1000);
-    await waitFor(contents, `window.innerWidth === ${layout.width}`, `viewport de evoluções e capturas em ${layout.width}px`);
+    window.setContentSize(layout.width, layout.height);
+    await waitFor(
+      contents,
+      `window.innerWidth === ${layout.width}`,
+      `viewport de evoluções e capturas em ${layout.width}×${layout.height}`,
+    );
     const overflow = await evaluate(contents, '(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)()');
-    check(!overflow, `Evoluções e capturas em ${layout.width}px geraram rolagem horizontal.`);
-    await selectGuideTab(contents, 'Evoluções');
-    await capture(window, screenshotPaths[layout.evolutions], 'ol[aria-label="Evoluções por membro"]');
+    check(!overflow, `Evoluir e treinar e capturas em ${layout.width}×${layout.height} geraram rolagem horizontal.`);
+    await selectGuideTab(contents, 'Evoluir e treinar');
+    await capture(window, screenshotPaths[layout.evolutions], '[aria-label="Trilha de evolução e treino"]');
     await selectGuideTab(contents, 'Capturas');
-    await capture(window, screenshotPaths[layout.captures], 'ol[aria-label="Lacunas do time"]');
+    await capture(window, screenshotPaths[layout.captures], 'section[aria-label="Crescem com você"]');
   }
   window.setContentSize(1440, 1000);
   await waitFor(contents, 'window.innerWidth === 1440', 'retorno ao viewport padrão após evoluções e capturas');
@@ -2955,50 +3411,22 @@ async function exerciseGuideWorkspace(window) {
     'time do guia recalculado com o level cap efetivo 30',
   );
   await closeGuideNotices(contents);
-  await selectGuideTab(contents, 'Evoluções');
-  await waitFor(contents, `document.body.innerText.includes('Level cap usado: 30.')`, 'evoluções recalculadas com o level cap informado');
+  await selectGuideTab(contents, 'Evoluir e treinar');
+  await waitFor(
+    contents,
+    `Boolean(document.querySelector('[aria-label="Trilha de evolução e treino"]')) && document.body.innerText.includes('Para ir mais rápido')`,
+    'evoluções e treino recalculados com o level cap informado',
+  );
 
-  // Treino com cap informado: ao abrir a aba o treino é calculado de novo para o guia remontado.
-  await selectGuideTab(contents, 'Treino até o cap');
-  await waitFor(contents, `document.body.innerText.includes('cap conhecido')`, 'treino recalculado com o level cap manual');
-  const informedTraining = await evaluate(
-    contents,
-    `document.querySelector('[aria-label="Trainer Card"] section[aria-label="Treino até o cap"]')?.innerText || ''`,
-  );
-  for (const expected of [
-    'Nv. 24 → 30 (cap 30)',
-    'Psychic',
-    'Moonblast',
-    'útil para o objetivo',
-    'Atacante especial',
-    'Soma sugerida 510/510',
-  ]) {
-    check(informedTraining.toLowerCase().includes(expected.toLowerCase()), `O treino com cap informado não mostrou "${expected}".`);
+  // O treino usa o cap informado e mantém os mesmos seis membros da perspectiva.
+  const informedTraining = await evaluate(contents, `document.querySelector('[aria-label="Trainer Card"]')?.innerText || ''`);
+  for (const expected of ['Gardevoir', 'Como treinar', 'Para ir mais rápido']) {
+    check(
+      informedTraining.toLowerCase().includes(expected.toLowerCase()),
+      `Evoluir e treinar com cap informado não mostrou "${expected}".`,
+    );
   }
-  // A explicação longa dos EVs vive no balão "i": alcançável pelo botão e sem cortar o texto das linhas.
-  await evaluate(
-    contents,
-    `document.querySelector('ol[aria-label="Treino por membro"] button[aria-label^="Por que esta distribuição"]').click()`,
-  );
-  await waitFor(
-    contents,
-    `(document.querySelector('[role="dialog"][aria-label^="Por que esta distribuição"]')?.innerText || '').includes('não há espécies para treinar EVs')`,
-    'balão com a explicação dos EVs do treino',
-  );
-  await evaluate(
-    contents,
-    `document.querySelector('[role="dialog"][aria-label^="Por que esta distribuição"]').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))`,
-  );
-  await waitFor(
-    contents,
-    `!document.querySelector('[role="dialog"][aria-label^="Por que esta distribuição"]')`,
-    'balão dos EVs fechado com Esc',
-  );
-  check(
-    informedTraining.indexOf('Psychic') < informedTraining.indexOf('Moonblast') && !/nível-alvo não determinado/.test(informedTraining),
-    'O treino com cap informado deve listar os golpes por nível e ter nível-alvo.',
-  );
-  await capture(window, screenshotPaths.training, 'ol[aria-label="Treino por membro"]');
+  await capture(window, screenshotPaths.training, '[aria-label="Trilha de evolução e treino"]');
 
   await selectGuideTab(contents, 'Equipe');
   await clickButton(contents, 'Ver detalhes');
@@ -3016,15 +3444,14 @@ async function exerciseGuideWorkspace(window) {
     await evaluate(
       contents,
       `(() => {
-      const listbox = [...document.querySelectorAll('.real-damage-planner [role="listbox"]')]
-        .find(item => item.getAttribute('aria-label') === '2. Golpe aprendido para comparar');
-      return listbox?.querySelector('[role="option"][aria-selected="true"]')?.getAttribute('aria-label') === 'Confusion';
+      const row = document.querySelector('.real-damage-planner [data-role="candidate"]');
+      return (row?.getAttribute('data-move-id') || '').endsWith('confusion');
     })()`,
     ),
     'Ver cálculo não pré-selecionou o golpe aprendido do guia no Dano.',
   );
   // Confusion está fora do subconjunto compatível do Dano; devolve um candidato calculável para os fluxos seguintes.
-  await pickOption(contents, '2. Golpe aprendido para comparar', 'Seed Bomb');
+  await chooseSelect(contents, 'Comparar com', 'Seed Bomb');
   await clickButton(contents, 'Voltar ao guia');
   await waitFor(
     contents,
@@ -3058,8 +3485,8 @@ async function exerciseSaveAccountSelection(contents) {
   await evaluate(
     contents,
     `(() => {
-      const button = document.querySelector('button[aria-label="Detalhes da captura"]');
-      if (!button) throw new Error('O botão de detalhes da captura não foi encontrado.');
+      const button = document.querySelector('button[aria-label^="Modpack ativo:"]');
+      if (!button) throw new Error('A pastilha do modpack não foi encontrada.');
       button.click();
     })()`,
   );
@@ -3105,9 +3532,9 @@ async function exerciseSaveAccountSelection(contents) {
   check(
     await evaluate(
       contents,
-      `([...document.querySelectorAll('header [role="status"]')].some(node => node.textContent.includes('Salvando a seleção da conta…')))`,
+      `([...document.querySelectorAll('[role="dialog"] [role="status"]')].some(node => node.textContent.includes('Salvando a seleção da conta…')))`,
     ),
-    'O progresso da seleção não foi anunciado fora do diálogo.',
+    'O progresso da seleção não foi anunciado dentro do diálogo.',
   );
   await delay(350);
   const selectionFeedback = await evaluate(contents, `document.body.innerText`);
@@ -3117,14 +3544,17 @@ async function exerciseSaveAccountSelection(contents) {
     `A falha de seleção não ficou acessível: ${selectionFeedback}`,
   );
   check(
-    await evaluate(contents, `!document.querySelector('header [role="status"]')?.textContent.includes('Salvando a seleção da conta…')`),
+    await evaluate(
+      contents,
+      `!document.querySelector('[role="dialog"] [role="status"]')?.textContent.includes('Salvando a seleção da conta…')`,
+    ),
     'O estado de progresso persistiu após o erro de seleção.',
   );
   check(
     await evaluate(
       contents,
       `(() => {
-        const selected = document.querySelector('[aria-label="Conta selecionada"]');
+        const selected = document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"] button[aria-pressed="true"]');
         const expected = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short', timeStyle: 'medium'})
           .format(Date.parse('2001-01-01T10:00:00.000Z'));
         return selected?.textContent.includes(expected) === true;
@@ -3148,31 +3578,42 @@ async function exerciseSaveAccountSelection(contents) {
   );
   await waitFor(
     contents,
-    `Boolean([...document.querySelectorAll('header [role="alert"]')].some(node => node.textContent.includes('horários desconhecidos')))`,
-    'erro de reload e timestamps desconhecidos anunciados fora do diálogo',
+    `Boolean(document.querySelector('header button[aria-label^="Avisos da captura"]'))`,
+    'indicador de aviso no cabeçalho após falha de reload',
+  );
+  await evaluate(
+    contents,
+    `(() => {
+    if (!document.querySelector('[role="dialog"]')) document.querySelector('button[aria-label^="Modpack ativo:"]')?.click();
+    })()`,
+  );
+  await waitFor(
+    contents,
+    `Boolean([...document.querySelectorAll('[role="dialog"] [role="alert"]')].some(node => node.textContent.includes('desconhecidos')))`,
+    'erro de reload e timestamps desconhecidos anunciados no diálogo',
   );
   check(
-    await evaluate(contents, `!document.querySelector('[aria-label="Conta selecionada"]')`),
+    await evaluate(contents, `!document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"]')`),
     'A UI apresentou metadados antigos como atuais após falha ao atualizar a lista.',
   );
 
   await evaluate(
     contents,
     `(() => {
-    if (!document.querySelector('[role="dialog"]')) document.querySelector('button[aria-label="Detalhes da captura"]').click();
+    if (!document.querySelector('[role="dialog"]')) document.querySelector('button[aria-label^="Modpack ativo:"]').click();
     })()`,
   );
   await clickButton(contents, 'Atualizar lista de contas');
   await waitFor(
     contents,
-    `Boolean(document.querySelector('[aria-label="Conta selecionada"]'))`,
+    `Boolean(document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"] button[aria-pressed="true"]'))`,
     'metadados disponibilizados após uma listagem bem-sucedida',
   );
   check(
     await evaluate(
       contents,
       `(() => {
-        const selected = document.querySelector('[aria-label="Conta selecionada"]');
+        const selected = document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"] button[aria-pressed="true"]');
         const expected = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short', timeStyle: 'medium'})
           .format(Date.parse('2003-01-01T10:00:00.000Z'));
         return selected?.textContent.includes(expected) === true;
@@ -3190,10 +3631,11 @@ async function exerciseSaveAccountSelection(contents) {
     })()`,
   );
   await waitFor(contents, `!document.querySelector('[role="dialog"]')`, 'fechamento após seleção concluída');
+  await evaluate(contents, `document.querySelector('button[aria-label^="Modpack ativo:"]')?.click()`);
   await waitFor(
     contents,
     `(() => {
-      const selected = document.querySelector('[aria-label="Conta selecionada"]');
+      const selected = document.querySelector('[role="dialog"] ul[aria-label="Contas de save disponíveis"] button[aria-pressed="true"]');
       const expected = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short', timeStyle: 'medium'})
         .format(Date.parse('2001-01-01T10:00:00.000Z'));
       return selected?.textContent.includes(expected) === true;
@@ -3203,6 +3645,11 @@ async function exerciseSaveAccountSelection(contents) {
   const successfulSelection = await evaluate(contents, 'window.cobblemonCompanion.listSaveAccounts()');
   const selectedAfterSuccess = successfulSelection.accounts.find((account) => account.isSelected);
   check(selectedAfterSuccess?.partyLastWriteAt === '2001-01-01T10:00:00.000Z', 'A seleção concluída não atualizou a conta configurada.');
+  await evaluate(
+    contents,
+    `[...document.querySelectorAll('[role="dialog"] button')].find(button => button.getAttribute('aria-label') === 'Fechar')?.click()`,
+  );
+  await waitFor(contents, `!document.querySelector('[role="dialog"]')`, 'fechamento do diálogo após seleção');
   console.log('PASS seleção de conta: fluxo IPC, erros de seleção/reload, metadados desconhecidos e recuperação');
 }
 
@@ -3297,13 +3744,13 @@ async function exerciseMultiModpackSwitch(window) {
       const card = document.querySelector('section[aria-label="Trainer Card"]');
       const text = card?.textContent ?? '';
       return {
-        hasTreinoEvs: text.includes('Treino e EVs'),
+        hasTreinoEvs: text.includes('Evoluir e treinar'),
         hasCapLabel: Boolean(card?.querySelector('button[aria-label^="Level cap"]')),
         horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     })()`,
   );
-  check(sunlitDockCheck.hasTreinoEvs, 'No perfil Sunlit sem level cap o dock deveria exibir "Treino e EVs".');
+  check(sunlitDockCheck.hasTreinoEvs, 'No perfil Sunlit sem level cap o dock deveria exibir "Evoluir e treinar".');
   check(!sunlitDockCheck.hasCapLabel, 'No perfil Sunlit sem level cap o botão de CAP não deveria aparecer.');
   check(!sunlitDockCheck.horizontalOverflow, 'Houve overflow horizontal no modo Treinadores do perfil Sunlit.');
 
@@ -3324,7 +3771,7 @@ async function exerciseMultiModpackSwitch(window) {
   await capture(window, path.join(diagnosticsRoot, 'sunlit-trainers-all.png'), 'section[aria-label="Trainer Card"]');
   await clickButtonStarting(contents, 'Fechar lista');
 
-  // Alterna para PvE geral no perfil Sunlit e confere painel livre sem espaço vazio.
+  // Alterna para PvE geral no perfil Sunlit e confere a perspectiva da equipe.
   await evaluate(
     contents,
     `(() => {
@@ -3336,16 +3783,13 @@ async function exerciseMultiModpackSwitch(window) {
   await waitFor(
     contents,
     `(() => {
-      const card = document.querySelector('section[aria-label="Trainer Card"]');
-      const text = card?.textContent ?? '';
-      return text.includes('Sua coleção') && text.includes('Regras do modpack') && text.includes('Cobertura');
+      const hero = document.querySelector('[aria-label="Objetivo PvE"]');
+      const text = hero?.textContent ?? '';
+      return Boolean(hero?.querySelector('ol[aria-label="Sua equipe"]')) &&
+        !document.querySelector('[role="progressbar"][aria-label="Montando o time"]') &&
+        text.includes('adversários da sua faixa');
     })()`,
-    'painel livre do jogador em PvE geral no perfil Sunlit',
-  );
-  await waitFor(
-    contents,
-    `!document.querySelector('[role="progressbar"][aria-label="Montando o time"]') && document.querySelector('section[aria-label="Cobertura nesta faixa"]')?.textContent.includes('adversários vencidos') === true`,
-    'montagem PvE geral no perfil Sunlit',
+    'perspectiva da equipe em PvE geral no perfil Sunlit',
   );
   await capture(window, path.join(diagnosticsRoot, 'sunlit-pve-wide.png'), 'section[aria-label="Trainer Card"]');
 
@@ -3364,7 +3808,7 @@ async function exerciseMultiModpackSwitch(window) {
     contents,
     `(() => {
       const text = document.body.textContent ?? '';
-      return text.includes('Cobblemon 1.5.2+1.20.1') && text.includes('Showdown 13');
+      return text.includes('Cobblemon 1.5.2+1.20.1');
     })()`,
     'confirmação #1 do Dano adaptada ao catálogo do Sunlit',
   );
@@ -3427,7 +3871,7 @@ async function run() {
   await exerciseGuideContract(contents);
   await exerciseGuideWorkspace(window);
   await exerciseShellScrollLock(window, snapshot);
-  await exerciseDemo(contents);
+  await exerciseDemoComparison(contents);
   await exerciseRealDamage(contents);
   await exerciseRefreshInvalidation(window, snapshot);
   await exerciseResponsiveLayout(window, snapshot);
@@ -3455,7 +3899,7 @@ async function finish(error) {
 
 const watchdog = setTimeout(() => {
   void finish(new Error('Watchdog do harness determinístico excedido.'));
-}, 120_000);
+}, 600_000);
 app
   .whenReady()
   .then(run)

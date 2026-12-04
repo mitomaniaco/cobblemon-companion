@@ -64,7 +64,7 @@ export class AppErrorBoundary extends Component<Props, State> {
         <h1 id="app-error-title">A tela parou de responder</h1>
         <p>
           O aplicativo encontrou um erro e interrompeu a interface. A leitura do save é somente leitura: nada foi gravado no jogo. O
-          diagnóstico abaixo foi sanitizado (sem caminhos locais, UUIDs ou hashes) e não é enviado a lugar nenhum. Copie-o ao relatar o
+          diagnóstico abaixo foi sanitizado (sem caminhos locais ou identificadores) e não é enviado a lugar nenhum. Copie-o ao relatar o
           problema.
         </p>
         <textarea className={styles.report} readOnly value={report} aria-label="Diagnóstico do erro" rows={14} spellCheck={false} />

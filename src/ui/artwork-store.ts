@@ -11,12 +11,19 @@ function createState(manifest: ArtworkManifest): ArtworkState {
   return {manifest, index: buildArtworkIndex(manifest)};
 }
 
-let state = createState(Object.values(generated)[0] ?? {});
+const bundled = Object.values(generated)[0] ?? {};
+let state = createState(bundled);
 const listeners = new Set<() => void>();
 
 /** Troca o manifesto em uso (o modo de teste do harness injeta um manifesto sintético por aqui). */
 export function setArtworkManifest(manifest: ArtworkManifest): void {
   state = createState(manifest);
+  for (const listener of listeners) listener();
+}
+
+/** Volta ao manifesto real empacotado (a demonstração usa dados de exemplo com as artes de verdade). */
+export function resetArtworkManifest(): void {
+  state = createState(bundled);
   for (const listener of listeners) listener();
 }
 

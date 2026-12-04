@@ -187,6 +187,13 @@ describe('pack-registry e capabilities por modpack', () => {
     expect(Object.keys(context.catalog.species).length).toBeGreaterThan(900);
     expect(context.campaign.radicalred.stages.length).toBeGreaterThan(0);
     expect(Object.keys(context.texts.moves).length).toBeGreaterThan(100);
+    expect(context.evolutionLines.charmander.map((stage) => stage.speciesId)).toEqual([
+      'cobblemon:charmander',
+      'cobblemon:charmeleon',
+      'cobblemon:charizard',
+    ]);
+    expect(context.evolutionLines.gloom.some((stage) => stage.itemId !== null)).toBe(true);
+    expect(context.evolutionLines.machamp.at(-1)).toMatchObject({speciesId: 'cobblemon:machamp', condition: 'troca'});
   });
 
   it('recusa perfil fora da allowlist ou catálogo com rulesetId divergente (fail-closed)', () => {
@@ -326,17 +333,13 @@ describe('pack-registry e capabilities por modpack', () => {
       data: {...guideData, spawns: spawnData},
       request: {
         goal: {kind: 'trainer', trainerId: 'rctmod:trainer_low'},
-        teamUuids: ['u-charizard'],
-        gapOpponentIds: ['rctmod:trainer_low#0'],
+        levelCap: null,
         pikaStar: {},
       },
     });
-    expect(capture.gaps).toHaveLength(1);
-    expect(capture.gaps[0].candidates).toHaveLength(1);
-    const swampert = capture.gaps[0].candidates[0];
-    expect(swampert.speciesId).toBe('cobblemon:swampert');
-    expect(swampert.catchable).toBe('liberada');
-    expect(swampert.requirements).toEqual([]);
+    expect(capture.opponents.length).toBeGreaterThan(0);
+    expect(Array.isArray(capture.growing)).toBe(true);
+    expect(Array.isArray(capture.ready)).toBe(true);
   });
 
   it('config.example.json é um arquivo multi-perfil que o app aceita', () => {

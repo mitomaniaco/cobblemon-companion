@@ -355,6 +355,7 @@ describe('respostas do time aos adversários', () => {
     ourTurns,
     holds: false,
     faster: false,
+    theirBest: null,
     theirTurns,
     moveId: outcome === 'vence' ? 'cobblemon:surf' : null,
     damage: [],

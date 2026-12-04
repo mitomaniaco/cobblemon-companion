@@ -147,6 +147,8 @@ export type GuideMatchup = {
   theirTurns: number;
   /** Melhor golpe do membro contra o adversário; null quando nenhum causa dano. */
   moveId: string | null;
+  /** Golpe do adversário que mais machuca este membro; null quando nenhum causa dano. */
+  theirBest: {moveId: string; minPercent: number; maxPercent: number} | null;
   /**
    * Faixa de dano de cada golpe avaliado do membro contra este adversário, em % do HP (HP cheio, sem crítico).
    * Golpe fora do catálogo não entra aqui (`GuideTeamMember.moves[].evaluated: false`): sem número e sem eficácia.
@@ -365,14 +367,14 @@ export type EvolutionPlanRequest = {
  * Um requisito da evolução em texto legível. `cumprido` e `pendente` só saem de dado capturado (nível, natureza,
  * golpes conhecidos); amizade, item, horário, bioma, troca e o restante são sempre `não verificado`, nunca cumpridos.
  */
-export type EvolutionRequirement = {
+type EvolutionRequirement = {
   kind: 'nível' | 'amizade' | 'item' | 'troca' | 'horário' | 'bioma' | 'golpe' | 'natureza' | 'outro';
   text: string;
   status: 'cumprido' | 'pendente' | 'não verificado';
 };
 
 /** Golpe que muda de nível ou some ao evoluir. `note` vem pronto, por exemplo "aprende Surf no nível 30 sem evoluir; evoluído, só no 36". */
-export type EvolutionMoveChange = {
+type EvolutionMoveChange = {
   moveId: string;
   /** O guia considera o golpe útil para o objetivo. */
   useful: boolean;
@@ -384,7 +386,7 @@ export type EvolutionMoveChange = {
   note: string;
 };
 
-export type EvolutionOption = {
+type EvolutionOption = {
   toSpeciesId: string;
   /** Forma da evolução no padrão do save (`normal`, `hisui`). */
   toFormId: string;
@@ -416,21 +418,56 @@ export type EvolutionPlanResult = {
 
 export type CapturePlanRequest = {
   sources: Array<{kind: 'party' | 'pc'; sha256: string}>;
-  /** Mesmo objetivo do guia: define os adversários cujas lacunas serão cobertas. */
   goal: GuideGoal;
-  /** Uuids do time de 6 do guia; indivíduos fora dele podem aparecer como cobertura já possuída. */
-  teamUuids: string[];
-  /** `GuideProgress.pikaStar`, com valor desconhecido representado por `null`; pode ser `{}` quando o modpack não usa Pika Star. */
+  levelCap: number | null;
   pikaStar: Partial<Record<GuideProgressRegion, boolean | null>>;
-  /** `GuideResult.opponents[].id` dos adversários que nenhum membro do time vence. */
-  gapOpponentIds: string[];
-  /** Identificador opcional para cancelar a construção com `cancel(jobId)`. */
   jobId?: string;
+};
+
+type CaptureStage = {speciesId: string; formId: string; level: number};
+
+export type CaptureSuggestion = {
+  speciesId: string;
+  /** Faixa do spawn usado na sugestão. */
+  levelMin: number;
+  levelMax: number;
+  /** Nível em que foi avaliado hoje. */
+  evaluatedLevel: number;
+  spawns: CaptureSpawn[];
+  /** Evoluções por nível até o horizonte, na ordem. Vazio = já chega pronto. */
+  stages: CaptureStage[];
+  winsToday: number;
+  winsHorizon: number;
+  total: number;
+  /** Adversários que hoje ninguém da party vence e este vence. */
+  fillsOpponentIds: string[];
+  /** Membro da party que ele melhor substitui; `null` quando há vaga livre e ninguém precisa sair. */
+  replaces: {uuid: string; speciesId: string; winsToday: number; winsHorizon: number} | null;
+  /** Adversários cobertos pela party com ele no lugar de `replaces`, hoje. */
+  coveredWith: number;
+  catchable: 'liberada' | 'depende-do-nível' | 'bloqueada' | 'não verificado';
+  catchableReason: string;
+  requirements: CaptureRequirement[];
+};
+
+export type CapturePlanResult = {
+  referenceLevel: number;
+  horizonLevel: number;
+  opponents: OutlookOpponent[];
+  covered: number;
+  growing: CaptureSuggestion[];
+  ready: CaptureSuggestion[];
+  assumptions: string[];
+  limits: string[];
 };
 
 /** Onde, quando e em que nível a espécie nasce, em texto legível (biomas resolvidos, sem tags cruas). */
 export type CaptureSpawn = {
   biomes: string[];
+  /** Tags cruas dos biomas (`#cobblemon:is_ocean`), para o ícone; vazio quando o spawn não declara. */
+  biomeIds: string[];
+  /** `timeRange` do spawn, quando o arquivo traz. */
+  time: string | null;
   /** Horário, clima, luz, estrutura, altura e demais condições, já em texto. */
   conditions: string[];
   levelMin: number;
@@ -446,41 +483,8 @@ export type CaptureRequirement = {
   status: 'cumprido' | 'pendente' | 'não verificado';
 };
 
-export type CaptureCandidate = {
-  speciesId: string;
-  /** Por que ajuda contra o adversário da lacuna (tipo, dano, Speed), em texto. */
-  reason: string;
-  /** Só spawns naturais conhecidos; espécie sem spawn conhecido nunca vira candidata nem ganha local inventado. */
-  spawns: CaptureSpawn[];
-  /** Regra do modpack pelo nível do primeiro Pokémon da party: `depende-do-nível` quando só parte da faixa de nível está liberada. */
-  catchable: 'liberada' | 'depende-do-nível' | 'bloqueada' | 'não verificado';
-  catchableReason: string;
-  requirements: CaptureRequirement[];
-};
-
-/** Indivíduo que o jogador já tem (party ou PC, fora do time) e que cobre a lacuna: aparece antes de qualquer captura. */
-export type CaptureOwned = {uuid: string; speciesId: string; level: number; container: 'party' | 'pc'; reason: string};
-
-export type CaptureGap = {
-  opponentId: string;
-  speciesId: string;
-  level: number;
-  owned: CaptureOwned[];
-  candidates: CaptureCandidate[];
-  /** Explica quando não há candidato (por exemplo, nenhuma espécie com spawn natural cobre a lacuna). */
-  note: string | null;
-};
-
-export type CapturePlanResult = {
-  /** Nível do primeiro Pokémon da party; nulo se a party está vazia. O app não vê quem está desmaiado. */
-  firstPartyLevel: number | null;
-  gaps: CaptureGap[];
-  assumptions: string[];
-  limits: string[];
-};
-
 /** Origem do level cap usado no treino: `desconhecida` quando o app não sabe o cap (nada é inferido do arquivo de configuração). */
-export type TrainingCapOrigin = 'informado' | 'desconhecida';
+type TrainingCapOrigin = 'informado' | 'desconhecida';
 
 export type TrainingPlanMember = {uuid: string; usefulMoveIds: string[]};
 
@@ -495,7 +499,7 @@ export type TrainingPlanRequest = {
 };
 
 /** Golpe aprendido por nível entre o nível atual (exclusive) e o alvo (inclusive). */
-export type TrainingMove = {moveId: string; level: number; useful: boolean};
+type TrainingMove = {moveId: string; level: number; useful: boolean};
 
 export type TrainingStatKey = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe';
 
@@ -517,9 +521,11 @@ export type TrainingEvPlan = {
   suggestedEvs: Partial<Record<TrainingStatKey, number>>;
   /** De 1 a 3 espécies que rendem os EVs sugeridos; vazio quando não há rendimento conhecido ou não-determinado. */
   sources: TrainingEvSource[];
+  /** Atributo real hoje e com 252 de EV nele, no nível atual; `null` quando falta IV, EV, natureza ou habilidade. */
+  stats: Record<TrainingStatKey, {now: number; max: number}> | null;
 };
 
-export type TrainingPlanMemberResult = {
+type TrainingPlanMemberResult = {
   uuid: string;
   speciesId: string;
   level: number;
@@ -536,6 +542,84 @@ export type TrainingPlanMemberResult = {
 
 export type TrainingPlanResult = {
   members: TrainingPlanMemberResult[];
+  assumptions: string[];
+  limits: string[];
+};
+
+export type OutlookRequest = {
+  sources: Array<{kind: 'party' | 'pc'; sha256: string}>;
+  /** PvE geral usa a faixa de adversários do nível do jogador; treinador usa o time dele. */
+  goal: GuideGoal;
+  /** Limita o horizonte. Nulo = sem cap conhecido. */
+  levelCap: number | null;
+  jobId?: string;
+};
+
+type OutlookOpponent = {id: string; speciesId: string; level: number};
+
+/** Um ponto da jornada do membro: hoje, cada evolução até o horizonte e o horizonte. */
+type OutlookStep = {
+  kind: 'hoje' | 'evolução' | 'horizonte';
+  speciesId: string;
+  formId: string;
+  level: number;
+  /** Adversários vencidos, sempre de `total`. */
+  wins: number;
+  total: number;
+};
+
+type OutlookNext =
+  | {kind: 'evolui'; speciesId: string; formId: string; level: number; wins: number; total: number}
+  | {kind: 'item'; speciesId: string; formId: string; itemId: string; level: number; wins: number; total: number}
+  | {kind: 'condição'; speciesId: string; formId: string; text: string; level: number; wins: number; total: number}
+  /** Alguém do PC rende mais no lugar deste membro. */
+  | {kind: 'troca'; uuid: string; speciesId: string; formId: string; level: number; wins: number; total: number}
+  | {kind: 'mantém'; speciesId: string; formId: string; level: number; wins: number; total: number};
+
+export type OutlookIdealMove = {
+  moveId: string;
+  averagePercent: number;
+  /** Ganho de dano sobre o golpe atual; nulo quando o atual não causa dano. */
+  gainPercent: number | null;
+  source: 'sabe' | 'nível' | 'evolução';
+  /** Nível em que aprende; nulo quando já sabe. */
+  level: number | null;
+};
+
+type OutlookMoveSlot = {
+  /** Nulo = espaço livre. */
+  moveId: string | null;
+  averagePercent: number | null;
+  ideal: OutlookIdealMove | null;
+};
+
+export type OutlookMember = {
+  uuid: string;
+  /** Está no PC e é sugerido para uma vaga livre da party; não conta em `covered`. */
+  fromPc: boolean;
+  speciesId: string;
+  formId: string;
+  level: number;
+  /** Alinhado a `OutlookResult.opponents`. */
+  wins: boolean[];
+  steps: OutlookStep[];
+  next: OutlookNext;
+  /** Resultado no horizonte se ele ficar como está; só vem quando `next.kind === 'troca'`. */
+  stay: OutlookStep | null;
+  /** Sempre 4 posições, na ordem dos golpes equipados. */
+  moves: OutlookMoveSlot[];
+};
+
+export type OutlookResult = {
+  referenceLevel: number;
+  horizonLevel: number;
+  opponents: OutlookOpponent[];
+  /** Na ordem da party, seguidos dos sugeridos do PC para as vagas livres; no máximo 6. */
+  members: OutlookMember[];
+  /** Quantos adversários ao menos um membro vence hoje. */
+  covered: number;
+  /** Membros da party que não entraram na conta, com motivo legível. */
+  excluded: Array<{uuid: string; reason: string}>;
   assumptions: string[];
   limits: string[];
 };
@@ -681,8 +765,17 @@ export type PackCampaignSeries = {
   optionalTrainerIds: string[];
 };
 
+/** Consequência de um golpe nos textos do modpack; `chance` é a probabilidade em % (100 = sempre). */
+type MoveEffect = {
+  chance: number | null;
+  /** Condição aplicada, com a mesma chave da dica (`brn`, `par`, `slp`…). */
+  status?: string;
+  boosts?: Record<string, number>;
+  selfBoosts?: Record<string, number>;
+};
+
 export type PackTexts = {
-  moves: Record<string, {pp: number | null; accuracy: number | null; description: string | null}>;
+  moves: Record<string, {pp: number | null; accuracy: number | null; description: string | null; effects?: MoveEffect[]}>;
   abilities: Record<string, string>;
 };
 
@@ -693,6 +786,10 @@ export type PackContext = {
   availablePacks: Array<{id: string; name: string}>;
   catalog: PackCatalogSummary;
   campaign: Record<string, PackCampaignSeries>;
+  /** Linha evolutiva normal por slug do catálogo: do estágio inicial ao final, com nível, item ou condição entre eles. */
+  evolutionLines: Record<string, Array<{speciesId: string; level: number | null; itemId: string | null; condition?: string | null}>>;
+  /** Ramos com mais de um final (Eevee): até três artes para empilhar ao lado da linha. */
+  evolutionBranches: Record<string, Array<{speciesId: string; level: number | null; itemId: string | null; condition?: string | null}>>;
   texts: PackTexts;
 };
 
@@ -753,6 +850,8 @@ export type CompanionApi = {
   buildCapturePlan(request: CapturePlanRequest): Promise<CapturePlanResult>;
   /** Treino até o level cap: nível-alvo, golpes no caminho e EVs por papel. Cancelável por `cancel(request.jobId)`. */
   buildTrainingPlan(request: TrainingPlanRequest): Promise<TrainingPlanResult>;
+  /** Perspectiva da equipe: vitórias hoje, jornada até o horizonte, troca pelo PC e golpe ideal. Cancelável por `cancel(request.jobId)`. */
+  buildTeamOutlook(request: OutlookRequest): Promise<OutlookResult>;
 };
 
 declare global {

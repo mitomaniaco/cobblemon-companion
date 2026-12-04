@@ -1,0 +1,94 @@
+.keyword {
+  color: color-mix(in oklab, var(--kw) 72%, var(--color-text));
+  font-weight: 600;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.tip {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.tipHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tipIcon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--kw);
+  color: var(--color-canvas);
+  font-size: 20px;
+}
+
+.tipIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tipHead b {
+  font-size: 15px;
+}
+
+.tipHead em {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--kw) 25%, var(--color-raised));
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.rows svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--color-muted);
+}
+
+.rows b {
+  color: var(--color-text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .keyword {
+    color: CanvasText;
+    text-decoration-color: CanvasText;
+  }
+
+  .tipIcon {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

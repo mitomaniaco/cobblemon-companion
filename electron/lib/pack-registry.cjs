@@ -101,6 +101,10 @@ function loadPackFromDisk(packId, packsRoot = PACKS_ROOT, allowedIds = REGISTERE
   const loadGuideData = () => {
     if (guideCache) return guideCache;
     const read = (name) => readJson(path.join(paths.guideDir, `${name}.json`), `${name}.json (${packId})`);
+    const readOptional = (name) => {
+      const file = path.join(paths.guideDir, `${name}.json`);
+      return fs.existsSync(file) ? readJson(file, `${name}.json (${packId})`) : null;
+    };
     guideCache = {
       trainers: read('trainers'),
       series: read('series'),
@@ -108,6 +112,7 @@ function loadPackFromDisk(packId, packsRoot = PACKS_ROOT, allowedIds = REGISTERE
       learnsets: read('learnsets'),
       evolutions: read('evolutions'),
       forms: read('forms'),
+      evYields: readOptional('ev-yields'),
       compatibility: catalog,
       pack: meta,
     };
@@ -159,6 +164,76 @@ function resolveActivePackId({configPath = DEFAULT_CONFIG_PATH, dataSource = 'sa
   return readConfiguredPackId(configPath);
 }
 
+const CONDITION_PATTERNS = [
+  [/friendship/, 'amizade'],
+  [/time_range/, 'horário'],
+  [/biome/, 'bioma'],
+  [/has_move/, 'golpe'],
+  [/held_item/, 'item'],
+];
+
+/** Como se chega a um estágio: nível, item usado ou o nome da condição especial. */
+function stageRequirement(evolution) {
+  const text = evolution?.requirement ?? '';
+  const level = /level\(minLevel=(\d+)\)/.exec(text)?.[1];
+  const itemId = /requiredContext=([^\s;]+)/.exec(text)?.[1] ?? null;
+  const condition = evolution?.method === 'trade' ? 'troca' : (CONDITION_PATTERNS.find(([pattern]) => pattern.test(text))?.[1] ?? null);
+  return {level: level === undefined ? null : Number(level), itemId, condition: itemId === null ? condition : null};
+}
+
+/** Linha evolutiva de cada espécie, do estágio inicial ao final, pelo ramo que passa por ela. */
+function buildEvolutionLines(evolutions) {
+  const parents = new Map();
+  const children = new Map();
+  for (const [slug, list] of Object.entries(evolutions ?? {})) {
+    for (const evolution of list) {
+      if (evolution.toFormId !== 'normal') continue;
+      const target = evolution.to.replace(/^[^:]+:/, '');
+      if (!parents.has(target)) parents.set(target, slug);
+      if (!children.has(slug)) children.set(slug, []);
+      children.get(slug).push(evolution);
+    }
+  }
+  const lines = {};
+  for (const slug of Object.keys(evolutions ?? {})) {
+    const ancestors = [];
+    let current = slug;
+    const seen = new Set();
+    while (parents.has(current) && !seen.has(current) && ancestors.length < 2) {
+      seen.add(current);
+      current = parents.get(current);
+      ancestors.unshift(current);
+    }
+    const slugs = [...ancestors, slug];
+    let last = slug;
+    while (slugs.length < 3) {
+      const next = (children.get(last) ?? []).find((evolution) => evolution.toFormId === 'normal');
+      if (!next) break;
+      const target = next.to.replace(/^[^:]+:/, '');
+      slugs.push(target);
+      last = target;
+    }
+    const path = slugs.map((stageSlug, index) => {
+      if (index === 0) return {speciesId: `cobblemon:${stageSlug}`, level: null, itemId: null, condition: null};
+      const evolution = (children.get(slugs[index - 1]) ?? []).find((candidate) => candidate.to.replace(/^[^:]+:/, '') === stageSlug);
+      return {speciesId: `cobblemon:${stageSlug}`, ...stageRequirement(evolution)};
+    });
+    if (path.length > 0) lines[slug] = path;
+  }
+  return lines;
+}
+
+/** Até três finais de um ramo (Eevee): artes empilhadas ao lado da linha principal. */
+function buildEvolutionBranches(evolutions) {
+  const branches = {};
+  for (const [slug, list] of Object.entries(evolutions ?? {})) {
+    const choices = list.filter((evolution) => evolution.toFormId === 'normal');
+    if (choices.length <= 1) continue;
+    branches[slug] = choices.slice(0, 3).map((evolution) => ({speciesId: evolution.to, ...stageRequirement(evolution)}));
+  }
+  return branches;
+}
+
 /** Contexto público do perfil ativo para o renderer (metadados, capacidades, catálogo, campanha e textos). */
 function buildPackContext(packId = DEFAULT_PACK_ID, options = {}) {
   const pack = getPack(packId, options);
@@ -182,6 +257,8 @@ function buildPackContext(packId = DEFAULT_PACK_ID, options = {}) {
       natures: pack.catalog.natures,
     },
     campaign: guide.campaign,
+    evolutionLines: buildEvolutionLines(guide.evolutions),
+    evolutionBranches: buildEvolutionBranches(guide.evolutions),
     texts,
   };
 }

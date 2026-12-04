@@ -1,22 +1,9 @@
 import {lazy, Suspense, useCallback, useEffect, useRef, useState} from 'react';
-import {
-  Archive,
-  ArrowClockwise,
-  ArrowsLeftRight,
-  Compass,
-  Flask,
-  Info,
-  Lifebuoy,
-  LockSimple,
-  SignOut,
-  Sword,
-  UsersThree,
-} from '@phosphor-icons/react';
-import {DemoWorkspace} from '../features/demo/DemoWorkspace';
+import {Archive, ArrowClockwise, Compass, Flask, Lifebuoy, LockSimple, SignOut, Sword, UsersThree, Warning} from '@phosphor-icons/react';
 import {useDamagePlanner} from '../features/damage/controller';
+import {damageActorBlocker} from '../features/damage/model';
 import {CollectionWorkspace} from '../features/collection/CollectionWorkspace';
 import {IndividualWorkspace} from '../features/individual/IndividualWorkspace';
-import type {IndividualWorkspaceTab} from '../features/individual/IndividualWorkspace';
 import {
   getCompanionApi,
   type DataSource,
@@ -31,6 +18,7 @@ import {useBattlePlan} from '../features/guide/useBattlePlan';
 import {useEvolutionPlan} from '../features/guide/useEvolutionPlan';
 import {useCapturePlan} from '../features/guide/useCapturePlan';
 import {useTrainingPlan} from '../features/guide/useTrainingPlan';
+import {useTeamOutlook} from '../features/guide/useTeamOutlook';
 import {resolveEffectiveLevelCap, useLevelCapState} from '../features/guide/level-cap-state';
 import {useGuideProgress} from '../features/guide/useGuideProgress';
 import {usePlayerAvatar} from '../features/guide/usePlayerAvatar';
@@ -40,28 +28,18 @@ import {usePackContext, type PackContextState} from './usePackContext';
 import {useSaveAccounts, type SaveAccountsUiState} from './useSaveAccounts';
 import {useTrainerSession, type TrainerSessionRefreshOptions} from './useTrainerSession';
 import {scrubDiagnosticText} from '../platform/diagnostics';
-import {Button, Dialog, PokeBallMark, setArtworkManifest, StatusMessage, Switch, type ArtworkManifest} from '../ui';
+import {Button, Dialog, PokeBallMark, resetArtworkManifest, setArtworkManifest, StatusMessage, Switch, type ArtworkManifest} from '../ui';
 import styles from './TrainerApp.module.css';
 
 const DamageWorkspace = lazy(() => import('../features/damage/DamageWorkspace').then((module) => ({default: module.DamageWorkspace})));
 const HelpWorkspace = lazy(() => import('./HelpWorkspace'));
 const GuideWorkspace = lazy(() => import('../features/guide/GuideWorkspace').then((module) => ({default: module.GuideWorkspace})));
 
-type Workspace = 'guide' | 'team' | 'pc' | 'help' | 'damage' | 'demo';
+type Workspace = 'guide' | 'team' | 'pc' | 'help' | 'damage';
 type CompactPanel = 'collection' | 'detail';
 type FocusRequest = CompactPanel | 'help';
 
 type CollectionView = 'team' | 'pc';
-
-type CollectionState = {
-  search: string;
-  boxFilter: string | null;
-};
-
-const INITIAL_COLLECTION_STATE: Record<CollectionView, CollectionState> = {
-  team: {search: '', boxFilter: null},
-  pc: {search: '', boxFilter: null},
-};
 
 type NavigationItem = {
   id: Workspace;
@@ -76,10 +54,7 @@ const PRIMARY_NAVIGATION: NavigationItem[] = [
   {id: 'damage', label: 'Dano', Icon: Sword},
 ];
 
-const SECONDARY_NAVIGATION: NavigationItem[] = [
-  {id: 'demo', label: 'Comparação fixa', Icon: ArrowsLeftRight},
-  {id: 'help', label: 'Ajuda e diagnóstico', Icon: Lifebuoy},
-];
+const SECONDARY_NAVIGATION: NavigationItem[] = [{id: 'help', label: 'Ajuda e diagnóstico', Icon: Lifebuoy}];
 
 const captureChipFormat = new Intl.DateTimeFormat('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
 
@@ -107,7 +82,6 @@ function workspaceTitle(workspace: Workspace) {
   if (workspace === 'team') return 'Equipe';
   if (workspace === 'pc') return 'PC';
   if (workspace === 'damage') return 'Planejador de dano';
-  if (workspace === 'demo') return 'Comparação fixa';
   return 'Ajuda e diagnóstico';
 }
 
@@ -116,12 +90,6 @@ function loaderDisplayName(loader: string) {
   if (loader === 'forge') return 'Forge';
   if (loader === 'fabric') return 'Fabric';
   return loader;
-}
-
-function formatPcTime(pcLastWriteAt: string | null, snapshot: PlayerSnapshot | null) {
-  if (pcLastWriteAt !== null) return formatAccountTime(pcLastWriteAt);
-  if (snapshot && !snapshot.sources.some((source) => source.kind === 'pc')) return 'ainda não criado';
-  return 'Desconhecida';
 }
 
 function PackBadgeIcon({src, className}: {src: string | null; className: string}) {
@@ -133,17 +101,13 @@ function PackBadgeIcon({src, className}: {src: string | null; className: string}
 
 function CaptureStatus({
   snapshot,
-  accountState,
   packContext,
   onOpenCaptureDialog,
 }: {
   snapshot: PlayerSnapshot | null;
-  accountState: SaveAccountsUiState;
   packContext: PackContext;
   onOpenCaptureDialog(): void;
 }) {
-  const account = selectedSaveAccount(accountState);
-  const warnings = saveAccountWarnings(accountState);
   const packTooltip = `${packContext.pack.name} · Cobblemon ${packContext.pack.cobblemonVersion} · ${loaderDisplayName(packContext.pack.loader)}`;
   return (
     <div className={styles.captureStatus}>
@@ -160,39 +124,6 @@ function CaptureStatus({
         </button>
         <span className={styles.captureChip}>{snapshot ? formatCaptureChip(snapshot.capturedAt) : 'Sem captura'}</span>
       </div>
-      {account ? (
-        <section className={styles.captureAccount} aria-label="Conta selecionada">
-          <strong>{safeAccountName(account.name)}</strong>
-          <span>Party · {formatAccountTime(account.partyLastWriteAt)}</span>
-          <span>PC · {formatPcTime(account.pcLastWriteAt, snapshot)}</span>
-          {(warnings.sameName || warnings.newerAccount) && (
-            <span className={styles.captureAccountWarning} role="status">
-              {warnings.sameName && 'Há outra conta com o mesmo nome. '}
-              {warnings.newerAccount && 'Há dados mais recentes em outra conta. '}
-              Confira a escolha em Captura.
-            </span>
-          )}
-        </section>
-      ) : accountState.phase === 'loading' ? (
-        <span className={styles.captureAccountLoading} role="status">
-          Lendo conta…
-        </span>
-      ) : null}
-      {accountState.phase === 'ready' && accountState.selectingAccountId !== null && (
-        <span className={styles.captureAccountLoading} role="status">
-          Salvando a seleção da conta…
-        </span>
-      )}
-      {accountState.phase === 'ready' && accountState.selectionError && (
-        <span className={styles.captureAccountWarning} role="alert">
-          Não foi possível selecionar a conta. A conta atual foi mantida.
-        </span>
-      )}
-      {accountState.phase === 'selection-refresh-error' && (
-        <span className={styles.captureAccountWarning} role="alert">
-          Conta selecionada, mas horários desconhecidos. Atualize a lista em Captura.
-        </span>
-      )}
     </div>
   );
 }
@@ -353,6 +284,11 @@ function SaveAccountPicker({
               );
             })}
           </ul>
+          {state.selectingAccountId !== null && (
+            <p className={styles.detailsEmpty} role="status">
+              Salvando a seleção da conta…
+            </p>
+          )}
         </>
       )}
       {(state.phase === 'error' || state.phase === 'selection-refresh-error' || state.phase === 'ready') && (
@@ -381,8 +317,6 @@ function CaptureDetails({
   onReloadAccounts(): void;
   onSelectAccount(account: SaveAccount): void;
 }) {
-  const warningCount = snapshot?.warnings?.length;
-
   return (
     <div className={styles.captureDetails}>
       <SaveProfilePicker state={packState} onReload={onReloadProfiles} onSelect={onSelectProfile} />
@@ -395,38 +329,13 @@ function CaptureDetails({
               <dd>{formatCaptureTime(snapshot.capturedAt)}</dd>
             </div>
             <div>
-              <dt>Mundo</dt>
-              <dd>{scrubDiagnosticText(snapshot.worldName)}</dd>
-            </div>
-            <div>
-              <dt>Consistência</dt>
-              <dd>Melhor esforço (best-effort)</dd>
-            </div>
-            <div>
               <dt>Avisos</dt>
-              <dd>{warningCount === undefined ? 'Não capturados' : `${warningCount}`}</dd>
+              <dd>{snapshot.warnings === undefined ? 'Não capturados' : `${snapshot.warnings.length}`}</dd>
             </div>
           </dl>
-          <section aria-labelledby="capture-sources-title">
-            <h3 id="capture-sources-title" className={styles.detailsHeading}>
-              Arquivos de origem
-            </h3>
-            {snapshot.sources.length === 0 ? (
-              <p className={styles.detailsEmpty}>Nenhum arquivo de origem registrado.</p>
-            ) : (
-              <ul className={styles.sourceList}>
-                {snapshot.sources.map((source) => (
-                  <li key={source.kind}>
-                    <span>{source.kind === 'party' ? 'Equipe' : 'PC'}</span>
-                    <span>Modificado em {formatCaptureTime(source.modifiedAt)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
           <section aria-labelledby="capture-warnings-title">
             <h3 id="capture-warnings-title" className={styles.detailsHeading}>
-              Avisos completos
+              Avisos
             </h3>
             {snapshot.warnings === undefined ? (
               <p className={styles.detailsEmpty}>Os avisos não foram capturados.</p>
@@ -554,10 +463,8 @@ export function TrainerApp() {
   const saveAccounts = useSaveAccounts(api, () => refreshSnapshot({supersedePending: true}), sourceRevision);
   const [workspace, setWorkspace] = useState<Workspace>('guide');
   const [damageReturnWorkspace, setDamageReturnWorkspace] = useState<Exclude<Workspace, 'damage'>>('team');
-  const [detailTab, setDetailTab] = useState<IndividualWorkspaceTab>('summary');
   const [guideTab, setGuideTab] = useState<GuideTab>('team');
   const [compactPanel, setCompactPanel] = useState<CompactPanel>('collection');
-  const [collectionStates, setCollectionStates] = useState(INITIAL_COLLECTION_STATE);
   const [snapshotRevision, setSnapshotRevision] = useState(0);
   const [isWideLayout, setIsWideLayout] = useState(() => window.matchMedia('(min-width: 1100px)').matches);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
@@ -569,7 +476,6 @@ export function TrainerApp() {
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [pendingCalculation, setPendingCalculation] = useState<{uuid: string; candidateMoveId?: string; slotIndex?: number} | null>(null);
   const pushedSnapshotRef = useRef<(snapshot: PlayerSnapshot) => void>(() => undefined);
-  const previousSelectionRef = useRef<string | null>(session.selectedUuid);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1100px)');
@@ -580,23 +486,21 @@ export function TrainerApp() {
   }, []);
 
   useEffect(() => {
-    if (session.phase !== 'loaded' || !session.snapshot) return;
-    const validBoxes = new Set(
-      session.snapshot.individuals.flatMap((individual) =>
-        individual.location.container === 'pc' ? [String(individual.location.box)] : [],
-      ),
-    );
-    setCollectionStates((current) => {
-      if (current.pc.boxFilter === null || validBoxes.has(current.pc.boxFilter)) return current;
-      return {...current, pc: {...current.pc, boxFilter: null}};
-    });
-  }, [session.phase, session.snapshot]);
+    if (!session.snapshot || (workspace !== 'team' && workspace !== 'pc')) return;
+    const target = workspace === 'pc' ? 'pc' : 'party';
+    const selected = session.snapshot.individuals.find((individual) => individual.uuid === session.selectedUuid);
+    if (selected?.location.container === target) return;
+    const first = session.snapshot.individuals
+      .filter((individual) => individual.location.container === target)
+      .sort((left, right) => {
+        if (left.location.container === 'party' && right.location.container === 'party') return left.location.slot - right.location.slot;
+        if (left.location.container === 'pc' && right.location.container === 'pc')
+          return left.location.box - right.location.box || left.location.slot - right.location.slot;
+        return 0;
+      })[0];
+    if (first) session.selectIndividual(first.uuid);
+  }, [workspace, session.snapshot, session.selectedUuid, session.selectIndividual]);
 
-  useEffect(() => {
-    if (previousSelectionRef.current === session.selectedUuid) return;
-    previousSelectionRef.current = session.selectedUuid;
-    setDetailTab('summary');
-  }, [session.selectedUuid]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: dependencies are intentional triggers for focus management on layout/workspace changes
   useEffect(() => {
     if (!focusRequest) return;
@@ -634,15 +538,22 @@ export function TrainerApp() {
   const selectedAccountName = selectedSaveAccount(saveAccounts.state)?.name;
   const playerName = selectedAccountName ? safeAccountName(selectedAccountName) : null;
   // Modo de teste da UI: a ponte de teste entrega um manifesto de artwork sintético (a produção não tem essa ponte).
+  // A demonstração usa o manifesto real empacotado: as capturas precisam das artes de verdade.
+  const demoSource = session.snapshot?.demo === true;
   useEffect(() => {
+    if (demoSource) {
+      resetArtworkManifest();
+      return;
+    }
     const testBridge = (window.cobblemonCompanion as {test?: {getArtworkManifest?: () => Promise<ArtworkManifest>}} | undefined)?.test;
     if (!testBridge?.getArtworkManifest) return;
     void testBridge.getArtworkManifest().then(setArtworkManifest, () => undefined);
-  }, []);
+  }, [demoSource]);
   const battlePlan = useBattlePlan(api, session.snapshot, guide.result, effectiveLevelCap, respectLevelCap);
-  const evolutions = useEvolutionPlan(api, session.snapshot, guide.result, effectiveLevelCap);
-  const captures = useCapturePlan(api, session.snapshot, guide.result);
-  const training = useTrainingPlan(api, session.snapshot, guide.result, effectiveLevelCap);
+  const outlook = useTeamOutlook(api, session.snapshot, guide.result, effectiveLevelCap);
+  const evolutions = useEvolutionPlan(api, session.snapshot, guide.result, outlook.result, effectiveLevelCap);
+  const captures = useCapturePlan(api, session.snapshot, guide.result, effectiveLevelCap);
+  const training = useTrainingPlan(api, session.snapshot, guide.result, outlook.result, effectiveLevelCap);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -682,12 +593,21 @@ export function TrainerApp() {
   const title = workspaceTitle(workspace);
   const safeSessionError = session.error ? scrubDiagnosticText(session.error) : null;
   const warningCount = session.snapshot?.warnings?.length ?? 0;
+  const accountWarnings = saveAccountWarnings(saveAccounts.state);
+  const hasCaptureWarning =
+    warningCount > 0 ||
+    accountWarnings.sameName ||
+    accountWarnings.newerAccount ||
+    saveAccounts.state.phase === 'error' ||
+    saveAccounts.state.phase === 'selection-refresh-error' ||
+    (saveAccounts.state.phase === 'ready' && Boolean(saveAccounts.state.selectionError)) ||
+    packState.profilesPhase === 'error' ||
+    Boolean(packState.selectionError);
 
   async function refreshSnapshot(options?: TrainerSessionRefreshOptions) {
     damageController.invalidateCalculation();
     setSnapshotRevision((revision) => revision + 1);
     setCompactPanel('collection');
-    setDetailTab('summary');
     await session.refresh(options);
   }
 
@@ -746,13 +666,11 @@ export function TrainerApp() {
   function openGuideCalculation(uuid: string, move: GuideTeamMember['moves'][number]) {
     const individual = session.snapshot?.individuals.find((candidate) => candidate.uuid === uuid);
     if (!individual) return;
-    setDetailTab('summary');
     session.selectIndividual(uuid);
     setPendingCalculation({uuid, ...guideCalculationTarget(individual, move)});
   }
 
   function selectIndividual(uuid: string) {
-    if (session.selectedUuid !== uuid) setDetailTab('summary');
     session.selectIndividual(uuid);
     setCompactPanel('detail');
     if (!isWideLayout) setFocusRequest('detail');
@@ -767,6 +685,11 @@ export function TrainerApp() {
     if (workspace !== 'damage') setDamageReturnWorkspace(workspace);
     if (candidateMoveId) damageController.selectCandidate(candidateMoveId);
     if (slotIndex !== undefined) damageController.selectSlot(slotIndex);
+    // Aberto pela navegação, o planejador começa por alguém da party que dê para calcular.
+    if (!candidateMoveId && slotIndex === undefined && (!selectedIndividual || damageActorBlocker(selectedIndividual))) {
+      const ready = session.snapshot?.individuals.find((entry) => entry.location.container === 'party' && !damageActorBlocker(entry));
+      if (ready) session.selectIndividual(ready.uuid);
+    }
     setWorkspace('damage');
   }
 
@@ -837,34 +760,28 @@ export function TrainerApp() {
               </div>
             </>
           )}
-          {workspace !== 'demo' && session.snapshot?.demo !== true && (
+          {session.snapshot?.demo !== true && (
             <>
               <CaptureStatus
                 snapshot={session.snapshot}
-                accountState={saveAccounts.state}
                 packContext={packState.context}
                 onOpenCaptureDialog={() => setIsCaptureDialogOpen(true)}
               />
               <div className={styles.headerActions}>
+                {hasCaptureWarning && (
+                  <Button
+                    className={styles.warningButton}
+                    variant="quiet"
+                    aria-label={`Avisos da captura${warningCount > 0 ? `: ${warningCount}` : ''}`}
+                    data-tooltip="Avisos da captura"
+                    onPress={() => setIsCaptureDialogOpen(true)}
+                  >
+                    <Warning aria-hidden="true" weight="bold" />
+                  </Button>
+                )}
                 <Switch isSelected={autoRefresh} onChange={changeAutoRefresh}>
                   Atualizar automaticamente
                 </Switch>
-                {(session.snapshot || saveAccounts.state.phase !== 'unavailable' || packState.profiles.length > 0) && (
-                  <Button
-                    className={styles.captureButton}
-                    variant="secondary"
-                    aria-label="Detalhes da captura"
-                    onPress={() => setIsCaptureDialogOpen(true)}
-                  >
-                    <Info aria-hidden="true" weight="bold" />
-                    <span aria-hidden="true">Captura</span>
-                    {warningCount > 0 && (
-                      <span className={styles.warningBadge} aria-hidden="true">
-                        {warningCount}
-                      </span>
-                    )}
-                  </Button>
-                )}
                 <Button
                   data-testid="refresh-snapshot"
                   className={styles.refreshButton}
@@ -881,16 +798,12 @@ export function TrainerApp() {
         </header>
 
         <main className={styles.content}>
-          {session.phase === 'loading' &&
-            switchingSource === null &&
-            !isCollectionWorkspace &&
-            workspace !== 'damage' &&
-            workspace !== 'demo' && (
-              <StatusMessage tone="info" title="Leitura local em andamento">
-                A captura anterior foi removida enquanto o Companion atualiza os dados.
-              </StatusMessage>
-            )}
-          {session.phase === 'error' && !isCollectionWorkspace && workspace !== 'damage' && workspace !== 'demo' && (
+          {session.phase === 'loading' && switchingSource === null && !isCollectionWorkspace && workspace !== 'damage' && (
+            <StatusMessage tone="info" title="Leitura local em andamento">
+              A captura anterior foi removida enquanto o Companion atualiza os dados.
+            </StatusMessage>
+          )}
+          {session.phase === 'error' && !isCollectionWorkspace && workspace !== 'damage' && (
             <>
               <StatusMessage className={styles.routeStatus} tone="error" title="A leitura não foi concluída">
                 {safeSessionError || 'A ponte local não conseguiu ler a captura.'}
@@ -909,127 +822,108 @@ export function TrainerApp() {
             </StatusMessage>
           )}
 
-          <div className={styles.demoRoute} hidden={workspace !== 'demo'}>
-            <DemoWorkspace isActive={workspace === 'demo'} />
-          </div>
-
-          {workspace !== 'demo' &&
-            (switchingSource !== null ? (
-              <SourceSwitchState target={switchingSource} />
-            ) : isCollectionWorkspace && noSnapshot ? (
-              <NoSnapshotState
+          {switchingSource !== null ? (
+            <SourceSwitchState target={switchingSource} />
+          ) : isCollectionWorkspace && noSnapshot ? (
+            <NoSnapshotState
+              phase={session.phase}
+              error={safeSessionError}
+              onRefresh={() => void refreshSnapshot()}
+              onOpenHelp={() => setWorkspace('help')}
+              onOpenDemo={() => void enterDemo()}
+            />
+          ) : workspace === 'help' ? (
+            <Suspense fallback={<RouteFallback blocks={3} />}>
+              <HelpWorkspace onOpenDemo={() => void enterDemo()} />
+            </Suspense>
+          ) : workspace === 'damage' ? (
+            <Suspense fallback={<RouteFallback blocks={2} />}>
+              <DamageWorkspace
+                individual={selectedIndividual}
+                snapshot={session.snapshot}
+                controller={damageController}
                 phase={session.phase}
                 error={safeSessionError}
+                returnButtonLabel={
+                  damageReturnWorkspace === 'team'
+                    ? 'Voltar à equipe'
+                    : damageReturnWorkspace === 'pc'
+                      ? 'Voltar ao PC'
+                      : damageReturnWorkspace === 'guide'
+                        ? 'Voltar ao guia'
+                        : 'Voltar à ajuda e diagnóstico'
+                }
+                onBack={returnFromDamage}
                 onRefresh={() => void refreshSnapshot()}
-                onOpenHelp={() => setWorkspace('help')}
-                onOpenDemo={() => void enterDemo()}
+                onSelectIndividual={session.selectIndividual}
               />
-            ) : workspace === 'help' ? (
-              <Suspense fallback={<RouteFallback blocks={3} />}>
-                <HelpWorkspace onOpenDemo={() => void enterDemo()} onOpenFixed={() => setWorkspace('demo')} />
-              </Suspense>
-            ) : workspace === 'damage' ? (
-              <Suspense fallback={<RouteFallback blocks={2} />}>
-                <DamageWorkspace
-                  individual={selectedIndividual}
+            </Suspense>
+          ) : workspace === 'guide' ? (
+            <Suspense fallback={<RouteFallback blocks={3} />}>
+              <GuideWorkspace
+                api={api}
+                packContext={packState.context}
+                playerAvatar={playerAvatar}
+                playerName={playerName}
+                snapshot={session.snapshot}
+                guide={guide}
+                battlePlan={battlePlan}
+                evolutions={evolutions}
+                captures={captures}
+                training={training}
+                outlook={outlook}
+                levelCapInput={levelCapInput}
+                onLevelCapInputChange={setLevelCapInput}
+                respectLevelCap={respectLevelCap}
+                onRespectLevelCapChange={setRespectLevelCap}
+                levelCap={effectiveLevelCap}
+                progress={progress}
+                progressLevelCap={progress.status === 'ready' ? progress.value.levelCap : null}
+                guideTab={guideTab}
+                onGuideTabChange={setGuideTab}
+                loading={session.phase === 'loading'}
+                onRefresh={() => void refreshSnapshot()}
+                onOpenCalculation={openGuideCalculation}
+              />
+            </Suspense>
+          ) : session.snapshot ? (
+            <div
+              className={styles.workspaceGrid}
+              data-wide={isWideLayout ? 'true' : 'false'}
+              data-panel={compactPanel}
+              data-view={collectionView}
+            >
+              <section className={styles.collectionPane} aria-label={collectionView === 'team' ? 'Equipe' : 'PC'}>
+                <CollectionWorkspace
                   snapshot={session.snapshot}
-                  controller={damageController}
-                  phase={session.phase}
-                  error={safeSessionError}
-                  returnButtonLabel={
-                    damageReturnWorkspace === 'team'
-                      ? 'Voltar à equipe'
-                      : damageReturnWorkspace === 'pc'
-                        ? 'Voltar ao PC'
-                        : damageReturnWorkspace === 'guide'
-                          ? 'Voltar ao guia'
-                          : 'Voltar à ajuda e diagnóstico'
-                  }
-                  onBack={returnFromDamage}
-                  onRefresh={() => void refreshSnapshot()}
+                  view={collectionView}
+                  selectedUuid={session.selectedUuid}
+                  onSelect={selectIndividual}
                 />
-              </Suspense>
-            ) : workspace === 'guide' ? (
-              <Suspense fallback={<RouteFallback blocks={3} />}>
-                <GuideWorkspace
-                  api={api}
-                  packContext={packState.context}
-                  playerAvatar={playerAvatar}
-                  playerName={playerName}
-                  snapshot={session.snapshot}
-                  guide={guide}
-                  battlePlan={battlePlan}
-                  evolutions={evolutions}
-                  captures={captures}
-                  training={training}
-                  levelCapInput={levelCapInput}
-                  onLevelCapInputChange={setLevelCapInput}
-                  respectLevelCap={respectLevelCap}
-                  onRespectLevelCapChange={setRespectLevelCap}
-                  levelCap={effectiveLevelCap}
-                  progress={progress}
-                  progressLevelCap={progress.status === 'ready' ? progress.value.levelCap : null}
-                  guideTab={guideTab}
-                  onGuideTabChange={setGuideTab}
-                  loading={session.phase === 'loading'}
-                  onRefresh={() => void refreshSnapshot()}
-                  onOpenCalculation={openGuideCalculation}
-                />
-              </Suspense>
-            ) : session.snapshot ? (
-              <div className={styles.workspaceGrid} data-wide={isWideLayout ? 'true' : 'false'} data-panel={compactPanel}>
-                <section className={styles.collectionPane} aria-label={collectionView === 'team' ? 'Equipe' : 'PC'}>
-                  <CollectionWorkspace
-                    snapshot={session.snapshot}
-                    view={collectionView}
-                    search={collectionStates[collectionView].search}
-                    onSearchChange={(value) =>
-                      setCollectionStates((current) => ({
-                        ...current,
-                        [collectionView]: {...current[collectionView], search: value},
-                      }))
-                    }
-                    boxFilter={collectionStates.pc.boxFilter}
-                    onBoxFilterChange={(value) =>
-                      setCollectionStates((current) => ({
-                        ...current,
-                        pc: {...current.pc, boxFilter: value},
-                      }))
-                    }
-                    selectedUuid={session.selectedUuid}
-                    onSelect={selectIndividual}
-                    onClearFilters={() =>
-                      setCollectionStates((current) => ({
-                        ...current,
-                        [collectionView]: {search: '', boxFilter: null},
-                      }))
-                    }
-                  />
-                </section>
+              </section>
 
-                <section className={styles.detailPane} aria-label="Ficha do indivíduo selecionado">
-                  {selectedIndividual ? (
-                    <IndividualWorkspace
-                      individual={selectedIndividual}
-                      snapshot={session.snapshot}
-                      selectedTab={detailTab}
-                      onTabChange={setDetailTab}
-                      returnButtonLabel={collectionView === 'team' ? 'Voltar à equipe' : 'Voltar ao PC'}
-                      showReturnButton={!isWideLayout}
-                      onReturn={returnToCollection}
-                      moveSwapPlan={session.moveSwapPlan}
-                      onMoveSwapPlanChange={session.updateMoveSwap}
-                      onOpenDamage={navigateToDamage}
-                    />
-                  ) : (
-                    <div className={styles.emptyDetail}>
-                      <PokeBallMark className={styles.emptyDetailMark} />
-                      <p>Selecione um Pokémon</p>
-                    </div>
-                  )}
-                </section>
-              </div>
-            ) : null)}
+              <section className={styles.detailPane} aria-label="Ficha do indivíduo selecionado">
+                {selectedIndividual ? (
+                  <IndividualWorkspace
+                    individual={selectedIndividual}
+                    snapshot={session.snapshot}
+                    packContext={packState.context}
+                    returnButtonLabel={collectionView === 'team' ? 'Voltar à equipe' : 'Voltar ao PC'}
+                    showReturnButton={!isWideLayout}
+                    onReturn={returnToCollection}
+                    moveSwapPlan={session.moveSwapPlan}
+                    onMoveSwapPlanChange={session.updateMoveSwap}
+                    onOpenDamage={navigateToDamage}
+                  />
+                ) : (
+                  <div className={styles.emptyDetail}>
+                    <PokeBallMark className={styles.emptyDetailMark} />
+                    <p>Selecione um Pokémon</p>
+                  </div>
+                )}
+              </section>
+            </div>
+          ) : null}
         </main>
       </div>
 

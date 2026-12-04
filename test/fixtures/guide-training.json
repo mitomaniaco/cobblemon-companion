@@ -10,5 +10,66 @@
       ]
     },
     "gardevoir": {"levelUp": [{"level": 20, "moveId": "cobblemon:psychic"}]}
+  },
+  "evYields": {
+    "starly": {"spe": 1},
+    "pidgey": {"spe": 1},
+    "rattata": {"spe": 1},
+    "zigzagoon": {"spe": 1},
+    "psyduck": {"spa": 1},
+    "golduck": {"spa": 2},
+    "wooper": {"spa": 1},
+    "hoothoot": {"spd": 1},
+    "chansey": {"hp": 2},
+    "machop": {"atk": 1},
+    "geodude": {"def": 1},
+    "gardevoir": {"spa": 3}
+  },
+  "spawns": {
+    "pools": {
+      "species": {
+        "starly": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_plains"]}, "position": "surface", "weight": 20}
+        ],
+        "pidgey": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_forest"]}, "position": "surface", "weight": 10}
+        ],
+        "rattata": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_plains"]}, "position": "surface", "weight": 8}
+        ],
+        "zigzagoon": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_plains"]}, "position": "surface", "weight": 4}
+        ],
+        "psyduck": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_freshwater"], "timeRange": "day"}, "position": "surface", "weight": 5}
+        ],
+        "golduck": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_freshwater"]}, "position": "surface", "weight": 1}
+        ],
+        "wooper": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 30, "max": 40}, "features": [], "condition": {"biomes": ["#cobblemon:is_swamp"]}, "position": "surface", "weight": 50}
+        ],
+        "hoothoot": [
+          {"type": "pokemon", "bucket": "rare", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_forest"]}, "position": "surface", "weight": 90}
+        ],
+        "chansey": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 30, "max": 40}, "features": [], "condition": {"biomes": ["#cobblemon:is_plains"]}, "position": "surface", "weight": 70}
+        ],
+        "machop": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_hills"]}, "position": "surface", "weight": 5}
+        ],
+        "geodude": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_mountain"]}, "position": "surface", "weight": 5}
+        ],
+        "bidoof": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_freshwater"], "neededNearbyBlocks": ["minecraft:water"]}, "position": "surface", "weight": 60}
+        ],
+        "gardevoir": [
+          {"type": "pokemon", "bucket": "common", "level": {"min": 2, "max": 6}, "features": [], "condition": {"biomes": ["#cobblemon:is_plains"]}, "position": "surface", "weight": 99}
+        ]
+      }
+    },
+    "biomes": {"names": {}, "tags": {}, "incompleteTags": {}},
+    "rules": {}
   }
 }

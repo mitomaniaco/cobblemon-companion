@@ -9,6 +9,7 @@ import {
   type DamageConfirmationKey,
   type DamagePlannerState,
   type DamageTargetDraft,
+  type DamageTrainingOption,
   type DamageWorkspaceIdentity,
 } from './model';
 
@@ -16,6 +17,7 @@ export type DamagePlannerController = {
   state: DamagePlannerState;
   selectSlot(slotIndex: number): void;
   selectCandidate(moveId: string): void;
+  applyTraining(training: DamageTrainingOption): void;
   updateTarget(patch: Partial<DamageTargetDraft>): void;
   updateStat(group: 'ivs' | 'evs', stat: PlayerStat, value: string): void;
   updateConfirmation(key: DamageConfirmationKey, checked: boolean): void;
@@ -52,6 +54,10 @@ export function useDamagePlanner(
     dispatch({type: 'candidate-selected', identity: latestIdentityRef.current, candidateMoveId: moveId});
   }, []);
 
+  const applyTraining = useCallback((training: DamageTrainingOption) => {
+    dispatch({type: 'training-applied', identity: latestIdentityRef.current, training});
+  }, []);
+
   const updateTarget = useCallback((patch: Partial<DamageTargetDraft>) => {
     dispatch({type: 'target-updated', identity: latestIdentityRef.current, patch});
   }, []);
@@ -71,15 +77,34 @@ export function useDamagePlanner(
 
   const calculate = useCallback(async () => {
     const calculationIdentity = latestIdentityRef.current;
-    const request = buildRealDamageRequest(individual, snapshot, state);
-    if (!request || !sameDamageIdentity(state.identity, calculationIdentity)) return;
+    const currentRequest = buildRealDamageRequest(individual, snapshot, state);
+    if (!currentRequest || !sameDamageIdentity(state.identity, calculationIdentity)) return;
 
     const requestId = ++requestIdRef.current;
     dispatch({type: 'calculation-started', identity: calculationIdentity, requestId});
     try {
-      const response = await api().calculateRealDamage(request);
-      if (requestIdRef.current !== requestId || !sameDamageIdentity(latestIdentityRef.current, calculationIdentity)) return;
-      dispatch({type: 'calculation-succeeded', identity: calculationIdentity, requestId, result: response.result});
+      const slotCount = individual?.equippedMoves.length ?? 0;
+      const batch: Array<{slotIndex: number; result: Awaited<ReturnType<CompanionApi['calculateRealDamage']>>['result']}> = [];
+      let currentResult: Awaited<ReturnType<CompanionApi['calculateRealDamage']>>['result'] | null = null;
+      for (let slotIndex = 0; slotIndex < Math.min(4, slotCount); slotIndex += 1) {
+        const request =
+          slotIndex === state.currentSlotIndex
+            ? currentRequest
+            : buildRealDamageRequest(individual, snapshot, {...state, currentSlotIndex: slotIndex});
+        if (!request) continue;
+        const response = await api().calculateRealDamage(request);
+        if (requestIdRef.current !== requestId || !sameDamageIdentity(latestIdentityRef.current, calculationIdentity)) return;
+        batch.push({slotIndex, result: response.result});
+        if (slotIndex === state.currentSlotIndex) currentResult = response.result;
+      }
+      if (currentResult === null) throw new Error('O golpe escolhido não pôde ser calculado.');
+      dispatch({
+        type: 'calculation-succeeded',
+        identity: calculationIdentity,
+        requestId,
+        result: currentResult,
+        batch,
+      });
     } catch (cause) {
       if (requestIdRef.current !== requestId || !sameDamageIdentity(latestIdentityRef.current, calculationIdentity)) return;
       dispatch({
@@ -95,6 +120,7 @@ export function useDamagePlanner(
     state,
     selectSlot,
     selectCandidate,
+    applyTraining,
     updateTarget,
     updateStat,
     updateConfirmation,
