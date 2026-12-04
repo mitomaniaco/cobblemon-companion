@@ -5,7 +5,7 @@ const {COMPATIBILITY} = require('../real-damage.cjs');
 const {assessEligibility} = require('./eligibility.cjs');
 const {prepareOpponents, referenceLevelOf} = require('./engine.cjs');
 const {lookup, pveOpponents, trainerOpponents} = require('./opponents.cjs');
-const {evaluateAt, levelChain, newCache} = require('./outlook.cjs');
+const {coverage, evaluateAt, evolutionChain, levelChain, newCache, teamValue} = require('./outlook.cjs');
 
 const generation = calc.Generations.get(9);
 const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
@@ -159,18 +159,6 @@ function vectorCount(wins) {
   return wins.filter(Boolean).length;
 }
 
-function coverage(vectors) {
-  if (vectors.length === 0) return 0;
-  return vectors[0].filter((_, index) => vectors.some((wins) => wins[index])).length;
-}
-
-function depthOf(vectors) {
-  if (vectors.length === 0) return 0;
-  return vectors[0].filter((_, index) => vectors.filter((wins) => wins[index]).length >= 2).length;
-}
-
-const teamValue = (vectors) => 3 * coverage(vectors) + depthOf(vectors);
-
 function lineRoot(speciesId, parents) {
   let current = speciesId.replace(/^[^:]+:/, '');
   const seen = new Set();
@@ -216,8 +204,11 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
     .eligible.filter((entry) => entry.individual.location.container === 'party')
     .sort((left, right) => left.individual.location.slot - right.individual.location.slot)
     .slice(0, 6);
-  const firstParty = [...party].sort((left, right) => left.individual.location.slot - right.individual.location.slot)[0];
-  const firstPartyLevel = Number.isSafeInteger(firstParty?.individual.level) ? firstParty.individual.level : null;
+  // A regra do modpack olha o primeiro da party de verdade, mesmo que ele não entre no cálculo.
+  const firstParty = individuals
+    .filter((individual) => individual.location.container === 'party')
+    .sort((left, right) => left.location.slot - right.location.slot)[0];
+  const firstPartyLevel = Number.isSafeInteger(firstParty?.level) ? firstParty.level : null;
   const ceiling = captureCeiling({hasCatchLevelRule, firstPartyLevel, rules: data.spawns.rules, referenceLevel});
   assumptions.push(
     hasCatchLevelRule
@@ -230,7 +221,7 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
   for (const entry of party) {
     await checkpoint();
     const today = evaluateAt(entry, entry.individual.speciesId, entry.individual.level, now, data, compatibility, cache);
-    const chain = levelChain(entry, horizonLevel, data, compatibility);
+    const chain = evolutionChain(entry, horizonLevel, future, data, compatibility, cache);
     const final = chain.at(-1) ?? {speciesId: entry.individual.speciesId, formId: entry.individual.formId, level: entry.individual.level};
     const horizon = evaluateAt(entry, final.speciesId, Math.max(horizonLevel, entry.individual.level), future, data, compatibility, cache);
     partyRows.push({
@@ -240,10 +231,9 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
       future: horizon ? horizon.wins : future.map(() => false),
     });
   }
-  const baseFutureValue = teamValue(partyRows.map((row) => row.future));
   const partyToday = partyRows.map((row) => row.today);
-  const owners = new Set(individuals.map((individual) => individual.speciesId));
-
+  const partyFuture = partyRows.map((row) => row.future);
+  const baseValue = teamValue(partyToday) + teamValue(partyFuture);
   const parents = new Map();
   for (const [speciesSlug, evolutions] of Object.entries(data.evolutions ?? {})) {
     for (const evolution of evolutions) {
@@ -252,10 +242,12 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
     }
   }
 
+  // Quem já tem alguém da linha evolutiva não precisa capturar outro.
+  const ownedLines = new Set(individuals.map((individual) => lineRoot(individual.speciesId, parents)));
   const rows = [];
   for (const candidate of candidateSpecies(data.spawns, compatibility)) {
     await checkpoint();
-    if (owners.has(candidate.speciesId)) continue;
+    if (ownedLines.has(lineRoot(candidate.speciesId, parents))) continue;
     const spawns = candidate.spawns
       .filter((spawn) => spawn.levelMin <= ceiling)
       .filter((spawn) => !spawn.conditions.some((condition) => condition.startsWith('estrutura:') || condition.startsWith('perto de')));
@@ -308,12 +300,13 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
     if (catchable === 'bloqueada') continue;
 
     let replaces = null;
-    let bestValue = baseFutureValue;
+    let bestValue = baseValue;
     if (futureWins !== null) {
       for (const [index, member] of partyRows.entries()) {
-        const nextFuture = partyRows.map((entry) => entry.future);
-        nextFuture[index] = futureWins;
-        const value = teamValue(nextFuture);
+        const nextFuture = partyFuture.with(index, futureWins);
+        // Tapar um buraco de hoje vale, desde que a equipe não fique pior depois.
+        if (coverage(nextFuture) < coverage(partyFuture)) continue;
+        const value = teamValue(partyToday.with(index, today)) + teamValue(nextFuture);
         if (value > bestValue) {
           bestValue = value;
           replaces = member;
@@ -324,7 +317,7 @@ async function buildCapturePlan({snapshot, request, data, checkpoint = async () 
     // Troca só entra se o substituto vence mais hoje ou no horizonte; não basta ganhar cobertura.
     if (winsToday <= vectorCount(replaces.today) && winsHorizon <= vectorCount(replaces.future)) continue;
     const replacedIndex = partyRows.findIndex((member) => member.uuid === replaces.uuid);
-    const coveredWith = coverage(partyRows.map((entry, index) => (index === replacedIndex ? today.slice(0, now.length) : entry.today)));
+    const coveredWith = coverage(partyRows.map((entry, index) => (index === replacedIndex ? today : entry.today)));
     const requirementRegions = candidate.regions ?? [];
     const requirements = [];
     if (hasCatchLevelRule) {

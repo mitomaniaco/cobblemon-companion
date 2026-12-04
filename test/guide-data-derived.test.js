@@ -97,5 +97,6 @@ describe('efeitos dos golpes', () => {
 
   it('golpe sem efeito fica sem lista', () => {
     expect(deriveMoveEffects({name: 'Tackle', boosts: null, self: null, secondary: null})).toEqual([]);
+    expect(deriveMoveEffects({name: 'Callback', secondary: {}})).toEqual([]);
   });
 });

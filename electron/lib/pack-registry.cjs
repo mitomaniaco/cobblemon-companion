@@ -164,7 +164,24 @@ function resolveActivePackId({configPath = DEFAULT_CONFIG_PATH, dataSource = 'sa
   return readConfiguredPackId(configPath);
 }
 
-/** Contexto público do perfil ativo para o renderer (metadados, capacidades, catálogo, campanha e textos). */
+const CONDITION_PATTERNS = [
+  [/friendship/, 'amizade'],
+  [/time_range/, 'horário'],
+  [/biome/, 'bioma'],
+  [/has_move/, 'golpe'],
+  [/held_item/, 'item'],
+];
+
+/** Como se chega a um estágio: nível, item usado ou o nome da condição especial. */
+function stageRequirement(evolution) {
+  const text = evolution?.requirement ?? '';
+  const level = /level\(minLevel=(\d+)\)/.exec(text)?.[1];
+  const itemId = /requiredContext=([^\s;]+)/.exec(text)?.[1] ?? null;
+  const condition = evolution?.method === 'trade' ? 'troca' : (CONDITION_PATTERNS.find(([pattern]) => pattern.test(text))?.[1] ?? null);
+  return {level: level === undefined ? null : Number(level), itemId, condition: itemId === null ? condition : null};
+}
+
+/** Linha evolutiva de cada espécie, do estágio inicial ao final, pelo ramo que passa por ela. */
 function buildEvolutionLines(evolutions) {
   const parents = new Map();
   const children = new Map();
@@ -177,24 +194,6 @@ function buildEvolutionLines(evolutions) {
       children.get(slug).push(evolution);
     }
   }
-  const requirement = (evolution) => {
-    const level = /level\(minLevel=(\d+)\)/.exec(evolution.requirement ?? '')?.[1];
-    const item = /requiredContext=([^\s;]+)/.exec(evolution.requirement ?? '')?.[1];
-    const condition = /friendship/.test(evolution.requirement ?? '')
-      ? 'amizade'
-      : /time_range/.test(evolution.requirement ?? '')
-        ? 'horário'
-        : /biome/.test(evolution.requirement ?? '')
-          ? 'bioma'
-          : /has_move/.test(evolution.requirement ?? '')
-            ? 'golpe'
-            : /trade/.test(evolution.requirement ?? '')
-              ? 'troca'
-              : /held_item/.test(evolution.requirement ?? '')
-                ? 'item'
-                : null;
-    return {level: level === undefined ? null : Number(level), itemId: item ?? null, condition};
-  };
   const lines = {};
   for (const slug of Object.keys(evolutions ?? {})) {
     const ancestors = [];
@@ -217,7 +216,7 @@ function buildEvolutionLines(evolutions) {
     const path = slugs.map((stageSlug, index) => {
       if (index === 0) return {speciesId: `cobblemon:${stageSlug}`, level: null, itemId: null, condition: null};
       const evolution = (children.get(slugs[index - 1]) ?? []).find((candidate) => candidate.to.replace(/^[^:]+:/, '') === stageSlug);
-      return {speciesId: `cobblemon:${stageSlug}`, ...requirement(evolution ?? {})};
+      return {speciesId: `cobblemon:${stageSlug}`, ...stageRequirement(evolution)};
     });
     if (path.length > 0) lines[slug] = path;
   }
@@ -230,30 +229,12 @@ function buildEvolutionBranches(evolutions) {
   for (const [slug, list] of Object.entries(evolutions ?? {})) {
     const choices = list.filter((evolution) => evolution.toFormId === 'normal');
     if (choices.length <= 1) continue;
-    branches[slug] = choices.slice(0, 3).map((evolution) => {
-      const level = /level\(minLevel=(\d+)\)/.exec(evolution.requirement ?? '')?.[1];
-      const item = /requiredContext=([^\s;]+)/.exec(evolution.requirement ?? '')?.[1];
-      return {
-        speciesId: evolution.to,
-        level: level === undefined ? null : Number(level),
-        itemId: item ?? null,
-        condition: /friendship/.test(evolution.requirement ?? '')
-          ? 'amizade'
-          : /time_range/.test(evolution.requirement ?? '')
-            ? 'horário'
-            : /biome/.test(evolution.requirement ?? '')
-              ? 'bioma'
-              : /has_move/.test(evolution.requirement ?? '')
-                ? 'golpe'
-                : /trade/.test(evolution.requirement ?? '')
-                  ? 'troca'
-                  : null,
-      };
-    });
+    branches[slug] = choices.slice(0, 3).map((evolution) => ({speciesId: evolution.to, ...stageRequirement(evolution)}));
   }
   return branches;
 }
 
+/** Contexto público do perfil ativo para o renderer (metadados, capacidades, catálogo, campanha e textos). */
 function buildPackContext(packId = DEFAULT_PACK_ID, options = {}) {
   const pack = getPack(packId, options);
   const guide = pack.loadGuideData();

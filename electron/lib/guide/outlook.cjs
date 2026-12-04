@@ -166,6 +166,10 @@ function conditionSentence(requirements) {
         return requirement.text;
       case 'natureza':
         return requirement.text;
+      case 'nível':
+        return requirement.text;
+      case 'troca':
+        return 'troca com outro jogador';
       default:
         return 'uma condição especial';
     }
@@ -178,7 +182,7 @@ function conditionSentence(requirements) {
  * Item vence qualquer contexto extra: bioma ou estrutura só separam a forma regional. Condição com natureza
  * incompatível com o indivíduo (`droppable`) não entra.
  */
-function classifyEvolution(evolution, {level, horizon, compatibility}) {
+function classifyEvolution(evolution, {entry, horizon, compatibility}) {
   const parts = String(evolution.requirement ?? '')
     .split('; ')
     .filter(Boolean);
@@ -192,7 +196,9 @@ function classifyEvolution(evolution, {level, horizon, compatibility}) {
   if (itemPart && (minLevel === null || minLevel <= horizon)) {
     return {kind: 'item', minLevel, itemId: withNamespace(itemPart.args.value), text: null};
   }
-  const variant = parseVariant(evolution, {level, known: [], movesKnown: false, nature: null, compatibility});
+  if (minLevel !== null && minLevel > horizon) return null;
+  const {level, observed} = entry.individual;
+  const variant = parseVariant(evolution, {level, known: [], movesKnown: false, nature: observed?.nature ?? null, compatibility});
   if (variant.droppable) return null;
   return {
     kind: 'condição',
@@ -214,7 +220,7 @@ function evolutionChain(entry, horizon, opponents, data, compatibility, cache) {
   for (let depth = 0; depth < MAX_CHAIN; depth += 1) {
     const options = (evolutionsOf(data, speciesId, formId) ?? [])
       .filter((evolution) => evolution.toFormId === 'normal' && lookup(compatibility.species, evolution.to))
-      .map((evolution) => ({evolution, step: classifyEvolution(evolution, {level: entry.individual.level, horizon, compatibility})}))
+      .map((evolution) => ({evolution, step: classifyEvolution(evolution, {entry, horizon, compatibility})}))
       .filter((option) => option.step);
     const viable = options.filter((option) => pokemonFor(entry, option.evolution.to, horizon, compatibility) !== null);
     if (viable.length === 0) break;
@@ -338,10 +344,11 @@ function moveSlots(entry, finalSpeciesId, finalLevel, riseLevel, pokemon, oppone
   const chosenNames = new Set(chosen.map((move) => move.name));
   const currentAverage = (moveId) => {
     if (!Object.hasOwn(compatibility.moves, moveId)) return null;
-    const values = opponents.map((opponent) =>
-      Math.min(100, percentCached(pokemon, opponent.pokemon, moveNameOf(moveId, compatibility), cache)),
+    const name = moveNameOf(moveId, compatibility);
+    // Mesma conta do golpe ideal (com precisão), senão o ganho compararia números diferentes.
+    return averageOf(
+      opponents.map((opponent) => Math.min(100, percentCached(pokemon, opponent.pokemon, name, cache)) * accuracyOf(name, texts)),
     );
-    return averageOf(values);
   };
   const slots = Array.from({length: MAX_MOVES}, (_, index) => {
     const moveId = equipped[index] ?? null;
@@ -369,6 +376,7 @@ function moveSlots(entry, finalSpeciesId, finalLevel, riseLevel, pokemon, oppone
           slot.moveId !== null &&
           slot.ideal === null &&
           Object.hasOwn(compatibility.moves, slot.moveId) &&
+          (slot.averagePercent ?? 0) < (idealAverage ?? 0) &&
           !chosenNames.has(moveNameOf(slot.moveId, compatibility)),
       )
       .sort((left, right) => {
@@ -497,7 +505,7 @@ async function buildTeamOutlook({snapshot, request, data, texts = null, checkpoi
       horizon === null
         ? Array.from({length: MAX_MOVES}, () => ({moveId: null, averagePercent: null, ideal: null}))
         : moveSlots(entry, final.speciesId, memberHorizon, riseLevel, horizon.pokemon, future, texts, data, compatibility, cache);
-    const moves = individual.equippedMovesKnown === true ? slots : slots.map((slot) => ({...slot, moveId: null, averagePercent: null}));
+    const moves = individual.equippedMovesKnown === true ? slots : slots.map(() => ({moveId: null, averagePercent: null, ideal: null}));
     return {
       entry,
       todayWins,
@@ -633,7 +641,7 @@ function levelChain(entry, horizon, data, compatibility) {
   for (let depth = 0; depth < MAX_CHAIN; depth += 1) {
     const options = (evolutionsOf(data, speciesId, formId) ?? [])
       .filter((evolution) => evolution.toFormId === 'normal' && lookup(compatibility.species, evolution.to))
-      .map((evolution) => ({evolution, step: classifyEvolution(evolution, {level: entry.individual.level, horizon, compatibility})}))
+      .map((evolution) => ({evolution, step: classifyEvolution(evolution, {entry, horizon, compatibility})}))
       .filter((option) => option.step?.kind === 'evolui');
     if (options.length === 0) break;
     const chosen = options[0];
@@ -650,4 +658,16 @@ function levelChain(entry, horizon, data, compatibility) {
   return steps;
 }
 
-module.exports = {buildTeamOutlook, idealCandidates, moveSlots, swapAccepted, evaluateAt, levelChain, newCache, pokemonFor};
+module.exports = {
+  buildTeamOutlook,
+  coverage,
+  evaluateAt,
+  evolutionChain,
+  idealCandidates,
+  levelChain,
+  moveSlots,
+  newCache,
+  pokemonFor,
+  swapAccepted,
+  teamValue,
+};

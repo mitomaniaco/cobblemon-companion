@@ -588,7 +588,8 @@ function cleanEffect(effect) {
   if (typeof effect.status === 'string' && effect.status.length > 0) output.status = effect.status;
   if (effect.boosts && Object.keys(effect.boosts).length > 0) output.boosts = effect.boosts;
   if (effect.selfBoosts && Object.keys(effect.selfBoosts).length > 0) output.selfBoosts = effect.selfBoosts;
-  return Object.keys(output).length > 0 ? output : null;
+  // Só a chance, sem dizer do quê, não é um efeito.
+  return output.status || output.boosts || output.selfBoosts ? output : null;
 }
 
 /**

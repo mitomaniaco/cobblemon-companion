@@ -27,7 +27,10 @@ describe('capturas ao alcance da party', () => {
     expect(all.every((suggestion) => suggestion.catchable !== 'bloqueada')).toBe(true);
     expect(all.every((suggestion) => suggestion.levelMin <= result.referenceLevel + 10)).toBe(true);
     expect(all.every((suggestion) => suggestion.winsHorizon >= 0)).toBe(true);
-    expect(new Set(all.map((suggestion) => suggestion.replaces.uuid)).size).toBeGreaterThan(0);
+    expect(all.length).toBeGreaterThan(0);
+    // Evoluções e pré-evoluções de quem o jogador já tem não são captura: Raichu com Pikachu, Wartortle com Squirtle.
+    const relatives = ['raichu', 'pichu', 'wartortle', 'arcanine', 'gloom', 'machoke', 'haunter'];
+    expect(all.filter((suggestion) => relatives.includes(suggestion.speciesId.replace('cobblemon:', '')))).toEqual([]);
     for (const suggestion of all) {
       expect(suggestion.fillsOpponentIds.every((id) => result.opponents.some((opponent) => opponent.id === id))).toBe(true);
       expect(suggestion.replaces.uuid.length).toBeGreaterThan(0);

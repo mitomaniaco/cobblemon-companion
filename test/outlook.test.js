@@ -1,4 +1,4 @@
-﻿import {createRequire} from 'node:module';
+import {createRequire} from 'node:module';
 import {describe, expect, it} from 'vitest';
 
 const require = createRequire(import.meta.url);
@@ -128,7 +128,7 @@ const run = (individuals, {levelCap = null, goal = {kind: 'trainer', trainerId: 
   });
 
 describe('perspectiva da equipe', () => {
-  it('evolução por nível dentro do horizonte entra na cadeia; acima nÃ£o entra', async () => {
+  it('evolução por nível dentro do horizonte entra na cadeia; acima não entra', async () => {
     const low = individual('charmander', 10, ['scratch']);
     const result = await run([low]);
     const [member] = result.members;
@@ -157,6 +157,24 @@ describe('perspectiva da equipe', () => {
     expect(eevee.members[0].next.kind).toBe('condição');
     expect(eevee.members[0].next.text).toMatch(/amizade/i);
     expect(eevee.members[0].next.text).toMatch(/horário/i);
+  });
+
+  it('condição com nível acima do horizonte ou natureza diferente não entra; a troca tem texto próprio', async () => {
+    const evolve = async (method, requirement) => {
+      const previous = data.evolutions.eevee;
+      data.evolutions.eevee = [{to: 'cobblemon:espeon', toFormId: 'normal', method, requirement}];
+      const result = await run([individual('eevee', 10, ['tackle'])]);
+      data.evolutions.eevee = previous;
+      return result.members[0].next;
+    };
+    expect((await evolve('level_up', 'level(minLevel=45); time_range(range=day)')).kind).toBe('mantém');
+    expect((await evolve('level_up', 'properties(target=nature=adamant)')).kind).toBe('mantém');
+    expect((await evolve('trade', 'none')).text).toMatch(/troca com outro jogador/i);
+  });
+
+  it('golpes não capturados não viram espaço livre com sugestão', async () => {
+    const result = await run([{...individual('charmander', 10, ['scratch']), equippedMovesKnown: false}]);
+    for (const member of result.members) expect(member.moves.every((slot) => slot.ideal === null)).toBe(true);
   });
 
   it('golpe de nível baixo da forma nova fica disponível com origem evolução', () => {

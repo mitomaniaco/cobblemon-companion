@@ -193,6 +193,7 @@ describe('pack-registry e capabilities por modpack', () => {
       'cobblemon:charizard',
     ]);
     expect(context.evolutionLines.gloom.some((stage) => stage.itemId !== null)).toBe(true);
+    expect(context.evolutionLines.machamp.at(-1)).toMatchObject({speciesId: 'cobblemon:machamp', condition: 'troca'});
   });
 
   it('recusa perfil fora da allowlist ou catálogo com rulesetId divergente (fail-closed)', () => {

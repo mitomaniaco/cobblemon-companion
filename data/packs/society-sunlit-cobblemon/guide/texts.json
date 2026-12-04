@@ -952,12 +952,7 @@
     "ceaselessedge": {
       "pp": 15,
       "accuracy": 90,
-      "description": "O usuário corta o alvo com sua lâmina de casco. Os estilhaços de casco deixados por este ataque permanecem espalhados sob o alvo como espinhos.",
-      "effects": [
-        {
-          "chance": null
-        }
-      ]
+      "description": "O usuário corta o alvo com sua lâmina de casco. Os estilhaços de casco deixados por este ataque permanecem espalhados sob o alvo como espinhos."
     },
     "celebrate": {
       "pp": 40,
@@ -1087,12 +1082,7 @@
     "clangoroussoulblaze": {
       "pp": 1,
       "accuracy": null,
-      "description": "Após obter Poder Z, o usuário, Kommo-o, ataca o Pokémon oponente com força total. Este movimento aumenta os atributos do usuário.",
-      "effects": [
-        {
-          "chance": null
-        }
-      ]
+      "description": "Após obter Poder Z, o usuário, Kommo-o, ataca o Pokémon oponente com força total. Este movimento aumenta os atributos do usuário."
     },
     "clearsmog": {
       "pp": 15,
@@ -1519,9 +1509,6 @@
       "accuracy": 95,
       "description": "O usuário cria uma tempestade de diamantes para causar dano aos Pokémon adversários. Isso também pode aumentar drasticamente a estatística de Defesa do usuário.",
       "effects": [
-        {
-          "chance": null
-        },
         {
           "chance": 100,
           "selfBoosts": {
@@ -6678,12 +6665,7 @@
     "stoneaxe": {
       "pp": 15,
       "accuracy": 90,
-      "description": "O usuário balança seus machados de pedra no alvo. Lascas de pedra deixadas para trás por este ataque flutuam ao redor do alvo.",
-      "effects": [
-        {
-          "chance": null
-        }
-      ]
+      "description": "O usuário balança seus machados de pedra no alvo. Lascas de pedra deixadas para trás por este ataque flutuam ao redor do alvo."
     },
     "stoneedge": {
       "pp": 5,
