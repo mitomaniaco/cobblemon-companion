@@ -38,6 +38,7 @@
   min-height: 0;
   flex-direction: column;
   gap: calc(0.7 * var(--u));
+  padding: calc(1.1 * var(--u)) 0;
 }
 
 .empty,
@@ -76,6 +77,11 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Adversário com poucos Pokémon: os cartões não esticam. */
+[data-column="adversario"] .side {
+  grid-auto-rows: minmax(0, calc(9 * var(--u)));
 }
 
 .side li {
@@ -378,6 +384,12 @@
   display: flex;
   flex: none;
   justify-content: flex-end;
+}
+
+.help button {
+  min-height: 24px;
+  padding: calc(0.2 * var(--u)) calc(0.8 * var(--u));
+  font-size: calc(0.85 * var(--u));
 }
 
 .incoming :global([data-mode="dealt"][data-level]),
