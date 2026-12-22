@@ -55,6 +55,32 @@ export function formIdOf(name) {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+const EV_YIELD_STATS = Object.freeze({
+  hp: 'hp',
+  attack: 'atk',
+  defence: 'def',
+  defense: 'def',
+  special_attack: 'spa',
+  special_defence: 'spd',
+  special_defense: 'spd',
+  speed: 'spe',
+});
+
+/**
+ * EV que a espécie rende ao ser derrotada, nas chaves do app (`hp, atk, def, spa, spd, spe`), só com o que é
+ * maior que zero. Sem `evYield` no JSON da espécie o resultado é `{}`, nunca zeros inventados.
+ */
+export function deriveEvYield(speciesJson) {
+  const output = {};
+  const raw = speciesJson?.evYield;
+  if (!raw || typeof raw !== 'object') return output;
+  for (const [key, value] of Object.entries(raw)) {
+    const stat = EV_YIELD_STATS[key];
+    if (stat && Number.isFinite(value) && value > 0) output[stat] = value;
+  }
+  return output;
+}
+
 /** Forma do alvo cuja lista de aspects está contida nos da evolução (a mais específica vence); sem aspects ou sem forma, `normal`. */
 function resultFormId(aspects, targetSpecies) {
   if (aspects.length === 0) return 'normal';
@@ -555,15 +581,79 @@ export function deriveAdvancements(files) {
 
 const ABILITY_DESCRIPTION_KEY = /^cobblemon\.ability\.([a-z0-9]+)\.desc$/;
 
+/** Efeito limpo: só os campos presentes, para o arquivo não crescer com `undefined`. */
+function cleanEffect(effect) {
+  const output = {};
+  if (typeof effect.chance === 'number' || effect.chance === null) output.chance = effect.chance;
+  if (typeof effect.status === 'string' && effect.status.length > 0) output.status = effect.status;
+  if (effect.boosts && Object.keys(effect.boosts).length > 0) output.boosts = effect.boosts;
+  if (effect.selfBoosts && Object.keys(effect.selfBoosts).length > 0) output.selfBoosts = effect.selfBoosts;
+  // Só a chance, sem dizer do quê, não é um efeito.
+  return output.status || output.boosts || output.selfBoosts ? output : null;
+}
+
+/**
+ * Efeitos secundários e próprios de um golpe a partir dos fatos literais do Showdown: `secondary` (ou o primeiro
+ * de `secondaries`), status/volatileStatus, boosts, self.boosts, dreno, crítico elevado e prioridade. Callback ou
+ * expressão que não seja literal é ignorado: melhor sem efeito do que com efeito inventado.
+ */
+export function deriveMoveEffects(facts) {
+  if (!facts || typeof facts !== 'object') return [];
+  const effects = [];
+  const secondary =
+    facts.secondary && typeof facts.secondary === 'object'
+      ? facts.secondary
+      : Array.isArray(facts.secondaries)
+        ? facts.secondaries[0]
+        : null;
+  if (secondary && typeof secondary === 'object') {
+    const boosts = secondary.boosts && typeof secondary.boosts === 'object' ? secondary.boosts : undefined;
+    const selfBoosts = secondary.self?.boosts && typeof secondary.self.boosts === 'object' ? secondary.self.boosts : undefined;
+    const status =
+      typeof secondary.status === 'string'
+        ? secondary.status
+        : typeof secondary.volatileStatus === 'string'
+          ? secondary.volatileStatus
+          : undefined;
+    const cleaned = cleanEffect({chance: typeof secondary.chance === 'number' ? secondary.chance : null, status, boosts, selfBoosts});
+    if (cleaned) effects.push(cleaned);
+  }
+  if (typeof facts.status === 'string') {
+    const cleaned = cleanEffect({chance: 100, status: facts.status});
+    if (cleaned) effects.push(cleaned);
+  }
+  if (typeof facts.volatileStatus === 'string') {
+    const cleaned = cleanEffect({chance: 100, status: facts.volatileStatus});
+    if (cleaned) effects.push(cleaned);
+  }
+  if (facts.boosts && typeof facts.boosts === 'object') {
+    const cleaned = cleanEffect(facts.target === 'self' ? {chance: 100, selfBoosts: facts.boosts} : {chance: 100, boosts: facts.boosts});
+    if (cleaned) effects.push(cleaned);
+  }
+  if (facts.self?.boosts && typeof facts.self.boosts === 'object') {
+    const cleaned = cleanEffect({chance: 100, selfBoosts: facts.self.boosts});
+    if (cleaned) effects.push(cleaned);
+  }
+  if (Array.isArray(facts.drain) && facts.drain.length === 2 && facts.drain[1] !== 0) {
+    effects.push({chance: 100, status: 'drain'});
+  }
+  if (typeof facts.critRatio === 'number' && facts.critRatio >= 2) effects.push({chance: null, status: 'crit'});
+  if (typeof facts.priority === 'number' && facts.priority > 0) effects.push({chance: null, status: 'prio'});
+  return effects;
+}
+
 /**
  * PP base, precisão e descrição em português dos golpes, e descrição em português das habilidades.
  * `lang`: pt_br.json do Cobblemon; `movePp`: PP base por id de golpe (null quando o Showdown não traz).
  * `moveAccuracy`: precisão por id; null quando o Showdown não traz número (`accuracy: true`, golpe que nunca erra, ou dado ausente).
+ * `moveEffects`: efeitos por id; golpe sem efeito não ganha o campo.
  */
-export function deriveTexts({lang, movePp, moveAccuracy}) {
+export function deriveTexts({lang, movePp, moveAccuracy, moveEffects = {}}) {
   const moves = {};
   for (const id of Object.keys(movePp).sort()) {
-    moves[id] = {pp: movePp[id] ?? null, accuracy: moveAccuracy[id] ?? null, description: lang[`cobblemon.move.${id}.desc`] ?? null};
+    const entry = {pp: movePp[id] ?? null, accuracy: moveAccuracy[id] ?? null, description: lang[`cobblemon.move.${id}.desc`] ?? null};
+    if (Array.isArray(moveEffects[id]) && moveEffects[id].length > 0) entry.effects = moveEffects[id];
+    moves[id] = entry;
   }
   const abilities = {};
   for (const key of Object.keys(lang).sort()) {

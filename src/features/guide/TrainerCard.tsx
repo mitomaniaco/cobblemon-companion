@@ -1,10 +1,11 @@
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+﻿import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
-import {ArrowFatLinesUp, Barbell, CaretDown, CheckCircle, Crosshair, Sword, Target, UsersThree, type Icon} from '@phosphor-icons/react';
+import {CaretDown, Crosshair, Sword, Target, TrendUp, UsersThree, type Icon} from '@phosphor-icons/react';
 import {ListBox, ListBoxItem, type Key, type Selection} from 'react-aria-components';
 import {itemLabel} from '../../domain/catalog-labels';
 import {dexId, moveDisplay, speciesDisplay} from '../../domain/dex';
 import type {
+  CapturePlanResult,
   CompanionApi,
   GuideNextGoal,
   GuidePartyPlan,
@@ -34,7 +35,6 @@ import {
   TypeIcon,
   typeColorVar,
   typeInkVar,
-  typeLabel,
 } from '../../ui';
 import {
   buildCampaignView,
@@ -61,6 +61,7 @@ import {
   type GuideToolStatus,
 } from './guide-model';
 import {TeamDetail} from './TeamDetail';
+import {TeamOutlookView, outlookSwapChip} from './TeamOutlookView';
 import {LevelCapField} from './LevelCapField';
 import {pikaStarDisplayStatus} from './progress-display-model';
 import {spawnLines} from './spawn-model';
@@ -68,6 +69,7 @@ import {TrainerFace} from './TrainerFace';
 import {trainerPortraitPath} from './trainer-portraits';
 import type {GuideController} from './useGuide';
 import type {GuideProgressState} from './useGuideProgress';
+import {outlookMatchesGuide, type TeamOutlookController} from './useTeamOutlook';
 import {useTrainerDetails} from './useTrainerDetails';
 import styles from './TrainerCard.module.css';
 
@@ -145,8 +147,16 @@ export interface TrainerCardProps {
   onRespectLevelCapChange(value: boolean): void;
   levelCap: number | null;
   progressLevelCap: number | null;
+  /** Perspectiva da equipe (PvE geral): vitórias hoje, jornada, troca e golpe ideal. */
+  outlook: TeamOutlookController;
+  /** Capturas já calculadas; o selo de captura da equipe só aparece com elas prontas. */
+  captures: CapturePlanResult | null;
+  /** Leitura do save em andamento e ação de atualizar, para o estado vazio da perspectiva. */
+  loading: boolean;
+  onRefresh(): void;
+  onOpenCaptures(opponentId: string | null): void;
   onOpenCalculation(uuid: string, move: GuideTeamMember['moves'][number]): void;
-  /** Ferramenta ativa no dock: "team" mostra as três colunas; as demais mostram `toolBody` no lugar delas. */
+  /** Ferramenta ativa no dock: "team" mostra a equipe; as demais mostram `toolBody` no lugar dela. */
   tool: GuideTab;
   onToolChange(tab: GuideTab): void;
   /** Corpo já montado da ferramenta ativa (ignorado com `tool === 'team'`). */
@@ -240,143 +250,6 @@ function PikaStars({progress}: {progress: GuideProgressState}) {
         );
       })}
     </>
-  );
-}
-
-function FreePlayerPanel({
-  pack,
-  packIcon,
-  playerName,
-  playerAvatar,
-  individuals,
-  pveResult,
-  building,
-  onOpenCaptures,
-}: {
-  pack: PackMeta;
-  packIcon: string | null;
-  playerName: string | null;
-  playerAvatar: string | null;
-  individuals: ReadonlyMap<string, PlayerIndividual>;
-  pveResult: GuideResult | null;
-  building: boolean;
-  onOpenCaptures(): void;
-}) {
-  const name = playerName ?? 'Treinador';
-  const all = [...individuals.values()];
-  const partyCount = all.filter((individual) => individual.location.container === 'party').length;
-  const pcCount = all.filter((individual) => individual.location.container === 'pc').length;
-  const levels = all.map((individual) => individual.level).filter((level): level is number => typeof level === 'number');
-  const maxLevel = levels.length > 0 ? Math.max(...levels) : null;
-  const totalOpponents = pveResult?.opponents.length ?? 0;
-  const unanswered = pveResult ? guideUnansweredOpponents(pveResult.team, pveResult.opponents) : [];
-  const coveredCount = Math.max(0, totalOpponents - unanswered.length);
-  const coveragePercent = totalOpponents > 0 ? Math.round((coveredCount / totalOpponents) * 100) : 0;
-  const rules: string[] = [];
-  if (!pack.capabilities.catchLevelRule) rules.push('Captura sem trava de nível');
-  if (!pack.capabilities.levelCap) rules.push('Sem level cap');
-  if (!pack.capabilities.campaign) rules.push('Sem campanha fixa');
-
-  return (
-    <section className={styles.player} aria-label="Treinador">
-      <div className={styles.identity}>
-        <span className={styles.faceRing}>
-          <TrainerFace src={playerAvatar ?? packIcon} label={name} size={52} />
-        </span>
-        <div className={styles.identityText}>
-          <span className={styles.label}>Treinador</span>
-          <strong className={styles.playerName}>{name}</strong>
-          <span className={styles.caption}>
-            Cobblemon {pack.cobblemonVersion.split('+')[0]} · MC {pack.minecraftVersion}
-          </span>
-        </div>
-      </div>
-
-      <div className={styles.packCard}>
-        <span className={styles.label}>Sua coleção</span>
-        <dl className={styles.packFacts}>
-          <div>
-            <dt>Na party</dt>
-            <dd>{partyCount} / 6</dd>
-          </div>
-          <div>
-            <dt>No PC</dt>
-            <dd>{pcCount}</dd>
-          </div>
-          <div>
-            <dt>Maior nível</dt>
-            <dd>{maxLevel ?? '—'}</dd>
-          </div>
-        </dl>
-      </div>
-
-      <section className={styles.packCard} aria-label="Cobertura nesta faixa">
-        <span className={styles.label}>Cobertura</span>
-        {building && !pveResult ? (
-          <span className={styles.skeletonLine} aria-busy="true" />
-        ) : pveResult ? (
-          <>
-            <div className={styles.coverageBig}>
-              <strong>
-                {coveredCount} de {totalOpponents}
-              </strong>
-              <span className={styles.coverageCaption}>adversários vencidos ({coveragePercent}%)</span>
-            </div>
-            <span className={styles.barTrack}>
-              <span className={styles.barFill} style={{width: `${coveragePercent}%`}} />
-            </span>
-            <span className={styles.caption}>Nível de referência {pveResult.referenceLevel}</span>
-          </>
-        ) : (
-          <span className={styles.caption}>Monte o time para avaliar a cobertura.</span>
-        )}
-      </section>
-
-      {rules.length > 0 && (
-        <div className={styles.packCard}>
-          <span className={styles.label}>Regras do modpack</span>
-          <ul className={styles.ruleList}>
-            {rules.map((rule) => (
-              <li key={rule}>
-                <CheckCircle aria-hidden="true" weight="bold" />
-                <span>{rule}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className={`${styles.packCard} ${styles.gapCard}`}>
-        <span className={styles.label}>{unanswered.length > 0 ? `Sem resposta boa (${unanswered.length})` : 'Lacunas'}</span>
-        {unanswered.length > 0 ? (
-          <>
-            <ul className={styles.gapList}>
-              {unanswered.slice(0, 3).map((opponent) => {
-                const display = speciesDisplay(opponent.speciesId, 'normal');
-                return (
-                  <li key={opponent.id}>
-                    <span className={styles.gapArt}>
-                      <PokemonArtwork speciesId={opponent.speciesId} formId="normal" variant="fill" />
-                    </span>
-                    <strong>
-                      {display.name} · Nv. {opponent.level}
-                    </strong>
-                    <small>{display.types.map(typeLabel).join(' / ')}</small>
-                  </li>
-                );
-              })}
-            </ul>
-            <Button variant="secondary" className={styles.gapAction} onPress={onOpenCaptures}>
-              Sugestões de captura
-            </Button>
-          </>
-        ) : (
-          <p className={styles.caption}>
-            {pveResult ? 'Sua equipe vence todos os adversários avaliados nesta faixa.' : 'As lacunas aparecem aqui depois da montagem.'}
-          </p>
-        )}
-      </div>
-    </section>
   );
 }
 
@@ -545,7 +418,14 @@ function YourTeam({
             <span className={styles.slotNo}>{index + 1}</span>
             {replaced !== null && (
               <span className={styles.swap} role="img" data-tooltip={`no lugar de ${replaced}`} aria-label={`no lugar de ${replaced}`}>
-                ⇄ {replaced}
+                ⇄
+                <span className={styles.swapArt}>
+                  <PokemonArtwork
+                    speciesId={slot.replaces?.speciesId ?? ''}
+                    formId={individuals.get(slot.replaces?.uuid ?? '')?.formId ?? 'normal'}
+                    variant="fill"
+                  />
+                </span>
               </span>
             )}
             {moved && (
@@ -766,8 +646,7 @@ const DOCK_TABS: ReadonlyArray<{key: GuideTab; label: string; Icon: Icon}> = [
   {key: 'team', label: 'Equipe', Icon: UsersThree},
   {key: 'moves', label: 'Golpes', Icon: Crosshair},
   {key: 'battle', label: 'Plano de batalha', Icon: Sword},
-  {key: 'evolutions', label: 'Evoluções', Icon: ArrowFatLinesUp},
-  {key: 'training', label: 'Treino até o cap', Icon: Barbell},
+  {key: 'growth', label: 'Evoluir e treinar', Icon: TrendUp},
   {key: 'captures', label: 'Capturas', Icon: Target},
 ];
 
@@ -775,14 +654,15 @@ function ToolDock({
   tool,
   onToolChange,
   status,
-  hasLevelCap,
+  pve,
 }: {
   tool: GuideTab;
   onToolChange(tab: GuideTab): void;
   status: Record<GuideTab, GuideToolStatus>;
-  hasLevelCap: boolean;
+  pve: boolean;
 }) {
-  const disabledKeys = DOCK_TABS.filter((entry) => status[entry.key].disabledReason !== undefined).map((entry) => entry.key);
+  const tabs = DOCK_TABS.filter((entry) => !(pve && (entry.key === 'moves' || entry.key === 'battle')));
+  const disabledKeys = tabs.filter((entry) => status[entry.key].disabledReason !== undefined).map((entry) => entry.key);
   return (
     <Tabs
       className={styles.dockRoot}
@@ -791,24 +671,38 @@ function ToolDock({
       onSelectionChange={(key) => onToolChange(key as GuideTab)}
     >
       <TabList className={styles.dock} aria-label="Ferramentas do guia">
-        {DOCK_TABS.map(({key, label, Icon: TabIcon}) => {
+        {tabs.map(({key, label, Icon: TabIcon}) => {
           const entry = status[key];
-          const tabLabel = key === 'training' && !hasLevelCap ? 'Treino e EVs' : label;
           return (
-            <Tab key={key} id={key} className={styles.dockTab} aria-label={tabLabel} data-tool={key}>
+            <Tab
+              key={key}
+              id={key}
+              className={styles.dockTab}
+              aria-label={label}
+              data-tool={key}
+              data-tooltip={entry.disabledReason ?? label}
+            >
               <span className={styles.dockIcon}>
                 <TabIcon aria-hidden="true" weight="bold" />
               </span>
               <span className={styles.dockText}>
-                <strong className={styles.dockTitle}>{tabLabel}</strong>
-                <span className={styles.dockSub} data-tooltip={entry.disabledReason}>
-                  {entry.disabledReason ?? entry.subtitle}
-                </span>
+                <strong className={styles.dockTitle}>{label}</strong>
               </span>
-              {entry.badge && !entry.disabledReason && (
-                <span className={styles.dockBadge} data-tone={entry.badge.tone}>
-                  {entry.badge.text}
+              {entry.artwork && !entry.disabledReason ? (
+                <span className={styles.dockFaces} aria-hidden="true">
+                  {entry.artwork.slice(0, 3).map((artwork) => (
+                    <span key={`${artwork.speciesId}-${artwork.formId}`} className={styles.dockFace}>
+                      <PokemonArtwork speciesId={artwork.speciesId} formId={artwork.formId} variant="fill" />
+                    </span>
+                  ))}
                 </span>
+              ) : (
+                entry.badge &&
+                !entry.disabledReason && (
+                  <span className={styles.dockBadge} data-tone={entry.badge.tone}>
+                    {entry.badge.text}
+                  </span>
+                )
               )}
             </Tab>
           );
@@ -835,6 +729,11 @@ export function TrainerCard({
   onRespectLevelCapChange,
   levelCap,
   progressLevelCap,
+  outlook,
+  captures,
+  loading,
+  onRefresh,
+  onOpenCaptures,
   onOpenCalculation,
   tool,
   onToolChange,
@@ -844,17 +743,15 @@ export function TrainerCard({
   demoWorldName,
 }: TrainerCardProps) {
   const hasCampaign = pack.capabilities.campaign && Object.keys(campaign).length > 0;
-  const hasLevelCap = pack.capabilities.levelCap;
   const [noticesOpen, setNoticesOpen] = useState(false);
+  const [progressOpen, setProgressOpen] = useState(false);
   const [view, setView] = useState<CardView>(() => (hasCampaign ? 'campaign' : 'search'));
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [seriesChoice, setSeriesChoice] = useState<string | null>(null);
   const [expandedStageId, setExpandedStageId] = useState<string | null>(null);
-  const [stepsOpen, setStepsOpen] = useState(false);
   const [selectedUuid, setSelectedUuid] = useState<string | null>(null);
   const [capChoice, setCapChoice] = useState<boolean | null>(null);
-  const stepsId = useId();
   const capRegionId = useId();
   const trailPanelId = useId();
   const stripRef = useRef<HTMLDivElement>(null);
@@ -867,7 +764,6 @@ export function TrainerCard({
     setShowAll(false);
     setSeriesChoice(null);
     setExpandedStageId(null);
-    setStepsOpen(false);
   }, [pack.id, hasCampaign]);
 
   // Lista completa de etapas: painel sob a faixa; fecha com Esc, clique fora ou ao escolher uma etapa.
@@ -1010,6 +906,10 @@ export function TrainerCard({
   const heroResult =
     result !== null && heroId !== null && result.goal.kind === 'trainer' && result.goal.trainerId === heroId ? result : null;
   const pveResult = pveMode && result !== null && result.goal.kind === 'pve' ? result : null;
+  const pveOutlook: TeamOutlookController =
+    pveResult !== null && outlookMatchesGuide(outlook, pveResult, levelCap)
+      ? outlook
+      : {...outlook, phase: 'building', result: null, error: null, key: null};
   const activeResult = pveMode ? pveResult : heroResult;
   const plan = activeResult?.partyPlan ?? null;
   const steps = plan
@@ -1143,23 +1043,6 @@ export function TrainerCard({
           ))}
         </ul>
       )}
-      {activeResult && (
-        <div className={styles.key}>
-          <span>
-            <i className={styles.keyFirst}>1</i> abre
-          </span>
-          {entering > 0 && (
-            <span>
-              <i className={styles.keySwap}>⇄</i> no lugar de quem sai
-            </span>
-          )}
-          {plan?.slots.some((slot) => slot.change === 'muda de slot') && (
-            <span>
-              <i className={styles.keyMoved}>⇄</i> só muda de posição
-            </span>
-          )}
-        </div>
-      )}
       {note && <p className={styles.muted}>{note}</p>}
     </div>
   );
@@ -1286,33 +1169,30 @@ export function TrainerCard({
   );
 
   const isCurrent = pveMode || isCurrentGoal;
+  const outlookSwap = outlook.result
+    ? (outlook.result.members.map((member) => outlookSwapChip(member, individuals)).find((chip) => chip !== null) ?? null)
+    : null;
   const footer = (
     <div className={styles.footer}>
       <div className={styles.footerInfo}>
         {isCurrent && <span className={styles.goalChip}>Objetivo atual</span>}
-        {pveMode && pveResult && (
-          <span className={styles.pveBadge}>
-            <strong>PvE geral</strong>
-            {pveResult.opponents.length} adversários de referência · nível {pveResult.referenceLevel}
+        {pveMode && outlookSwap && (
+          <span className={styles.pveBadge} data-tooltip="A troca melhora a cobertura no horizonte">
+            <strong>Troca</strong> {outlookSwap.replacedName} → {outlookSwap.incomingName}
           </span>
         )}
-        {plan && (
-          <div className={styles.summary}>
-            <strong>
-              {steps.length === 0 ? 'Sua party já está como o guia recomenda' : `${entering} entram · ${plan.toPc.length} saem da party`}
-            </strong>
-            {steps.length > 0 && (
-              <button
-                type="button"
-                className={styles.stepsToggle}
-                aria-expanded={stepsOpen}
-                aria-controls={stepsId}
-                onClick={() => setStepsOpen((value) => !value)}
-              >
-                Como arrumar a party ▾
-              </button>
-            )}
-          </div>
+        {!pveMode && plan && (
+          <strong className={styles.summary} data-tooltip={steps.length > 0 ? steps.join(' ') : undefined}>
+            {steps.length === 0
+              ? 'Sua party já está como o guia recomenda'
+              : [
+                  entering > 0 && `${entering} ${entering === 1 ? 'entra' : 'entram'}`,
+                  plan.toPc.length > 0 && `${plan.toPc.length} ${plan.toPc.length === 1 ? 'sai' : 'saem'}`,
+                  entering + plan.toPc.length === 0 && 'Só muda a ordem',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+          </strong>
         )}
       </div>
       <div className={styles.footerAction}>
@@ -1337,33 +1217,24 @@ export function TrainerCard({
           </>
         )}
       </div>
-      <div id={stepsId} className={styles.stepsRegion} hidden={!(stepsOpen && steps.length > 0)}>
-        {stepsOpen && steps.length > 0 && (
-          <ol aria-label="Como arrumar a party" className={styles.steps}>
-            {steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-        )}
-      </div>
     </div>
   );
 
   const inCampaignView = hasCampaign && !pveMode;
   const showTrail = hasCampaign && view === 'campaign';
   const showFreePanel = !hasCampaign && !pveMode && (showAll || query.trim().length > 0);
-  const barSubtitle = hasCampaign
-    ? demoWorldName
-      ? `${seriesLabel(seriesId)} · ${demoWorldName}`
-      : seriesLabel(seriesId)
-    : demoWorldName
-      ? `${pack.name} · ${demoWorldName}`
-      : pveMode
-        ? `${pack.name} · PvE geral`
+  const barSubtitle = pveMode
+    ? `Sua faixa · Nv. ${outlook.result?.referenceLevel ?? pveResult?.referenceLevel ?? '—'}`
+    : hasCampaign
+      ? demoWorldName
+        ? `${seriesLabel(seriesId)} · ${demoWorldName}`
+        : seriesLabel(seriesId)
+      : demoWorldName
+        ? `${pack.name} · ${demoWorldName}`
         : `${pack.name} · ${allTrainers.length} treinadores`;
 
   return (
-    <section className={styles.card} aria-label="Trainer Card">
+    <section className={styles.card} aria-label="Trainer Card" data-pve={pveMode ? 'true' : undefined}>
       {notices.building && (
         <div className={styles.buildBar}>
           <div className={styles.buildBarFill} role="progressbar" aria-label="Montando o time" />
@@ -1443,6 +1314,11 @@ export function TrainerCard({
           Avisos
           {notices.count > 0 && <span className={styles.noticesCount}>{notices.count}</span>}
         </button>
+        {hasCampaign && (
+          <button type="button" className={styles.noticesButton} onClick={() => setProgressOpen(true)}>
+            Progresso
+          </button>
+        )}
         <SegmentedControl
           className={styles.modes}
           label="Objetivo do guia"
@@ -1452,13 +1328,8 @@ export function TrainerCard({
         />
       </div>
 
-      <div ref={stripRef} className={styles.strip} data-expanded={showTrail && showAll ? 'true' : undefined}>
-        {pveMode ? (
-          <p className={styles.muted}>
-            PvE geral: o time é montado contra os treinadores da sua faixa de nível
-            {pveResult ? ` (${pveResult.opponents.length} adversários de referência)` : ''}. Não há um desafio específico.
-          </p>
-        ) : showTrail ? (
+      <div ref={stripRef} className={styles.strip} data-expanded={showTrail && showAll ? 'true' : undefined} hidden={pveMode}>
+        {pveMode ? null : showTrail ? (
           <>
             <div id={trailPanelId} className={styles.trailWrap}>
               <Trail entries={trailVisible} selectedKey={selectedKey} onSelection={handleSelection} />
@@ -1613,41 +1484,14 @@ export function TrainerCard({
           style={{'--hero': pveMode || freeTrainer ? typeColorVar('Normal') : palette?.color} as CSSProperties}
         >
           {pveMode ? (
-            <div className={styles.cols} data-mode="pve">
-              <div className={styles.col} data-col="player">
-                {hasCampaign ? (
-                  <PlayerPanel
-                    progress={progress}
-                    badgeEntries={badgeEntries}
-                    totalVictories={totalVictories}
-                    playerName={playerName}
-                    playerAvatar={playerAvatar}
-                    levelCap={levelCap}
-                    capSource={capSource}
-                    capOpen={capOpen}
-                    capRegionId={capRegionId}
-                    onToggleCap={() => setCapChoice(!capOpen)}
-                    capRegion={capRegion}
-                    pikaCount={pikaCount}
-                    campaignDone={campaignDone}
-                    campaignTotal={seriesStages.length}
-                  />
-                ) : (
-                  <FreePlayerPanel
-                    pack={pack}
-                    packIcon={packIcon}
-                    playerName={playerName}
-                    playerAvatar={playerAvatar}
-                    individuals={individuals}
-                    pveResult={pveResult}
-                    building={building}
-                    onOpenCaptures={() => onToolChange('captures')}
-                  />
-                )}
-              </div>
-              {teamCol}
-              {detailCol}
-            </div>
+            <TeamOutlookView
+              outlook={pveOutlook}
+              captures={captures}
+              individuals={individuals}
+              loading={loading}
+              onRefresh={onRefresh}
+              onOpenCaptures={onOpenCaptures}
+            />
           ) : oppCol ? (
             <div className={styles.cols} data-mode="campaign">
               {teamCol}
@@ -1659,13 +1503,31 @@ export function TrainerCard({
               {hasCampaign ? 'Nenhuma etapa disponível nesta série.' : 'Carregando treinadores deste modpack…'}
             </p>
           )}
-          {(pveMode || oppCol) && footer}
+          {!pveMode && oppCol && footer}
         </section>
       )}
 
-      <ToolDock tool={tool} onToolChange={onToolChange} status={toolStatus} hasLevelCap={hasLevelCap} />
+      <ToolDock tool={tool} onToolChange={onToolChange} status={toolStatus} pve={pveMode} />
       <Dialog isOpen={noticesOpen} onOpenChange={setNoticesOpen} title="Avisos do guia">
         {notices.body}
+      </Dialog>
+      <Dialog isOpen={progressOpen} onOpenChange={setProgressOpen} title="Progresso">
+        <PlayerPanel
+          progress={progress}
+          badgeEntries={badgeEntries}
+          totalVictories={totalVictories}
+          playerName={playerName}
+          playerAvatar={playerAvatar ?? packIcon}
+          levelCap={levelCap}
+          capSource={capSource}
+          capOpen={capOpen}
+          capRegionId={capRegionId}
+          onToggleCap={() => setCapChoice(!capOpen)}
+          capRegion={inCampaignView ? <p className={styles.muted}>O level cap fica no cabeçalho do card.</p> : capRegion}
+          pikaCount={pikaCount}
+          campaignDone={campaignDone}
+          campaignTotal={seriesStages.length}
+        />
       </Dialog>
     </section>
   );

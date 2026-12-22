@@ -48,6 +48,7 @@ const bridge = {
   buildEvolutionPlan: (request) => ipcRenderer.invoke('companion:evolution-plan-build', request),
   buildCapturePlan: (request) => ipcRenderer.invoke('companion:capture-plan-build', request),
   buildTrainingPlan: (request) => ipcRenderer.invoke('companion:training-plan-build', request),
+  buildTeamOutlook: (request) => ipcRenderer.invoke('companion:team-outlook-build', request),
 };
 
 if (window.location.search === '?runtime-test') {

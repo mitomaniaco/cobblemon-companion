@@ -119,17 +119,16 @@ describe('guide-worker', () => {
     const request = {
       sources: [],
       goal: {kind: 'trainer', trainerId: 'synthetic:fire'},
-      teamUuids: ['u-venusaur'],
-      gapOpponentIds: ['synthetic:fire#0'],
+      levelCap: null,
       pikaStar: {kanto: true},
     };
     deliver({data: {type: 'run', task: 'capture-plan', jobId: 'job-capture', snapshot: captureSnapshot, request}});
     await waitFor(() => sent.some((candidate) => candidate.jobId === 'job-capture'));
     const message = sent.find((candidate) => candidate.jobId === 'job-capture');
     expect(message.type).toBe('result');
-    expect(message.result.gaps).toHaveLength(1);
-    const swampert = message.result.gaps[0].candidates.find((candidate) => candidate.speciesId === 'cobblemon:swampert');
-    expect(swampert.requirements.find((requirement) => requirement.kind === 'pika-star').status).toBe('cumprido');
+    expect(Array.isArray(message.result.growing)).toBe(true);
+    expect(Array.isArray(message.result.ready)).toBe(true);
+    expect(message.result.opponents.length).toBeGreaterThan(0);
   });
 
   it('task training-plan devolve o plano de treino do time', async () => {

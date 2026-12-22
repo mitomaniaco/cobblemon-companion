@@ -14,13 +14,19 @@ import type {
 export type GuideMode = 'pve' | 'trainer';
 
 /** Ferramentas do guia no dock do Trainer Card ("team" é o corpo do cartão); a ativa fica no app para sobreviver à ida ao Dano e à volta. */
-export type GuideTab = 'team' | 'moves' | 'battle' | 'evolutions' | 'training' | 'captures';
+export type GuideTab = 'team' | 'moves' | 'battle' | 'growth' | 'captures';
 
 /** Cor = significado: ok (pronto), warn (pendente), alert (alerta real), neutral. */
 export type ToolTone = 'ok' | 'warn' | 'alert' | 'neutral';
 
 /** Resumo de uma ferramenta no dock: subtítulo de uma linha, selo opcional e motivo quando desabilitada. */
-export type GuideToolStatus = {subtitle: string; badge?: {text: string; tone: ToolTone}; disabledReason?: string};
+export type GuideToolStatus = {
+  subtitle: string;
+  badge?: {text: string; tone: ToolTone};
+  /** Até 3 artes no lugar do subtítulo (quem evolui no horizonte). */
+  artwork?: Array<{speciesId: string; formId: string}>;
+  disabledReason?: string;
+};
 
 type GuideBuildCause = 'initial' | 'goal' | 'snapshot' | 'manual';
 

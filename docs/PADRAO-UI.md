@@ -17,13 +17,28 @@ Regras que o dono do projeto repetiu durante o redesign do Trainer Card. Todo ag
 4. **Sem brilho.** Nada de `text-shadow`, `box-shadow` colorido com blur, gradiente radial "aura" atrás de arte, nem `filter: drop-shadow` colorido. Cores são chapadas (tipo a ~24% sobre a superfície via `color-mix`) com borda de 1 px. Exceção: anel de foco e anel de seleção sem blur (`0 0 0 2px`).
 5. **Centralizado de verdade.** Número dentro de bolinha e ícone dentro de chip: `display: grid; place-items: center; line-height: 1; padding: 0`, largura igual à altura. Conteúdo de banner e de cartão centralizado na vertical, sem cortar.
 6. **Ícones sempre aparecem.** Ícone de tipo é `TypeIcon`/`TypeBadge` (máscara CSS), nunca `<img>` solto nem texto. Em protótipo aberto por `file://`, embuta o SVG (a máscara é bloqueada nesse protocolo).
-7. **Reutilize o que o app já tem.** Antes de inventar um componente, procure em `src/ui/`. Golpe = `MoveChip variant="tile"` + `MovePpMeta` (categoria, tipo, ⚡ poder, `PP n` e três pontos de PP Up). Barra de dano = `HpBar`. Arte = `PokemonArtwork`. Rosto de treinador = `TrainerFace`. Não crie pílulas para precisão, contato, efeito ou outras propriedades; elas deixam os tamanhos inconsistentes.
+7. **Reutilize o que o app já tem.** Antes de inventar um componente, procure em `src/ui/`. Golpe = `MoveChip variant="tile"` + `MoveMeta` (categoria, tipo, ⚡ poder, `PP n`, três pontos de PP Up e precisão). Quando o quadrado já mostra o ícone do tipo, a linha de apoio não repete a etiqueta de tipo: o quadrado diz o tipo, e o ícone leva o nome acessível em português. Barra de dano = `HpBar`. Arte = `PokemonArtwork`. Rosto de treinador = `TrainerFace`. Não crie pílulas para precisão, contato, efeito ou outras propriedades; elas deixam os tamanhos inconsistentes.
+   Peças compartilhadas da rodada 3, uma por uso:
+   - `RichTip`: dica rica em React na mesma camada do `TooltipLayer` (mouse, foco, Esc).
+   - `MoveTag`: etiqueta curta de golpe (ícone do tipo + nome) com o card completo na dica; use em listas curtas.
+   - `KeywordText`: descrição com efeitos sublinhados e a dica de consequências e chance.
+   - `StrengthRing`: arte no anel de vitórias, com o número no selo.
+   - `EventBadge`: selo do próximo passo (nível, item, condição, troca, captura, mantém), todos do mesmo tamanho.
+   - `TypeMultiplier`: `4×`/`2×` verdes, `½×`/`¼×` vermelhos, `0×` cinza, `1×` não aparece.
+   - `BiomeIcon`: ícone e rótulo curto do bioma a partir da tag do jogo; tag desconhecida mantém o texto do motor.
 8. **Sem enxame de pílulas.** Pílula só para estado (pronto, pendente, bloqueado) ou etiqueta curta e única. Dado numérico vai em texto ou barra, não em pílula.
 9. **Cor tem significado.** Neutro = nada mudou. Verde = bom/entrou/pronto. Âmbar/amarelo = pendente ou atenção, e a troca de posição. Vermelho só para alerta real (perde, bloqueado por erro, falha). Tipos usam as cores `--type-*`, nunca o vermelho do botão primário.
 10. **Informação onde a decisão acontece.** O dado fica junto do que se decide (quem responde a cada adversário fica na coluna do adversário; "Vale adquirir" diz por qual golpe trocar). Não repita o mesmo dado em duas áreas.
 11. **Sem redundância óbvia.** Se o usuário já sabe (ex.: "guarde no PC" quando entra alguém), não escreva.
 12. **Variantes e controles secundários são discretos.** Pequenos, na linha, nunca do tamanho de um cartão.
 13. **Nada de componente nativo do Windows.** Dica ao passar o mouse é `data-tooltip` (e `data-tooltip-heading` para título), nunca o atributo `title`; o `TooltipLayer` (`src/ui/`) mostra o balão do app no hover e no foco do teclado. A barra de rolagem é a global de `global.css` (trilho escuro, polegar vermelho): não use `scrollbar-width` nem `scrollbar-color`, porque no Chromium eles desligam o estilo do app.
+
+### 2.1 Telas da rodada 3 (Issue #278)
+
+- **Dano:** três colunas — seu time (escolhe quem ataca), confronto e ajustes do alvo. A tabela compara o golpe equipado com o aprendido, mostra a eficácia com rótulo e `TypeMultiplier`, o dano em % do HP com `HpBar` (barra cheia = dano causado) e o HP exato. Antes das cinco confirmações, o lugar do dano diz “Confirme a batalha ao lado”; nunca fica vazio.
+- **Treino do alvo:** as opções Fraco, Comum e Perfeito preenchem IV/EV (0/0, 15/0, 31/0) por função pura; “Ajustar à mão” mantém os campos detalhados. As cinco confirmações continuam separadas, desmarcadas e obrigatórias.
+- **Cabeçalho:** pastilha do modpack + tempo relativo + chave de atualização automática + botão de atualizar. O aviso só aparece como ícone quando há problema (captura, conta ou perfil); a pastilha abre o diálogo, que troca perfil/conta e mostra os avisos, sem hash, caminho ou nome de mundo.
+- **Ficha:** “Dados da captura” guarda só identificação, localização, data e avisos; sem SHA-256, proveniência NBT, mundo ou IDs crus de golpes.
 
 ## 3. Linguagem
 

@@ -137,36 +137,6 @@
   gap: var(--space-1);
 }
 
-.captureAccount {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-3);
-  color: var(--color-muted);
-  font-size: var(--text-caption);
-  line-height: var(--line-caption);
-}
-
-.captureAccount strong {
-  overflow: hidden;
-  color: var(--color-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.captureAccountLoading {
-  color: var(--color-muted);
-  font-size: var(--text-caption);
-}
-
-.captureAccountWarning {
-  min-width: 0;
-  color: var(--color-warning);
-  font-size: var(--text-caption);
-  line-height: var(--line-caption);
-  overflow-wrap: anywhere;
-}
 .captureChipsRow {
   display: flex;
   min-width: 0;
@@ -246,23 +216,23 @@
   margin-inline-start: auto;
 }
 
-.captureButton,
 .refreshButton {
   gap: var(--space-2);
   flex: 0 0 auto;
 }
 
-.warningBadge {
-  min-width: 18px;
-  height: 18px;
-  padding-inline: 5px;
-  border-radius: var(--radius-pill);
-  color: var(--color-text-on-accent);
-  background: var(--color-accent);
-  font-size: var(--text-caption);
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
+.warningButton {
+  width: var(--size-control);
+  height: var(--size-control);
+  min-height: var(--size-control);
+  flex: 0 0 auto;
+  padding: 0;
+  color: var(--color-warning);
+}
+
+.warningButton svg {
+  width: 20px;
+  height: 20px;
 }
 
 .captureDetails {
@@ -308,33 +278,11 @@
   color: var(--color-muted);
 }
 
-.sourceList,
 .warningList {
   display: grid;
   margin: 0;
-  padding: 0;
-  gap: var(--space-2);
-  list-style: none;
-}
-
-.sourceList li {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--color-sunken);
-}
-
-.sourceList code {
-  color: var(--color-text);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  overflow-wrap: anywhere;
-}
-
-.warningList {
   padding-inline-start: var(--space-4);
+  gap: var(--space-2);
   list-style: disc;
 }
 
@@ -508,15 +456,22 @@
 .content > * {
   animation: content-in var(--duration-enter) var(--ease-out) both;
 }
-
 .workspaceGrid {
   display: grid;
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
-  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
-  gap: var(--space-5);
+  grid-template-columns: calc(14.5 * var(--u)) minmax(0, 1fr);
+  gap: calc(1 * var(--u));
+
+  --u: clamp(10px, min(1.65vh, 0.92vw), 18px);
+}
+
+@media (min-width: 1100px) {
+  .workspaceGrid[data-view="pc"] {
+    grid-template-columns: calc(21 * var(--u)) minmax(0, 1fr);
+  }
 }
 
 .collectionPane,
@@ -526,14 +481,12 @@
   overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
   border-radius: var(--radius-panel);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
 }
 
 .collectionPane {
-  padding: var(--space-4);
+  padding: 0;
+  border-radius: calc(1.2 * var(--u));
 }
 
 .detailPane {
@@ -649,13 +602,6 @@
   margin-bottom: var(--space-4);
 }
 
-.demoRoute {
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-}
-
 .visuallyHidden {
   position: absolute;
   width: 1px;
@@ -720,8 +666,7 @@
   }
 
   .workspaceGrid {
-    grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
-    gap: var(--space-4);
+    gap: calc(0.8 * var(--u));
   }
 }
 

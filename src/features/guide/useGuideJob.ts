@@ -15,6 +15,8 @@ type GuideJobOptions<Result, Request> = {
   /** Prefixo do `jobId` enviado para `cancel(jobId)`. */
   jobPrefix: string;
   fallbackError: string;
+  /** Identidade do pedido; a tela confere se o resultado é do alvo atual. */
+  requestKey?(snapshot: PlayerSnapshot, guide: GuideResult): string;
   /** `null`: não há o que montar para este resultado do guia. */
   buildRequest(snapshot: PlayerSnapshot, guide: GuideResult, jobId: string): Request | null | Promise<Request | null>;
   run(api: CompanionApi, request: Request): Promise<Result>;
@@ -62,7 +64,7 @@ export function useGuideJob<Result, Request>(options: GuideJobOptions<Result, Re
     requestRef.current = requestId;
     cancelJob(jobRef.current);
     jobRef.current = jobId;
-    dispatch({type: 'build-started', requestId});
+    dispatch({type: 'build-started', requestId, key: current.requestKey?.(snapshot, guideResult) ?? null});
     void Promise.resolve()
       .then(() => current.buildRequest(snapshot, guideResult, jobId))
       .then((built) => {

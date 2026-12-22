@@ -13,6 +13,10 @@ let cachedAdvancements = null;
 function loadGuideData(directory = DATA_DIR) {
   if (directory === DATA_DIR && cached) return cached;
   const read = (name) => JSON.parse(fs.readFileSync(path.join(directory, `${name}.json`), 'utf8'));
+  const readOptional = (name) => {
+    const file = path.join(directory, `${name}.json`);
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  };
   const data = {
     trainers: read('trainers'),
     series: read('series'),
@@ -20,6 +24,7 @@ function loadGuideData(directory = DATA_DIR) {
     learnsets: read('learnsets'),
     evolutions: read('evolutions'),
     forms: read('forms'),
+    evYields: readOptional('ev-yields'),
   };
   if (directory === DATA_DIR) cached = data;
   return data;

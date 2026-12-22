@@ -15,6 +15,7 @@ export interface DamageWorkspaceProps {
   returnButtonLabel: string;
   onBack(): void;
   onRefresh(): void;
+  onSelectIndividual(uuid: string): void;
 }
 
 export function DamageWorkspace({
@@ -26,6 +27,7 @@ export function DamageWorkspace({
   returnButtonLabel,
   onBack,
   onRefresh,
+  onSelectIndividual,
 }: DamageWorkspaceProps) {
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -66,7 +68,7 @@ export function DamageWorkspace({
       ) : !individual ? (
         <StatusMessage tone="info">Selecione um Pokémon na equipe ou no PC.</StatusMessage>
       ) : (
-        <DamagePlannerForm individual={individual} controller={controller} />
+        <DamagePlannerForm individual={individual} snapshot={snapshot} controller={controller} onSelectIndividual={onSelectIndividual} />
       )}
     </section>
   );

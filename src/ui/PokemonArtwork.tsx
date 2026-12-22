@@ -71,7 +71,6 @@ export function PokemonArtwork({speciesId, formId, shiny, variant, loading, clas
             width={size}
             height={size}
             alt=""
-            decoding="async"
             loading={imageLoading}
             onError={() => setFailedArtworkKey(artworkKey)}
           />

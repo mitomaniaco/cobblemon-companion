@@ -4,11 +4,12 @@ import {useGuideJob, type GuideJobController} from './useGuideJob';
 
 export type CapturePlanController = GuideJobController<CapturePlanResult>;
 
-/** Capturas recomendadas para as lacunas do time do guia; descartadas quando o guia muda. */
+/** Capturas ao alcance da party para o objetivo; descartadas quando o guia muda. */
 export function useCapturePlan(
   api: () => CompanionApi,
   snapshot: PlayerSnapshot | null,
   guideResult: GuideResult | null,
+  levelCap: number | null,
 ): CapturePlanController {
   return useGuideJob({
     api,
@@ -18,7 +19,7 @@ export function useCapturePlan(
     fallbackError: 'As capturas recomendadas não foram montadas.',
     buildRequest: async (currentSnapshot, guide, jobId) => {
       const {pikaStar} = await api().readGuideProgress();
-      return buildCapturePlanRequest(currentSnapshot, guide, pikaStar, jobId);
+      return buildCapturePlanRequest(currentSnapshot, guide, levelCap, pikaStar, jobId);
     },
     run: (companion, request) => companion.buildCapturePlan(request),
   });

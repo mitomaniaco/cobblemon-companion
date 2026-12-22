@@ -244,12 +244,47 @@ function scalarValue(node) {
 const MOVE_FACT_KEYS = ['name', 'category', 'target', 'basePower', 'critRatio', 'isNonstandard'];
 const MOVE_FLAG_KEYS = ['isZ', 'isMax'];
 const MOVE_PRESENCE_KEYS = ['multihit', 'damage', 'ohko', 'selfdestruct', 'willCrit', 'multiaccuracy'];
+const UNSUPPORTED_LITERAL = Symbol('unsupported-literal');
+
+/** Valor literal de um nó da AST (número, string, booleano, null, array e objeto de literais). Nunca executa código. */
+function literalValue(node) {
+  if (!node || typeof node !== 'object') return UNSUPPORTED_LITERAL;
+  if (node.type === 'Literal') return node.regex ? UNSUPPORTED_LITERAL : node.value;
+  if (node.type === 'UnaryExpression' && node.operator === '-') {
+    const value = literalValue(node.argument);
+    return typeof value === 'number' ? -value : UNSUPPORTED_LITERAL;
+  }
+  if (node.type === 'ArrayExpression') {
+    const output = [];
+    for (const element of node.elements) {
+      if (element === null) return UNSUPPORTED_LITERAL;
+      const value = literalValue(element);
+      if (value === UNSUPPORTED_LITERAL) return UNSUPPORTED_LITERAL;
+      output.push(value);
+    }
+    return output;
+  }
+  if (node.type === 'ObjectExpression') {
+    const output = {};
+    for (const property of node.properties) {
+      if (property.type !== 'Property' || property.method || property.computed) return UNSUPPORTED_LITERAL;
+      const name = propertyName(property);
+      if (name === null) return UNSUPPORTED_LITERAL;
+      const value = literalValue(property.value);
+      if (value === UNSUPPORTED_LITERAL) return UNSUPPORTED_LITERAL;
+      output[name] = value;
+    }
+    return output;
+  }
+  return UNSUPPORTED_LITERAL;
+}
 
 /**
  * Lê `var Moves = {...}` do Showdown já compilado e devolve os fatos estruturais de cada golpe
  * (categoria, alvo, mecânicas especiais e callbacks). Chaves ausentes ficam `null`. O código nunca é executado.
+ * `literalKeys` lê objetos e arrays de literais (secundários, boosts, dreno) sem executar o código.
  */
-export function showdownMoveFacts(source, {extraKeys = []} = {}) {
+export function showdownMoveFacts(source, {extraKeys = [], literalKeys = []} = {}) {
   const ast = parse(source.replace(/\r\n/g, '\n'), {ecmaVersion: 'latest', sourceType: 'script'});
   for (const statement of ast.body) {
     if (statement.type !== 'VariableDeclaration') continue;
@@ -262,7 +297,7 @@ export function showdownMoveFacts(source, {extraKeys = []} = {}) {
         const id = propertyName(property);
         if (id === null) continue;
         const facts = {};
-        for (const key of [...MOVE_FACT_KEYS, ...extraKeys, ...MOVE_FLAG_KEYS, ...MOVE_PRESENCE_KEYS]) facts[key] = null;
+        for (const key of [...MOVE_FACT_KEYS, ...extraKeys, ...literalKeys, ...MOVE_FLAG_KEYS, ...MOVE_PRESENCE_KEYS]) facts[key] = null;
         for (const key of [...MOVE_FLAG_KEYS, ...MOVE_PRESENCE_KEYS]) facts[key] = false;
         facts.callbacks = [];
         for (const inner of property.value.properties) {
@@ -271,6 +306,9 @@ export function showdownMoveFacts(source, {extraKeys = []} = {}) {
           if (name === null) continue;
           if (inner.method || inner.value.type === 'FunctionExpression' || inner.value.type === 'ArrowFunctionExpression') {
             facts.callbacks.push(name);
+          } else if (literalKeys.includes(name)) {
+            const value = literalValue(inner.value);
+            facts[name] = value === UNSUPPORTED_LITERAL ? null : value;
           } else if (MOVE_FACT_KEYS.includes(name) || extraKeys.includes(name)) {
             facts[name] = scalarValue(inner.value);
           } else if (MOVE_FLAG_KEYS.includes(name)) {

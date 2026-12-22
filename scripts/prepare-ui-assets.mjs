@@ -44,6 +44,8 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ID_PATTERN = /^[1-9][0-9]*$/;
 const MAX_CONCURRENCY = 4;
+// Vitaminas não são itens segurados, então o catálogo do calc não as traz; a tela de treino usa o ícone.
+const VITAMINS = ['HP Up', 'Protein', 'Iron', 'Calcium', 'Zinc', 'Carbos'];
 
 function sha256(data) {
   return createHash('sha256').update(data).digest('hex');
@@ -328,12 +330,12 @@ function listItems() {
   const {Generations} = require('@smogon/calc');
   const items = [];
   const seen = new Set();
-  for (const item of Generations.get(9).items) {
-    const slug = itemSlug(item.name);
-    const dexId = item.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const name of [...Array.from(Generations.get(9).items, (item) => item.name), ...VITAMINS]) {
+    const slug = itemSlug(name);
+    const dexId = name.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!SLUG_PATTERN.test(slug) || seen.has(slug)) continue;
     seen.add(slug);
-    items.push({name: item.name, slug, dexId});
+    items.push({name, slug, dexId});
   }
   return items;
 }

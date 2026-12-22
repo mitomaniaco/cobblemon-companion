@@ -7,6 +7,7 @@ const manifestSlugs = Object.keys(JSON.parse(fs.readFileSync(path.resolve(__dirn
 
 const learnsets: Record<string, {levelUp: {level: number; moveId: string}[]; tm: string[]; tutor: string[]; egg: string[]}> =
   read('learnsets.json');
+const evYields: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = read('ev-yields.json');
 const evolutions: Record<string, {to: string; toFormId: string; method: string; requirement: string}[]> = read('evolutions.json');
 const forms: Record<string, Record<string, {evolutions: {to: string; toFormId: string}[]; learnset: unknown}>> = read('forms.json');
 const trainers: {
@@ -59,6 +60,18 @@ describe('dados do guia', () => {
       for (const moveId of [...learnset.tm, ...learnset.tutor, ...learnset.egg]) expect(moveId, slug).toMatch(namespaced);
     }
     expect(learnsets.abra.levelUp.length).toBeGreaterThan(0);
+  });
+
+  it('EV por espécie cobre o manifesto, só com chaves canônicas e valores positivos', () => {
+    expect(Object.keys(evYields).sort()).toEqual([...manifestSlugs].sort());
+    for (const [slug, yieldByStat] of Object.entries(evYields)) {
+      for (const [stat, value] of Object.entries(yieldByStat)) {
+        expect(['hp', 'atk', 'def', 'spa', 'spd', 'spe'], `${slug} ${stat}`).toContain(stat);
+        expect(Number.isInteger(value) && value > 0, `${slug} ${stat}`).toBe(true);
+      }
+    }
+    expect(evYields.golduck).toMatchObject({spa: 2});
+    expect(evYields.starly).toMatchObject({spe: 1});
   });
 
   it('evoluções apontam para espécies com namespace e descrevem método e requisito', () => {

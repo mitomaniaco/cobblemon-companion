@@ -30,7 +30,7 @@ npm run check
 npm run start
 ```
 
-Prefira `npm ci` para instalar conforme o lockfile. `prepare:ui-assets` é opcional, baixa fontes fixadas e prepara imagens apenas localmente; sem ela, o placeholder continua disponível e não há busca de artwork durante o uso. `check` roda typecheck, Vitest e build Vite; `start` constrói e abre o Electron. O build cria `dist/`. Em 02/10/2026, `npm run check` passou com 46 testes; o harness Electron do `TrainerApp` também passou com Gardevoir normal/Synchronize na fixture sintética e layouts em 1440, 1200, 800 CSS px e 200% de zoom. Não afirma leitura do save nem aprovação Medium.
+Prefira `npm ci` para instalar conforme o lockfile. `prepare:ui-assets` é opcional, baixa fontes fixadas e prepara imagens apenas localmente; sem ela, o placeholder continua disponível e não há busca de artwork durante o uso. `check` roda typecheck, Vitest e build Vite; `start` constrói e abre o Electron. O build cria `dist/`. Em 03/12/2026, `npm run check` passou com 1091 testes + 1 skipped; o harness Electron do `TrainerApp` passou com 32 blocos PASS, incluindo Gardevoir normal/Synchronize na fixture sintética, Dano sem rolagem em 1280×680/1568×742, rota Dano em 800 px e layouts em 1440, 1200, 800 CSS px e 200% de zoom. Nada foi validado em batalha real nem com save real.
 
 ## Configuração de leitura local
 
@@ -49,12 +49,16 @@ O importador lê os arquivos do jogo de forma local e best-effort, sem escrever 
 
 ## Implementado e demonstração
 
-- A UI Electron/React importa party e PC sob demanda, separa indivíduos por UUID e apresenta resumo, golpes e atributos capturados. `PlayerSnapshot` v2 preserva IVs base, overrides armazenados, EVs e fatos desconhecidos; a aba Atributos não deriva valores ausentes.
+- A UI Electron/React importa party e PC sob demanda, separa indivíduos por UUID e apresenta resumo, golpes e atributos capturados. `PlayerSnapshot` v2 preserva IVs base, overrides armazenados, EVs e fatos desconhecidos; a aba Atributos não deriva valores ausentes. A seção “Dados da captura” guarda só identificação, localização, data e avisos.
 - A prévia de troca é estrutural: escolhe um slot equipado e um candidato de `BenchedMoves` do mesmo indivíduo, preserva os outros slots e não equipa nem ensina golpes.
 - A rota real usa o indivíduo selecionado, compara o primeiro golpe equipado com um candidato aprendido do mesmo UUID e exige perfil manual completo do alvo e confirmações explícitas do cenário.
-- A demonstração continua independente: fixture sintética Pikachu/Floatzel, Spark/Thunderbolt, um alvo e uma ação; não recebe UUID nem build selecionada.
+- A fixture Pikachu/Floatzel (Spark/Thunderbolt, um alvo e uma ação) continua no worker e nos testes de Vitest, sem tela própria e independente da captura.
 
-Referências dentro do pacote: [entrada](./src/main.tsx), [shell](./src/app/TrainerApp.tsx), [workspace individual](./src/features/individual/IndividualWorkspace.tsx), [workspace de dano](./src/features/damage/DamageWorkspace.tsx), [workspace da demo](./src/features/demo/DemoWorkspace.tsx), [lógica da troca](./src/domain/move-swap.ts), [processo Electron](./electron/main.cjs), [adaptador real](./electron/lib/real-damage.cjs), [importador](./electron/player-import.cjs), [worker da demonstração](./electron/worker.cjs), [preparador de artwork](./scripts/prepare-ui-assets.mjs) e [testes](./test).
+### Redesign #278 (PR #279, rascunho)
+
+Telas Equipe, Evoluir e treinar, Capturas, ficha (folha única), PC e Dano refeitas a partir do protótipo aprovado. O Plano de batalha ficou fora do escopo até haver amostra aprovada. A tela de Dano abre no primeiro membro da party que dá para calcular. A “Comparação fixa” saiu do menu; as conferências do worker passaram para chamadas diretas à ponte. Em 04/12/2026 as telas foram conferidas com o save real em modo somente leitura (perfil Sunlit, 1568×742 e 1280×680); nada foi validado em batalha real.
+
+Referências dentro do pacote: [entrada](./src/main.tsx), [shell](./src/app/TrainerApp.tsx), [workspace individual](./src/features/individual/IndividualWorkspace.tsx), [workspace de dano](./src/features/damage/DamageWorkspace.tsx), [lógica da troca](./src/domain/move-swap.ts), [processo Electron](./electron/main.cjs), [adaptador real](./electron/lib/real-damage.cjs), [importador](./electron/player-import.cjs), [worker da fixture offline](./electron/worker.cjs), [preparador de artwork](./scripts/prepare-ui-assets.mjs) e [testes](./test).
 
 ## Cálculo real e limites
 
@@ -70,7 +74,7 @@ Integridade Medium não foi avaliada por decisão do usuário. A prova no host n
 
 Em 01/10/2026, `npm.cmd run check` passou em typecheck, 34 testes e build Vite. O harness `test/electron-real-damage-harness.cjs` confirmou o bloqueio do formulário sem perfil/confirmações, calculou duas faixas iguais às do adaptador e inspecionou a captura da tela; o log não expôs dados do save. O harness `test/electron-runtime-harness.cjs` manteve o resultado da demo em 36/50 e confirmou os estados `current`, `cancelled`, `stale` e `failed`.
 
-Em 02/10/2026, `node_modules/electron/dist/electron.exe test/electron-trainer-ui-harness.cjs` passou todos os fluxos determinísticos do `TrainerApp`, incluindo a comparação fixa 36/50, estados `current`/`cancelled`/`stale`/`failed`, cálculo real de Gardevoir normal/Synchronize via snapshot sintético, refresh invalidante e layouts 1440/1200/800/200%. Capturas locais em `.runtime/diagnostics/trainer-ui-snvi41/`, incluindo `gardevoir-damage-result.png`; a pasta é ignorada e não faz parte do pacote.
+Em 03/12/2026, `npm run check` passou com 1091 testes + 1 skipped e build Vite; o harness `test/electron-trainer-ui-harness.cjs` passou com 32 blocos PASS, incluindo o cálculo real de Gardevoir normal/Synchronize via fixture sintética, refresh invalidante, Dano sem rolagem em 1280×680/1568×742, rota Dano em 800 px, ficha e layouts 1440/1200/800/200%. A comparação fixa saiu do menu; a fixture Pikachu/Floatzel continua coberta por Vitest e por chamadas diretas à ponte (`calculate`, cancelamento, `stale` e falha). Capturas locais em `.runtime/diagnostics/trainer-ui-*/`; a pasta é ignorada e não faz parte do pacote. Nenhum save real foi lido e nada foi validado em batalha viva.
 
 ## Registro da captura local
 

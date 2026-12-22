@@ -74,7 +74,7 @@ export function formErrors(form: ComparisonForm): Partial<Record<keyof Compariso
     errors.targetLevel = 'Informe um nível inteiro entre 1 e 100.';
   }
   if (form.candidateMove !== 'cobblemon:thunderbolt') {
-    errors.candidateMove = 'Escolha Thunderbolt para comparar uma mudança com Spark.';
+    errors.candidateMove = 'Escolha o golpe que será comparado com o equipado.';
   }
   return errors;
 }

@@ -16,13 +16,12 @@ import {
 import type {GuideController} from './useGuide';
 import type {BattlePlanController} from './useBattlePlan';
 import {BattlePlanSection} from './BattlePlanSection';
-import {EvolutionSection} from './EvolutionSection';
-import type {EvolutionPlanController} from './useEvolutionPlan';
-import {guideGapOpponentIds} from './capture-model';
-import {CaptureSection} from './CaptureSection';
+import {CaptureView} from './CaptureView';
 import type {CapturePlanController} from './useCapturePlan';
-import {TrainingSection} from './TrainingSection';
+import {GrowthView} from './GrowthView';
+import type {EvolutionPlanController} from './useEvolutionPlan';
 import type {TrainingPlanController} from './useTrainingPlan';
+import type {TeamOutlookController} from './useTeamOutlook';
 import {guideToolStatuses} from './tool-status';
 import {MatchupSkeleton} from './MatchupSkeleton';
 import {ToolFrame} from './ToolFrame';
@@ -46,6 +45,7 @@ export interface GuideWorkspaceProps {
   evolutions: EvolutionPlanController;
   captures: CapturePlanController;
   training: TrainingPlanController;
+  outlook: TeamOutlookController;
   /** Level cap digitado (compartilhado por Evoluções e Treino); vazio usa o padrão do progresso quando disponível. */
   levelCapInput: string;
   onLevelCapInputChange(value: string): void;
@@ -89,7 +89,6 @@ function Toast({id, text, onDismiss}: {id: number; text: string; onDismiss(id: n
 
 function GuideNotices({
   result,
-  snapshot,
   lookup,
   stale,
   levelCap,
@@ -98,7 +97,6 @@ function GuideNotices({
   teamChanges,
 }: {
   result: GuideResult;
-  snapshot: PlayerSnapshot;
   lookup: Lookup;
   stale: boolean;
   levelCap: number | null;
@@ -187,7 +185,7 @@ function GuideNotices({
               ))}
             </ul>
           </section>
-          <p className={styles.muted}>Captura de {snapshot.worldName}.</p>
+          <p className={styles.muted}>Leitura local do save, sujeita a mudanças.</p>
         </div>
       </Disclosure>
     </div>
@@ -223,31 +221,33 @@ function buildToolBody({
   status,
   planIndividualName,
   hasTeam,
-  gapCount,
   battlePlan,
   evolutions,
   training,
+  outlook,
   captures,
   api,
   result,
   individuals,
-  hasLevelCap,
-  hasCatchLevelRule,
+  captureFocus,
+  onRefresh,
+  loading,
 }: {
   tool: GuideTab;
   status: GuideToolStatus;
   planIndividualName(uuid: string, fallbackSpeciesId: string): string;
   hasTeam: boolean;
-  gapCount: number;
   battlePlan: BattlePlanController;
   evolutions: EvolutionPlanController;
   training: TrainingPlanController;
+  outlook: TeamOutlookController;
   captures: CapturePlanController;
   api: () => CompanionApi;
   result: GuideResult;
   individuals: ReadonlyMap<string, PlayerIndividual>;
-  hasLevelCap: boolean;
-  hasCatchLevelRule: boolean;
+  captureFocus: string | null;
+  onRefresh(): void;
+  loading: boolean;
 }): ReactNode {
   const chips = status.badge ? [{tone: status.badge.tone, text: status.subtitle}] : [];
   const frame = (
@@ -278,16 +278,28 @@ function buildToolBody({
         battlePlan,
         <BattlePlanSection plan={battlePlan} individualName={planIndividualName} hasTeam={hasTeam} />,
       );
-    case 'evolutions':
-      return frame('Evoluções', evolutions, <EvolutionSection evolutions={evolutions} hasTeam={hasTeam} />);
-    case 'training':
-      return frame(
-        hasLevelCap ? 'Treino até o cap' : 'Treino e EVs',
-        training,
-        <TrainingSection training={training} hasTeam={hasTeam} hasLevelCap={hasLevelCap} />,
+    case 'growth':
+      return (
+        <GrowthView
+          outlook={outlook}
+          evolutions={evolutions}
+          training={training}
+          individuals={individuals}
+          onRefresh={onRefresh}
+          loading={loading}
+        />
       );
     case 'captures':
-      return frame('Capturas', captures, <CaptureSection captures={captures} gapCount={gapCount} hasCatchLevelRule={hasCatchLevelRule} />);
+      return (
+        <CaptureView
+          captures={captures}
+          opponents={
+            captures.result?.opponents ??
+            result.opponents.map((opponent) => ({id: opponent.id, speciesId: opponent.speciesId, level: opponent.level}))
+          }
+          focusOpponentId={captureFocus}
+        />
+      );
     case 'team':
       return null;
   }
@@ -301,6 +313,7 @@ export function GuideWorkspace({
   evolutions,
   captures,
   training,
+  outlook,
   levelCapInput,
   onLevelCapInputChange,
   respectLevelCap,
@@ -335,9 +348,18 @@ export function GuideWorkspace({
 
   const result = guide.result;
   const hasTeam = (result?.team.length ?? 0) > 0;
-  const gapCount = result ? guideGapOpponentIds(result).length : 0;
-  const {levelCap: hasLevelCap, catchLevelRule: hasCatchLevelRule} = packContext.pack.capabilities;
-  const toolStatus = guideToolStatuses({result, evolutions: evolutions.result, training: training.result, levelCap, hasLevelCap});
+  const [captureFocus, setCaptureFocus] = useState<string | null>(null);
+  const openCaptures = (opponentId: string | null) => {
+    setCaptureFocus(opponentId);
+    onGuideTabChange('captures');
+  };
+  const toolStatus = guideToolStatuses({
+    result,
+    outlook: outlook.result,
+    evolutions: evolutions.result,
+    training: training.result,
+    captures: captures.result,
+  });
   // Sem resultado, ou com a ferramenta bloqueada (ex.: plano de batalha no PvE), o cartão volta para a equipe.
   const activeTool: GuideTab = result === null || toolStatus[guideTab].disabledReason !== undefined ? 'team' : guideTab;
   const toolBody = result
@@ -346,36 +368,52 @@ export function GuideWorkspace({
         status: toolStatus[activeTool],
         planIndividualName,
         hasTeam,
-        gapCount,
         battlePlan,
         evolutions,
         training,
+        outlook,
         captures,
         api,
         result,
         individuals: lookup.individuals,
-        hasLevelCap,
-        hasCatchLevelRule,
+        captureFocus,
+        onRefresh,
+        loading,
       })
     : null;
 
   // Cada ferramenta calcula ao abrir a aba, uma vez por resultado do guia (o controlador volta a `idle` quando o guia muda).
-  const controller =
-    activeTool === 'battle'
-      ? battlePlan
-      : activeTool === 'evolutions'
-        ? evolutions
-        : activeTool === 'training'
-          ? training
-          : activeTool === 'captures'
-            ? captures
-            : null;
-  const hasInput = activeTool === 'battle' ? result?.goal.kind === 'trainer' : activeTool === 'captures' ? gapCount > 0 : true;
-  const shouldRequest = snapshot !== null && controller !== null && !building && hasTeam && hasInput && controller.phase === 'idle';
+  const controller = activeTool === 'battle' ? battlePlan : activeTool === 'captures' ? captures : activeTool === 'team' ? outlook : null;
+  const hasInput = activeTool === 'battle' ? result?.goal.kind === 'trainer' : true;
+  const shouldRequest =
+    snapshot !== null &&
+    controller !== null &&
+    !building &&
+    (activeTool === 'team' ? guide.mode === 'pve' && result?.goal.kind === 'pve' : hasTeam) &&
+    hasInput &&
+    controller.phase === 'idle';
   const request = controller?.request;
   useEffect(() => {
     if (shouldRequest && request) request();
   }, [shouldRequest, request]);
+
+  // "Evoluir e treinar" pede a perspectiva primeiro e só depois evoluções e treino, para os dois usarem os mesmos seis.
+  const outlookNeeded = snapshot !== null && activeTool === 'growth' && !building && outlook.phase === 'idle';
+  const outlookRequest = outlook.request;
+  useEffect(() => {
+    if (outlookNeeded) outlookRequest();
+  }, [outlookNeeded, outlookRequest]);
+  const growthReady = activeTool === 'growth' && outlook.phase === 'ready' && outlook.result !== null;
+  const evolutionNeeded = growthReady && evolutions.phase === 'idle';
+  const evolutionRequest = evolutions.request;
+  useEffect(() => {
+    if (evolutionNeeded) evolutionRequest();
+  }, [evolutionNeeded, evolutionRequest]);
+  const trainingNeeded = growthReady && training.phase === 'idle';
+  const trainingRequest = training.request;
+  useEffect(() => {
+    if (trainingNeeded) trainingRequest();
+  }, [trainingNeeded, trainingRequest]);
 
   const capExcluded = result ? guideCapExcluded(result.excluded) : [];
   const capWarnings =
@@ -424,7 +462,6 @@ export function GuideWorkspace({
           {result && (
             <GuideNotices
               result={result}
-              snapshot={snapshot}
               lookup={lookup}
               stale={building}
               levelCap={levelCap}
@@ -461,6 +498,11 @@ export function GuideWorkspace({
           onRespectLevelCapChange={onRespectLevelCapChange}
           levelCap={levelCap}
           progressLevelCap={progressLevelCap}
+          outlook={outlook}
+          captures={captures.result}
+          loading={loading}
+          onRefresh={onRefresh}
+          onOpenCaptures={openCaptures}
           tool={activeTool}
           onToolChange={onGuideTabChange}
           toolBody={toolBody}

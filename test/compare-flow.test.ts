@@ -126,7 +126,6 @@ describe('formErrors validation', () => {
     };
     const errors = formErrors(form);
     expect(errors.candidateMove).toBeDefined();
-    expect(errors.candidateMove).toContain('Thunderbolt');
   });
 
   it('accepts valid form with no errors', () => {
