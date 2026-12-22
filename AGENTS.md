@@ -7,17 +7,15 @@ Leia também `CLAUDE.md` (regras de privacidade, escopo e estado do projeto) e `
 - Toda tarefa (Correção, Melhoria ou Nova função) começa com uma Issue no GitHub, com label `bug`, `enhancement` ou `feature`.
 - Trabalhe numa branch `<tipo>/<numero-da-issue>-<slug>`. Nunca faça push direto na `main`.
 - Todo código entra por Pull Request. A descrição do PR deve conter `Closes #<numero>` mencionando a Issue.
-- Gate de revisão: depois de abrir o PR, não faça merge sozinho. O agente do worktree Orca `revisor` revisa e comenta no PR `REVISOR: APROVADO <sha>` ou `REVISOR: MUDANÇAS NECESSÁRIAS <sha>`. Só faça merge quando o comentário `REVISOR: APROVADO` mais recente citar o SHA atual da head do PR, usando `gh pr merge <n> --squash --delete-branch --match-head-commit <sha>`. Qualquer push novo exige nova aprovação.
-- Mensagens que chegam no seu terminal com o prefixo `[revisor]` vêm do agente revisor (coordenação entre worktrees). Siga-as dentro destas regras e responda no PR ou na Issue quando pedirem.
-- PRs abertos pelo próprio revisor só precisam do CI verde.
+- Gate de revisão: depois de abrir o PR, só faça merge com o CI verde e a aprovação de um verificador, um agente de outro provedor que não escreveu o código. Ele comenta no PR `VERIFICADOR: APROVADO <sha>` ou `VERIFICADOR: MUDANÇAS NECESSÁRIAS <sha>`. O comentário mais recente precisa aprovar o SHA atual da head do PR. Use `gh pr merge <n> --squash --delete-branch --match-head-commit <sha>`. Qualquer push novo exige nova verificação.
 - O deploy acontece pelo merge do PR na `main`, somente com o CI verde.
 - Commits seguem Conventional Commits.
 
 ## Modelo de orquestração e papéis
 
-- **Ponto Único de Contato (`revisor`):** O usuário interage exclusivamente pelo chat do coordenador/revisor. O revisor planeja, decompõe tarefas, despacha workers, revisa PRs e reporta o progresso consolidado.
+- **Ponto único de contato (coordenador):** o usuário fala com a conversa principal. Ela planeja, divide as tarefas, despacha os agentes filhos, pede a verificação dos PRs e reporta o progresso consolidado.
 - **Repositório principal (`D:\Dev\cobblemon-companion`):** Mantido sincronizado na ponta da `main`.
-- **Workers sob demanda (efêmeros via Orca):** Em vez de worktrees fixos permanentes, workers são instanciados sob demanda para executar tarefas isoladas (ex.: frontend, backend, scripts de dados ou fixtures), com Task Specs auto-contidas (Target, Change, Constraints, Ownership, Acceptance). Após o merge do PR correspondente, o worker é liberado e seu worktree temporário é removido.
+- **Agentes filhos sob demanda:** cada tarefa isolada (ex.: frontend, backend, scripts de dados ou fixtures) vai para um agente filho em worktree próprio, com uma especificação autocontida (Target, Change, Constraints, Ownership, Acceptance). Após o merge do PR correspondente, o worktree temporário é removido.
 - **Desenvolvimento Contract-First:** Tarefas que cruzam backend (`electron/**`) e frontend iniciam por um PR inicial mínimo contendo os contratos de tipos (`src/platform/api.ts`) e mocks sintéticos no harness. Com o contrato na `main`, as implementações podem rodar em paralelo sem conflito de rebase.
 - **Segurança e limites:** Nunca versionar saves, UUIDs de jogador reais ou `config.json`. Leitura do jogo sempre somente leitura (D15). Fixtures em `test/fixtures/` sempre sintéticas.
 ## Padrões de qualidade
