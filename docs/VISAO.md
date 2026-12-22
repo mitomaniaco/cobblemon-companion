@@ -64,7 +64,7 @@ Pontos da v1 que dependem de decisão antes do código:
 | Evoluções do time: requisitos, alcance dentro do level cap e golpes ganhos ou perdidos ao evoluir. | [#90](https://github.com/mitomaniaco/cobblemon-companion/issues/90) |
 | Treino até o level cap: golpes que chegam no caminho e EVs coerentes com o papel no time. | [#91](https://github.com/mitomaniaco/cobblemon-companion/issues/91) |
 
-As propostas têm label `proposta` e só viram trabalho quando o revisor trocar a label para `feature`/`enhancement`. Cada uma traz dados necessários, fonte no modpack, esforço e critério de aceite.
+As propostas têm label `proposta` e só viram trabalho quando o dono do projeto trocar a label para `feature`/`enhancement`. Cada uma traz dados necessários, fonte no modpack, esforço e critério de aceite.
 
 ## 4. Fora do escopo até nova decisão
 
